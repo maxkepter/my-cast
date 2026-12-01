@@ -46,8 +46,8 @@ Thumbs.db
 **/.claude/worktrees/
 **/.claude/settings.local.json
 
-# Local private agent memory vault
-.ecc/memory/project/
+# # Local private agent memory vault
+# .ecc/memory/project/
 
 .playwright-mcp/
 
