@@ -37,7 +37,7 @@ import {
   VideoStatusStreamService,
 } from './video-status-stream.service';
 
-type StorageStatusParam = Parameters<StorageContract['updateVideoStatus']>[1];
+type StorageStatusParam = Parameters<StorageContract['updateStorageEntityStatus']>[1];
 const STORAGE_STATUS_READY = 'READY' as StorageStatusParam;
 const PRESIGNED_UPLOAD_EXPIRES_IN = 3600;
 
@@ -194,7 +194,7 @@ export class VideoUploadService
       });
     }
 
-    const storageResult = await this.storageContract.updateVideoStatus(
+    const storageResult = await this.storageContract.updateStorageEntityStatus(
       video.videoFile,
       STORAGE_STATUS_READY,
     );

@@ -11,7 +11,7 @@ import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 
-type StorageStatusParam = Parameters<StorageContract['updateVideoStatus']>[1];
+type StorageStatusParam = Parameters<StorageContract['updateStorageEntityStatus']>[1];
 const STORAGE_STATUS_FAILED = 'FAILED' as StorageStatusParam;
 
 @Injectable()
@@ -97,7 +97,7 @@ export class VideoProcessFailedHandler
     storageKey: string,
   ): Promise<void> {
     try {
-      await this.storageContract.updateVideoStatus(
+      await this.storageContract.updateStorageEntityStatus(
         storageKey,
         STORAGE_STATUS_FAILED,
       );

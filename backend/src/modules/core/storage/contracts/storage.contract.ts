@@ -118,7 +118,7 @@ export interface StorageContract {
    * @param status - Trạng thái mới của đối tượng lưu trữ.
    * @returns Thông tin kết quả lưu trữ sau khi cập nhật.
    */
-  updateVideoStatus(
+  updateStorageEntityStatus(
     storageKey: string,
     status: StorageObjectStatus,
   ): Promise<StorageUploadResult>;
@@ -194,7 +194,7 @@ export const MockStorageContract: StorageContract = {
     url: `https://mock-storage.local/${storageId}?expires=3600`,
     expiresIn: 3600,
   }),
-  updateVideoStatus: async (
+  updateStorageEntityStatus: async (
     storageKey: string,
     _status: StorageObjectStatus,
   ): Promise<StorageUploadResult> => ({

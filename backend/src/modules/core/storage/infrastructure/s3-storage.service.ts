@@ -105,7 +105,7 @@ export class S3StorageService implements StorageContract {
     );
   }
 
-  async updateVideoStatus(
+  async updateStorageEntityStatus(
     storageKey: string,
     status: StorageObjectStatus,
   ): Promise<StorageUploadResult> {

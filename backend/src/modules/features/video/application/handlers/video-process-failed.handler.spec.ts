@@ -62,7 +62,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
 
     storageContract = {
       ...MockStorageContract,
-      updateVideoStatus: vi.fn(MockStorageContract.updateVideoStatus),
+      updateStorageEntityStatus: vi.fn(MockStorageContract.updateStorageEntityStatus),
     };
 
     streamService = new VideoStatusStreamService();
@@ -101,7 +101,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
       );
 
       expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateVideoStatus).not.toHaveBeenCalled();
+      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
       expect(emitStatusSpy).not.toHaveBeenCalled();
     });
 
@@ -116,7 +116,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
       );
 
       expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateVideoStatus).not.toHaveBeenCalled();
+      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
       expect(emitStatusSpy).not.toHaveBeenCalled();
     });
 
@@ -136,11 +136,11 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
 
       expect(videoRepo.createQueryBuilder().set).toHaveBeenCalledWith({ videoStatus: VideoStatus.FAILED, failureReason: 'Corrupted video stream' });
       expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateVideoStatus).toHaveBeenCalledWith(
+      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
         video.videoFile,
         'FAILED',
       );
-      expect(storageContract.updateVideoStatus).toHaveBeenCalledWith(
+      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
         video.thumbnail,
         'FAILED',
       );
@@ -158,7 +158,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
     it('continues emitting SSE failed even when storage object update throws non-fatal NotFoundException', async () => {
       const video = makeVideo(VideoStatus.UPLOADED, '');
       videoRepo.findOne.mockResolvedValue(video);
-      vi.mocked(storageContract.updateVideoStatus).mockRejectedValueOnce(
+      vi.mocked(storageContract.updateStorageEntityStatus).mockRejectedValueOnce(
         new NotFoundException('Storage object missing'),
       );
 
@@ -184,7 +184,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
 
       await handler.handle(new VideoProcessFailedEvent(video.videoId, 'Late failure'));
 
-      expect(storageContract.updateVideoStatus).not.toHaveBeenCalled();
+      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
       expect(emitStatusSpy).not.toHaveBeenCalled();
     });
   });

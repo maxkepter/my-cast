@@ -54,7 +54,7 @@ describe('VideoUploadService', () => {
     storageContract = {
       ...MockStorageContract,
       getPresignedUploadUrl: vi.fn(MockStorageContract.getPresignedUploadUrl),
-      updateVideoStatus: vi.fn(MockStorageContract.updateVideoStatus),
+      updateStorageEntityStatus: vi.fn(MockStorageContract.updateStorageEntityStatus),
     };
 
     queueService = {
@@ -343,7 +343,7 @@ describe('VideoUploadService', () => {
         expect(res.storageKey).toBe(`videos/${video.videoId}`);
       }
 
-      expect(storageContract.updateVideoStatus).not.toHaveBeenCalled();
+      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
       expect(queueService.publish).not.toHaveBeenCalled();
     });
 
@@ -355,7 +355,7 @@ describe('VideoUploadService', () => {
         videoId: video.videoId,
       });
 
-      expect(storageContract.updateVideoStatus).toHaveBeenCalledWith(
+      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
         video.videoFile,
         'READY',
       );
@@ -396,7 +396,7 @@ describe('VideoUploadService', () => {
     it('aborts before DB transaction if storage verification throws NotFoundException', async () => {
       const video = createVideoEntity(VideoStatus.UPLOADING);
       videoRepo.findOne.mockResolvedValue(video);
-      vi.mocked(storageContract.updateVideoStatus).mockRejectedValueOnce(
+      vi.mocked(storageContract.updateStorageEntityStatus).mockRejectedValueOnce(
         new NotFoundException('Uploaded object not found in storage'),
       );
 

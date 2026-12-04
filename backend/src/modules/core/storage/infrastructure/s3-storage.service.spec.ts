@@ -180,7 +180,7 @@ describe('S3StorageService', () => {
     });
   });
 
-  describe('updateVideoStatus', () => {
+  describe('updateStorageEntityStatus', () => {
     it('updates status and returns StorageUploadResult when S3 client/pool is unconfigured', async () => {
       const entity = StorageObject.create({
         storageKey: 'videos/sample.mp4',
@@ -197,7 +197,7 @@ describe('S3StorageService', () => {
 
       const service = new S3StorageService(undefined, undefined, storageRepo);
 
-      const result = await service.updateVideoStatus(
+      const result = await service.updateStorageEntityStatus(
         'videos/sample.mp4',
         StorageObjectStatus.READY,
       );
@@ -254,7 +254,7 @@ describe('S3StorageService', () => {
         pool,
       );
 
-      const result = await service.updateVideoStatus(
+      const result = await service.updateStorageEntityStatus(
         'videos/vid-1/video',
         StorageObjectStatus.READY,
       );
@@ -316,7 +316,7 @@ describe('S3StorageService', () => {
       );
 
       await expect(
-        service.updateVideoStatus(
+        service.updateStorageEntityStatus(
           'videos/vid-missing/video',
           StorageObjectStatus.READY,
         ),
@@ -351,7 +351,7 @@ describe('S3StorageService', () => {
       );
 
       await expect(
-        service.updateVideoStatus(
+        service.updateStorageEntityStatus(
           'videos/vid-huge/video',
           StorageObjectStatus.READY,
         ),
@@ -383,7 +383,7 @@ describe('S3StorageService', () => {
         storageRepo,
       );
 
-      const result = await service.updateVideoStatus(
+      const result = await service.updateStorageEntityStatus(
         'videos/vid-fail/video',
         StorageObjectStatus.FAILED,
       );
@@ -409,7 +409,7 @@ describe('S3StorageService', () => {
       const service = new S3StorageService(undefined, undefined, storageRepo);
 
       await expect(
-        service.updateVideoStatus('missing-key', StorageObjectStatus.FAILED),
+        service.updateStorageEntityStatus('missing-key', StorageObjectStatus.FAILED),
       ).rejects.toThrow(NotFoundException);
       expect(storageRepo.save).not.toHaveBeenCalled();
     });
