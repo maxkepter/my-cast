@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from './database/database.module';
 import { CacheModule } from './cache/cache.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
@@ -8,7 +7,6 @@ import { MessagingModule } from './messaging/messaging.module';
 
 @Module({
   imports: [
-    DatabaseModule,
     CacheModule,
     MailModule,
     StorageModule,
@@ -18,7 +16,6 @@ import { MessagingModule } from './messaging/messaging.module';
   controllers: [],
   providers: [],
   exports: [
-    DatabaseModule,
     CacheModule,
     MailModule,
     StorageModule,
