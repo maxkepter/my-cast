@@ -16,11 +16,14 @@ export interface StorageUploadResult {
   key: string;
   etag: string;
   originalName?: string;
+  nodeId?: string;
 }
 
 export interface StoragePresignedUrlOptions {
   expiresIn?: number;
   contentType?: string;
+  originalName?: string;
+  contentLength?: number;
 }
 
 export interface StoragePresignedDownloadResult {
@@ -34,6 +37,7 @@ export interface StoragePresignedUploadResult {
   storageId: string;
   key: string;
   url: string;
+  nodeId?: string;
   options?: StoragePresignedUrlOptions;
 }
 
@@ -114,7 +118,7 @@ export interface StorageContract {
    * @param status - Trạng thái mới của đối tượng lưu trữ.
    * @returns Thông tin kết quả lưu trữ sau khi cập nhật.
    */
-  updateVideoStatus(
+  updateStorageEntityStatus(
     storageKey: string,
     status: StorageObjectStatus,
   ): Promise<StorageUploadResult>;
@@ -179,6 +183,7 @@ export const MockStorageContract: StorageContract = {
     storageId,
     key: storageId,
     url: `https://mock-storage.local/upload/${storageId}?expires=${options?.expiresIn ?? 3600}`,
+    nodeId: 'mock-node-1',
     options,
   }),
   getUrlByStorageId: async (
@@ -189,13 +194,14 @@ export const MockStorageContract: StorageContract = {
     url: `https://mock-storage.local/${storageId}?expires=3600`,
     expiresIn: 3600,
   }),
-  updateVideoStatus: async (
+  updateStorageEntityStatus: async (
     storageKey: string,
     _status: StorageObjectStatus,
   ): Promise<StorageUploadResult> => ({
     storageId: storageKey,
     key: storageKey,
     etag: 'mock-etag-12345',
+    nodeId: 'mock-node-1',
   }),
   getPresignedDowloadUrl: async (
     storageId: string,

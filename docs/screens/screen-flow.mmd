@@ -1,0 +1,49 @@
+%% Screen flow theo các route và liên kết hiện có trong frontend.
+%% Search và lọc danh mục hoạt động tại trang chủ, không tạo route riêng.
+flowchart TD
+    Home["Trang chủ<br/>/"]
+    Login["Đăng nhập<br/>/login"]
+    Watch["Xem video<br/>/watch/:id"]
+    Channel["Kênh<br/>/channel/:handle"]
+    Subs["Kênh đăng ký<br/>/subscriptions"]
+    Library["Thư viện<br/>/library"]
+    Playlists["Danh sách phát<br/>/playlists"]
+    Playlist["Chi tiết danh sách phát<br/>/playlists/:id"]
+    History["Lịch sử xem<br/>/history"]
+    Upload["Tải video lên<br/>/upload"]
+
+    Home -->|Chọn video| Watch
+    Home -->|Chọn kênh| Channel
+    Home --> Subs
+    Home --> Playlists
+    Home --> History
+    Home --> Upload
+    Home -->|Đã đăng nhập| Library
+    Home -->|Chưa đăng nhập| Login
+    Upload -->|Chưa đăng nhập| Login
+    Login -->|Thành công: redirect hoặc trang chủ| Home
+    Login -.->|redirect=/upload| Upload
+
+    Library --> Channel
+    Library --> History
+    Library --> Watch
+    Library --> Playlist
+    Playlists --> Playlist
+    Playlists --> History
+    History --> Watch
+    Subs --> Channel
+    Subs --> Watch
+    Channel --> Watch
+    Channel --> Playlist
+    Watch --> Channel
+    Watch -->|Video liên quan| Watch
+
+    subgraph Administration["Quản trị"]
+        AdminLogin["Đăng nhập quản trị<br/>/admin/login"]
+        Admin["Trang quản trị<br/>/admin"]
+        Storage["Storage Nodes<br/>/admin/storage-nodes"]
+        AdminLogin -->|Đăng nhập thành công| Admin
+        Admin --> Storage
+    end
+
+    %% Các liên kết /shorts, /help, /privacy và /terms chưa thấy page tương ứng.

@@ -7,6 +7,9 @@ import {
 } from 'typeorm';
 import { VideoConfig } from '../value-objects/video-config.vo';
 import { VideoStatus } from '../enums/video-status.enum';
+import { VideoProcessCompletedProps } from '../events/video-process-completed.event';
+
+export type VideoProcessingMetadata = Omit<VideoProcessCompletedProps, 'videoId' | 'authorId' | 'videoKey'> & { processedEventId: string };
 
 @Entity('videos')
 export class Video {
@@ -43,6 +46,12 @@ export class Video {
   @Column({ type: 'enum', enum: VideoStatus, default: VideoStatus.UPLOADING })
   videoStatus!: VideoStatus;
 
+  @Column({ type: 'text', nullable: true })
+  failureReason?: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  processingMetadata?: VideoProcessingMetadata | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
@@ -65,6 +74,25 @@ export class Video {
     this.sharesCount = (this.sharesCount || 0) + 1;
   }
 
+  markUploaded(): void {
+    this.videoStatus = VideoStatus.UPLOADED;
+    this.failureReason = null;
+  }
+
+  markFailed(reason?: string): void {
+    this.videoStatus = VideoStatus.FAILED;
+    this.failureReason = reason ?? null;
+  }
+
+  markProcessed(metadata: VideoProcessingMetadata): void {
+    this.videoStatus = VideoStatus.PROCESSED;
+    this.failureReason = null;
+    this.processingMetadata = metadata;
+    if (!this.thumbnail?.trim()) {
+      this.thumbnail = metadata.thumbnailKey;
+    }
+  }
+
   static create(
     videoId: string,
     authorId: string,
@@ -76,6 +104,7 @@ export class Video {
     config: VideoConfig,
     likesCount = 0,
     sharesCount = 0,
+    status: VideoStatus = VideoStatus.UPLOADING,
   ): Video {
     const video = new Video();
     if (videoId) {
@@ -90,6 +119,7 @@ export class Video {
     video.likesCount = likesCount ?? 0;
     video.sharesCount = sharesCount ?? 0;
     video.config = config;
+    video.videoStatus = status;
     return video;
   }
 }

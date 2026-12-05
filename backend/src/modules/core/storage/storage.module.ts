@@ -75,12 +75,8 @@ import { STORAGE_MESSAGING_TOPOLOGY } from './infrastructure/messaging/storage-m
     S3StorageService,
     STORAGE_NODE_ADMIN_SERVICE,
     StorageNodeAdminService,
-    STORAGE_POOL_MANAGER,
-    StoragePoolManager,
-    DeleteStorageHandler,
     StorageInterceptor,
     StorageExceptionInterceptor,
-    StorageListener,
   ],
 })
 export class StorageModule {}
