@@ -73,7 +73,9 @@ describe('InboxEntity', () => {
     expect(inbox.status).toBe(InboxStatus.PROCESSED);
     expect(inbox.lastError).toBeNull();
     expect(inbox.processedAt).toBeInstanceOf(Date);
-    expect(inbox.processedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(inbox.processedAt!.getTime()).toBeGreaterThanOrEqual(
+      before.getTime(),
+    );
     expect(inbox.processedAt!.getTime()).toBeLessThanOrEqual(after.getTime());
   });
 

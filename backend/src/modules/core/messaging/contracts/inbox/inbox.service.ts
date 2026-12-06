@@ -1,4 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  InboxBusyException,
+  InboxMaxRetriesExceededException,
+  InboxOwnershipLostException,
+} from '../../domain/exceptions/inbox.exception';
+import type { InboxClaimOptions } from '../../domain/repositories/inbox.repository.interface';
 import { Handler } from '../../../../../common/application/handler';
 import {
   INBOX_REPOSITORY,
@@ -14,7 +21,34 @@ export class InboxService implements InboxServiceContract {
   constructor(
     @Inject(INBOX_REPOSITORY)
     private readonly inboxRepository: InboxRepository,
+    @Optional() private readonly config?: ConfigService,
   ) {}
+
+  claimForExecution(
+    req: InboxCreateReq,
+    options: InboxClaimOptions = {},
+    tx?: unknown,
+  ) {
+    const retries = Number(
+      options.maxRetries ?? this.config?.get('MAX_INBOX_RETRIES') ?? 3,
+    );
+    const seconds = Number(
+      options.stalePendingSeconds ??
+        this.config?.get('INBOX_PENDING_STALE_SECONDS') ??
+        120,
+    );
+    return this.inboxRepository.claimForExecution(
+      req,
+      {
+        maxRetries: Number.isFinite(retries)
+          ? Math.min(5, Math.max(3, Math.floor(retries)))
+          : 3,
+        stalePendingSeconds:
+          Number.isFinite(seconds) && seconds > 0 ? seconds : 120,
+      },
+      tx,
+    );
+  }
 
   tryInsert(req: InboxCreateReq, tx?: unknown): Promise<boolean> {
     return this.inboxRepository.tryInsert(req, tx);
@@ -27,12 +61,21 @@ export class InboxService implements InboxServiceContract {
     return this.inboxRepository.findByEventAndConsumer(eventId, consumer);
   }
 
-  markAsProcessed(id: string, tx?: unknown): Promise<void> {
-    return this.inboxRepository.markAsProcessed(id, tx);
+  markAsProcessed(
+    id: string,
+    claimToken: number,
+    tx?: unknown,
+  ): Promise<boolean> {
+    return this.inboxRepository.markAsProcessed(id, claimToken, tx);
   }
 
-  markAsFailed(id: string, error: string): Promise<void> {
-    return this.inboxRepository.markAsFailed(id, error);
+  markAsFailed(
+    id: string,
+    claimToken: number,
+    error: string,
+    tx?: unknown,
+  ): Promise<boolean> {
+    return this.inboxRepository.markAsFailed(id, claimToken, error, tx);
   }
 
   deleteProcessedBefore(before: Date): Promise<number> {
@@ -45,29 +88,45 @@ export class InboxService implements InboxServiceContract {
     handler: Handler<T>,
     tx?: unknown,
   ): Promise<boolean> {
-    const inserted = await this.inboxRepository.tryInsert(req, tx);
-    if (!inserted) {
+    const claim = await this.claimForExecution(req, {}, tx);
+    if (claim.status !== 'CLAIMED') {
+      if (claim.status === 'PROCESSED') return false;
+      if (claim.status === 'BUSY') {
+        throw new InboxBusyException(req.eventId, req.consumer);
+      }
+      const error = new InboxMaxRetriesExceededException(
+        req.eventId,
+        req.consumer,
+        claim.record?.retryCount ?? 0,
+      );
+      Logger.error(error.message, InboxService.name);
+      if (req.transport === 'rabbitmq') throw error;
       return false;
     }
-
-    const record = await this.inboxRepository.findByEventAndConsumer(
-      req.eventId,
-      req.consumer,
-    );
-    if (!record) {
-      throw new Error(
-        `Inbox record not found after insert for event "${req.eventId}" and consumer "${req.consumer}"`,
-      );
-    }
-
+    const { record, claimToken } = claim;
     try {
       await handler.handle(data);
-      await this.inboxRepository.markAsProcessed(record.id, tx);
-      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.inboxRepository.markAsFailed(record.id, message);
+      if (
+        !(await this.inboxRepository.markAsFailed(
+          record.id,
+          claimToken,
+          message,
+          tx,
+        ))
+      ) {
+        const lost = new InboxOwnershipLostException(req.eventId, req.consumer);
+        Object.assign(lost, { cause: error });
+        throw lost;
+      }
       throw error;
     }
+    if (
+      !(await this.inboxRepository.markAsProcessed(record.id, claimToken, tx))
+    ) {
+      throw new InboxOwnershipLostException(req.eventId, req.consumer);
+    }
+    return true;
   }
 }

@@ -1,6 +1,7 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from '@nestjs/config';
 import { RabbitmqModule } from '../../infra/rabbitmq/rabbitmq.module';
 import { RedisModule } from '../../infra/redis/redis.module';
 import { EVENT_STREAM_PORT } from './application/ports/event-stream.port';
@@ -39,6 +40,7 @@ class MessagingFeatureModule {}
 @Global()
 @Module({
   imports: [
+    ConfigModule,
     TypeOrmModule.forFeature([OutboxEntity, InboxEntity]),
     DiscoveryModule,
     RabbitmqModule,

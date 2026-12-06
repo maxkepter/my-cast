@@ -38,10 +38,11 @@ describe('InboxService', () => {
 
   beforeEach(() => {
     inboxRepository = {
+      claimForExecution: vi.fn(),
       tryInsert: vi.fn(),
       findByEventAndConsumer: vi.fn(),
-      markAsProcessed: vi.fn(),
-      markAsFailed: vi.fn(),
+      markAsProcessed: vi.fn().mockResolvedValue(true),
+      markAsFailed: vi.fn().mockResolvedValue(true),
       deleteProcessedBefore: vi.fn(),
     };
     service = new InboxService(inboxRepository);
@@ -51,10 +52,15 @@ describe('InboxService', () => {
     const tx = { id: 'tx-1' };
     const before = new Date('2026-01-02T00:00:00Z');
 
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'CLAIMED',
+      record,
+      claimToken: 0,
+    });
     vi.mocked(inboxRepository.tryInsert).mockResolvedValue(true);
     vi.mocked(inboxRepository.findByEventAndConsumer).mockResolvedValue(record);
-    vi.mocked(inboxRepository.markAsProcessed).mockResolvedValue(undefined);
-    vi.mocked(inboxRepository.markAsFailed).mockResolvedValue(undefined);
+    vi.mocked(inboxRepository.markAsProcessed).mockResolvedValue(true);
+    vi.mocked(inboxRepository.markAsFailed).mockResolvedValue(true);
     vi.mocked(inboxRepository.deleteProcessedBefore).mockResolvedValue(3);
 
     expect(await service.tryInsert(req, tx)).toBe(true);
@@ -68,11 +74,20 @@ describe('InboxService', () => {
       req.consumer,
     );
 
-    await service.markAsProcessed(record.id, tx);
-    expect(inboxRepository.markAsProcessed).toHaveBeenCalledWith(record.id, tx);
+    await service.markAsProcessed(record.id, 0, tx);
+    expect(inboxRepository.markAsProcessed).toHaveBeenCalledWith(
+      record.id,
+      0,
+      tx,
+    );
 
-    await service.markAsFailed(record.id, 'err');
-    expect(inboxRepository.markAsFailed).toHaveBeenCalledWith(record.id, 'err');
+    await service.markAsFailed(record.id, 0, 'err');
+    expect(inboxRepository.markAsFailed).toHaveBeenCalledWith(
+      record.id,
+      0,
+      'err',
+      undefined,
+    );
 
     expect(await service.deleteProcessedBefore(before)).toBe(3);
     expect(inboxRepository.deleteProcessedBefore).toHaveBeenCalledWith(before);
@@ -85,19 +100,29 @@ describe('InboxService', () => {
       handle: vi.fn().mockResolvedValue(undefined),
     };
 
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'CLAIMED',
+      record,
+      claimToken: 0,
+    });
     vi.mocked(inboxRepository.tryInsert).mockResolvedValue(true);
     vi.mocked(inboxRepository.findByEventAndConsumer).mockResolvedValue(record);
 
     const result = await service.executeOnce(req, data, handler, tx);
 
     expect(result).toBe(true);
-    expect(inboxRepository.tryInsert).toHaveBeenCalledWith(req, tx);
-    expect(inboxRepository.findByEventAndConsumer).toHaveBeenCalledWith(
-      req.eventId,
-      req.consumer,
+    expect(inboxRepository.claimForExecution).toHaveBeenCalledWith(
+      req,
+      expect.objectContaining({ maxRetries: 3 }),
+      tx,
     );
+    expect(inboxRepository.findByEventAndConsumer).not.toHaveBeenCalled();
     expect(handler.handle).toHaveBeenCalledWith(data);
-    expect(inboxRepository.markAsProcessed).toHaveBeenCalledWith(record.id, tx);
+    expect(inboxRepository.markAsProcessed).toHaveBeenCalledWith(
+      record.id,
+      0,
+      tx,
+    );
     expect(inboxRepository.markAsFailed).not.toHaveBeenCalled();
   });
 
@@ -106,6 +131,9 @@ describe('InboxService', () => {
       handle: vi.fn(),
     };
 
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'PROCESSED',
+    });
     vi.mocked(inboxRepository.tryInsert).mockResolvedValue(false);
 
     const result = await service.executeOnce(req, { videoId: 'v1' }, handler);
@@ -117,12 +145,67 @@ describe('InboxService', () => {
     expect(inboxRepository.markAsFailed).not.toHaveBeenCalled();
   });
 
+  it('handles exhausted transports and busy claims without invoking handler', async () => {
+    const handler = { handle: vi.fn() };
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'EXHAUSTED',
+      record: { ...record, retryCount: 3 },
+    });
+    await expect(service.executeOnce(req, {}, handler)).rejects.toMatchObject({
+      code: 'INBOX_MAX_RETRIES_EXCEEDED',
+    });
+    await expect(
+      service.executeOnce(
+        { ...req, transport: TransportType.REDIS_STREAM },
+        {},
+        handler,
+      ),
+    ).resolves.toBe(false);
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'BUSY',
+    });
+    await expect(service.executeOnce(req, {}, handler)).rejects.toMatchObject({
+      code: 'INBOX_BUSY',
+    });
+    expect(handler.handle).not.toHaveBeenCalled();
+  });
+
+  it.each([TransportType.RABBITMQ, TransportType.REDIS_STREAM])(
+    'rejects stale owner completion and failure for %s',
+    async (transport) => {
+      const oldReq = { ...req, transport };
+      vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+        status: 'CLAIMED',
+        record,
+        claimToken: 0,
+      });
+      vi.mocked(inboxRepository.markAsProcessed).mockResolvedValue(false);
+      await expect(
+        service.executeOnce(oldReq, {}, { handle: vi.fn() }),
+      ).rejects.toMatchObject({ code: 'INBOX_OWNERSHIP_LOST' });
+      const cause = new Error('handler failure');
+      vi.mocked(inboxRepository.markAsFailed).mockResolvedValue(false);
+      await expect(
+        service.executeOnce(
+          oldReq,
+          {},
+          { handle: vi.fn().mockRejectedValue(cause) },
+        ),
+      ).rejects.toMatchObject({ code: 'INBOX_OWNERSHIP_LOST', cause });
+    },
+  );
+
   it('executeOnce marks failed and rethrows when handler throws', async () => {
     const boom = new Error('transcode failed');
     const handler: Handler<{ videoId: string }> = {
       handle: vi.fn().mockRejectedValue(boom),
     };
 
+    vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
+      status: 'CLAIMED',
+      record,
+      claimToken: 0,
+    });
     vi.mocked(inboxRepository.tryInsert).mockResolvedValue(true);
     vi.mocked(inboxRepository.findByEventAndConsumer).mockResolvedValue(record);
 
@@ -133,7 +216,9 @@ describe('InboxService', () => {
     expect(inboxRepository.markAsProcessed).not.toHaveBeenCalled();
     expect(inboxRepository.markAsFailed).toHaveBeenCalledWith(
       record.id,
+      0,
       'transcode failed',
+      undefined,
     );
   });
 });

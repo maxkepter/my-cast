@@ -74,7 +74,9 @@ describe('OutboxEntity', () => {
     expect(outbox.status).toBe(OutboxStatus.PROCESSED);
     expect(outbox.lastError).toBeNull();
     expect(outbox.processedAt).toBeInstanceOf(Date);
-    expect(outbox.processedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(outbox.processedAt!.getTime()).toBeGreaterThanOrEqual(
+      before.getTime(),
+    );
     expect(outbox.processedAt!.getTime()).toBeLessThanOrEqual(after.getTime());
   });
 
@@ -125,7 +127,9 @@ describe('OutboxEntity', () => {
     expect(colByName.createdAt.type).toBe('timestamptz');
     expect(colByName.updatedAt.type).toBe('timestamptz');
 
-    const generated = storage.generations.find((g) => g.target === OutboxEntity);
+    const generated = storage.generations.find(
+      (g) => g.target === OutboxEntity,
+    );
     expect(generated?.propertyName).toBe('id');
     expect(generated?.strategy).toBe('uuid');
   });
