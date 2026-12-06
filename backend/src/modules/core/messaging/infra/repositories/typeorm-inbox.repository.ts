@@ -54,7 +54,9 @@ export class TypeOrmInboxRepository implements InboxRepository {
       .orIgnore()
       .returning('*')
       .execute();
+
     let entity = insert.raw?.[0] as InboxEntity | undefined;
+
     if (!entity) {
       const result = await repo
         .createQueryBuilder()
@@ -83,13 +85,16 @@ export class TypeOrmInboxRepository implements InboxRepository {
         )
         .returning('*')
         .execute();
+
       entity = result.raw?.[0] as InboxEntity | undefined;
+
       if (entity)
         return {
           status: 'CLAIMED',
           record: InboxRes.of(entity),
           claimToken: entity.retryCount,
         };
+
       const current = await repo
         .createQueryBuilder('inbox')
         .addSelect(
@@ -102,15 +107,20 @@ export class TypeOrmInboxRepository implements InboxRepository {
           stalePendingSeconds: options.stalePendingSeconds,
         })
         .getRawAndEntities();
+
       const row = current.entities[0];
       if (!row) return { status: 'BUSY' };
+
       if (row.status === InboxStatus.PROCESSED) return { status: 'PROCESSED' };
+
       if (row.status === InboxStatus.PENDING && current.raw[0]?.active)
         return { status: 'BUSY' };
+
       return row.retryCount >= options.maxRetries
         ? { status: 'EXHAUSTED', record: InboxRes.of(row) }
         : { status: 'BUSY' };
     }
+
     return {
       status: 'CLAIMED',
       record: InboxRes.of(entity),
