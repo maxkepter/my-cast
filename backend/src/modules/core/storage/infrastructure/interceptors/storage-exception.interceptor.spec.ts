@@ -7,6 +7,8 @@ import {
   StorageNodeHasDataException,
   StorageNodeIdExistsException,
   StorageNodeNotFoundException,
+  StorageNodePinConflictException,
+  StorageNodeQuotaExceededException,
   StorageNodeUnreachableException,
 } from '../../domain/exceptions';
 
@@ -92,6 +94,38 @@ describe('StorageExceptionInterceptor', () => {
       response: {
         code: 'INVALID_STORAGE_INPUT',
         message: 'invalid field',
+      },
+    });
+  });
+
+  it('maps StorageNodeQuotaExceededException to 507 INSUFFICIENT_STORAGE', async () => {
+    const error = new StorageNodeQuotaExceededException();
+    const next: CallHandler = {
+      handle: () => throwError(() => error),
+    };
+
+    await expect(
+      lastValueFrom(interceptor.intercept(context, next)),
+    ).rejects.toMatchObject({
+      status: HttpStatus.INSUFFICIENT_STORAGE,
+      response: {
+        code: 'STORAGE_NODE_QUOTA_EXCEEDED',
+      },
+    });
+  });
+
+  it('maps StorageNodePinConflictException to 409 CONFLICT', async () => {
+    const error = new StorageNodePinConflictException();
+    const next: CallHandler = {
+      handle: () => throwError(() => error),
+    };
+
+    await expect(
+      lastValueFrom(interceptor.intercept(context, next)),
+    ).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: {
+        code: 'STORAGE_NODE_PIN_CONFLICT',
       },
     });
   });

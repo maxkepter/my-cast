@@ -158,6 +158,15 @@ describe(
         async sumReadyBytesByNodeId(nodeId: string): Promise<number> {
           return readyBytes[nodeId] ?? 0;
         },
+        async syncUsedBytes(nodeId: string): Promise<number> {
+          const bytes = readyBytes[nodeId] ?? 0;
+          const existing = nodes.get(nodeId);
+          if (existing) {
+            existing.usedBytes = String(bytes);
+            nodes.set(nodeId, existing);
+          }
+          return bytes;
+        },
       };
     };
 

@@ -24,6 +24,8 @@ export interface StorageNodeRepository {
   countReadyByNodeId(nodeId: string): Promise<number>;
 
   sumReadyBytesByNodeId(nodeId: string): Promise<number>;
+
+  syncUsedBytes(nodeId: string): Promise<number>;
 }
 
 export const STORAGE_NODE_REPOSITORY = Symbol('STORAGE_NODE_REPOSITORY');

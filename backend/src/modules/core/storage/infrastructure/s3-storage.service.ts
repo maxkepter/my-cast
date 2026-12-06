@@ -24,22 +24,53 @@ import {
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
+  ListObjectsV2Command,
+  DeleteObjectsCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Repository } from 'typeorm';
+import { Like, Repository } from 'typeorm';
 import { StorageObject } from '../domain/entities/storage.entity';
 import { StorageObjectStatus } from '../domain/enums/storage-object-status.enum';
 import { StoragePoolManagerPort } from '../application/ports/storage-pool-manager.port';
+import { StorageKeyValidationPolicy } from '../domain/policies/storage-key-validation.policy';
+import {
+  InvalidStorageInputException,
+  StorageNodeNotFoundException,
+  StorageNodeUnreachableException,
+  StorageNodePinConflictException,
+  StorageNodeQuotaExceededException,
+} from '../domain/exceptions';
+import {
+  StorageFolderConfirmInput,
+  StorageFolderConfirmResult,
+} from '../contracts/storage.contract';
+
+import { ConfigService } from '@nestjs/config';
+import {
+  StorageInternalContract,
+  BatchPresignUploadInput,
+  BatchPresignUploadResult,
+  BatchConfirmUploadInput,
+  BatchConfirmUploadResult,
+  CleanupArtifactsInput,
+  CleanupArtifactsResult,
+} from '../application/ports/storage-internal.port';
 
 const MAX_PRESIGNED_UPLOAD_BYTES = 104_857_600;
 
 @Injectable()
-export class S3StorageService implements StorageContract {
+export class S3StorageService
+  implements StorageContract, StorageInternalContract
+{
   constructor(
     private readonly client: S3Client | undefined,
     private readonly bucket: string | undefined,
     private readonly storageRepo: Repository<StorageObject>,
     @Optional() private readonly pool?: StoragePoolManagerPort,
+    @Optional()
+    private readonly nodeRepository?: import('../domain/repositories/storage-node.repository.interface').StorageNodeRepository,
+    @Optional() private readonly keyPolicy?: StorageKeyValidationPolicy,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   private resolveNode(nodeId?: string): {
@@ -49,8 +80,11 @@ export class S3StorageService implements StorageContract {
   } {
     if (this.pool) {
       const config = nodeId
-        ? this.pool.getHealthyClients().find((node) => node.nodeId === nodeId)
-            ?.config
+        ? 'getNodeConfig' in this.pool &&
+          typeof this.pool.getNodeConfig === 'function'
+          ? this.pool.getNodeConfig(nodeId)
+          : this.pool.getHealthyClients().find((node) => node.nodeId === nodeId)
+              ?.config
         : this.pool.selectNode();
       if (!config)
         throw new Error(`No healthy storage node for ${nodeId ?? 'upload'}`);
@@ -68,9 +102,21 @@ export class S3StorageService implements StorageContract {
   private async resolveStorageNode(
     storageId: string,
   ): Promise<{ client: S3Client; bucket: string; nodeId: string }> {
-    const storage = await this.storageRepo.findOne({
+    let storage = await this.storageRepo.findOne({
       where: { storageKey: storageId },
     });
+    if (!storage && storageId.startsWith('videos/')) {
+      try {
+        const folder = (
+          this.keyPolicy ?? new StorageKeyValidationPolicy()
+        ).videoFolder(storageId);
+        storage = await this.storageRepo.findOne({
+          where: { storageKey: folder },
+        });
+      } catch (error) {
+        if (!(error instanceof InvalidStorageInputException)) throw error;
+      }
+    }
     if (!storage)
       throw new NotFoundException(`Storage with ID ${storageId} not found`);
     return this.resolveNode(storage.storageNodeId ?? undefined);
@@ -199,14 +245,107 @@ export class S3StorageService implements StorageContract {
   }
 
   async delete(storageId: string): Promise<void> {
-    const node = await this.resolveStorageNode(storageId);
-    await node.client.send(
-      new DeleteObjectCommand({
-        Bucket: node.bucket,
-        Key: storageId,
-      }),
-    );
-    await this.storageRepo.delete({ storageKey: storageId });
+    const isPrefix = storageId.endsWith('/');
+    const prefix = isPrefix
+      ? (
+          this.keyPolicy ?? new StorageKeyValidationPolicy()
+        ).validateDeletePrefix(storageId)
+      : (this.keyPolicy ?? new StorageKeyValidationPolicy()).normalize(
+          storageId,
+        );
+    const rows = await this.storageRepo.find({
+      where: storageId.endsWith('/')
+        ? [
+            { storageKey: prefix },
+            { storageKey: Like(`${prefix.replace(/[\\%_]/g, '\\$&')}%`) },
+          ]
+        : { storageKey: prefix },
+    });
+    const row = rows[0];
+    if (!row) return;
+    if (rows.some((item) => item.storageNodeId !== row.storageNodeId))
+      throw new StorageNodePinConflictException(
+        'Folder rows span multiple storage nodes',
+      );
+    if (this.pool && !row.storageNodeId)
+      throw new StorageNodeNotFoundException('');
+    const node = this.resolveNode(row.storageNodeId ?? undefined);
+    if (!isPrefix) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await node.client.send(
+            new DeleteObjectCommand({ Bucket: node.bucket, Key: storageId }),
+          );
+          break;
+        } catch (error) {
+          if (this.isS3NotFoundError(error)) break;
+          const status = (error as { $metadata?: { httpStatusCode?: number } })
+            ?.$metadata?.httpStatusCode;
+          if (attempt === 2 || (status !== undefined && status < 500))
+            throw error;
+          await new Promise((resolve) =>
+            setTimeout(resolve, 20 * 2 ** attempt + Math.random() * 20),
+          );
+        }
+      }
+      await this.storageRepo.delete({ storageKey: storageId });
+    } else {
+      let token: string | undefined;
+      do {
+        const page = await node.client.send(
+          new ListObjectsV2Command({
+            Bucket: node.bucket,
+            Prefix: prefix,
+            ContinuationToken: token,
+          }),
+        );
+        const contents = page.Contents ?? [];
+        for (let start = 0; start < contents.length; start += 1000) {
+          const chunk = contents
+            .slice(start, start + 1000)
+            .filter((item) => item.Key)
+            .map((item) => ({ Key: item.Key! }));
+          for (let attempt = 0; attempt < 3 && chunk.length; attempt++) {
+            const result = await node.client.send(
+              new DeleteObjectsCommand({
+                Bucket: node.bucket,
+                Delete: { Objects: [...chunk], Quiet: true },
+              }),
+            );
+            const errors = result.Errors ?? [];
+            if (!errors.length) break;
+            const failed = new Set(errors.map((item) => item.Key));
+            chunk.splice(
+              0,
+              chunk.length,
+              ...chunk.filter((item) => failed.has(item.Key)),
+            );
+            if (attempt === 2)
+              throw new Error(`Failed to delete ${chunk.length} S3 objects`);
+            await new Promise((resolve) =>
+              setTimeout(resolve, 20 * 2 ** attempt + Math.random() * 20),
+            );
+          }
+        }
+        if (page.IsTruncated && !page.NextContinuationToken)
+          throw new Error('S3 pagination token missing');
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+      await this.storageRepo
+        .createQueryBuilder()
+        .delete()
+        .where('"storageKey" = :prefix OR "storageKey" LIKE :like', {
+          prefix,
+          like: `${prefix.replace(/[\\%_]/g, '\\$&')}%`,
+        })
+        .execute();
+    }
+    if (row.storageNodeId && this.nodeRepository) {
+      const usedBytes = await this.nodeRepository.syncUsedBytes(
+        row.storageNodeId,
+      );
+      this.pool?.updateCachedUsedBytes(row.storageNodeId, usedBytes);
+    }
   }
 
   async exists(storageId: string): Promise<boolean> {
@@ -266,18 +405,394 @@ export class S3StorageService implements StorageContract {
     return this.uploadGetPresignedDownloadUrl(payload, expiresIn);
   }
 
+  async confirmFolderUpload(
+    input: StorageFolderConfirmInput,
+  ): Promise<StorageFolderConfirmResult> {
+    const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+    if (
+      policy.videoFolder(input.folderKey) !== input.folderKey ||
+      !input.requiredKeys.length ||
+      input.requiredKeys.some(
+        (key) => policy.videoFolder(key) !== input.folderKey,
+      )
+    )
+      throw new InvalidStorageInputException('Invalid folder or required keys');
+    const record = await this.storageRepo.findOne({
+      where: { storageKey: input.folderKey },
+    });
+    if (!record || !record.storageNodeId)
+      throw new StorageNodeNotFoundException(record?.storageNodeId ?? '');
+    const node = this.resolveNode(record.storageNodeId);
+    const seen = new Set<string>();
+    let totalBytes = 0;
+    let token: string | undefined;
+    do {
+      const page = await node.client.send(
+        new ListObjectsV2Command({
+          Bucket: node.bucket,
+          Prefix: input.folderKey,
+          ContinuationToken: token,
+        }),
+      );
+      for (const item of page.Contents ?? []) {
+        if (item.Key) seen.add(item.Key);
+        if ((item.Size ?? 0) > MAX_PRESIGNED_UPLOAD_BYTES)
+          throw new PayloadTooLargeException(
+            'Uploaded object exceeds maximum allowed size',
+          );
+        totalBytes += item.Size ?? 0;
+      }
+      if (page.IsTruncated && !page.NextContinuationToken)
+        throw new Error('S3 pagination token missing');
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    if (input.requiredKeys.some((key) => !seen.has(key)))
+      throw new NotFoundException('Required uploaded object missing');
+    record.size = String(totalBytes);
+    record.status = StorageObjectStatus.READY;
+    await this.storageRepo.save(record);
+    if (this.nodeRepository) {
+      const used = await this.nodeRepository.syncUsedBytes(
+        record.storageNodeId,
+      );
+      this.pool?.updateCachedUsedBytes(record.storageNodeId, used);
+    }
+    return {
+      folderKey: input.folderKey,
+      nodeId: record.storageNodeId,
+      etag: record.etag ?? '',
+      totalBytes,
+    };
+  }
+
+  async batchPresignUpload(
+    input: BatchPresignUploadInput,
+  ): Promise<BatchPresignUploadResult> {
+    const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+    const folderKey = `videos/${input.videoId}/`;
+    const maxItems =
+      Number(this.config?.get('STORAGE_BATCH_PRESIGN_MAX_ITEMS') ?? 1000) ||
+      1000;
+    const maxBytes =
+      Number(
+        this.config?.get('MAX_PRESIGNED_UPLOAD_BYTES') ??
+          MAX_PRESIGNED_UPLOAD_BYTES,
+      ) || MAX_PRESIGNED_UPLOAD_BYTES;
+    if (!input.items.length || input.items.length > maxItems) {
+      throw new InvalidStorageInputException(
+        `Batch must contain 1 to ${maxItems} items`,
+      );
+    }
+    const seen = new Set<string>();
+    const totalBytes = input.items.reduce((sum, item) => sum + item.size, 0);
+    for (const item of input.items) {
+      if (
+        item.size <= 0 ||
+        policy.videoFolder(item.key) !== folderKey ||
+        item.key === folderKey ||
+        seen.has(item.key)
+      ) {
+        throw new InvalidStorageInputException(
+          'Invalid or duplicate batch upload key',
+        );
+      }
+      if (item.size > maxBytes) {
+        throw new PayloadTooLargeException(
+          `Upload item ${item.key} exceeds maximum allowed size`,
+        );
+      }
+      seen.add(item.key);
+    }
+    const existingFolder = await this.storageRepo.findOne({
+      where: { storageKey: folderKey },
+    });
+    if (
+      existingFolder?.storageNodeId &&
+      existingFolder.storageNodeId !== input.nodeId
+    ) {
+      throw new StorageNodePinConflictException();
+    }
+    const node = this.resolveNode(input.nodeId);
+    const nodeConfig = this.pool?.getNodeConfig?.(input.nodeId);
+    if (
+      nodeConfig?.quotaBytes &&
+      Number(nodeConfig.quotaBytes) > 0 &&
+      Number(nodeConfig.quotaBytes) - Number(nodeConfig.usedBytes) < totalBytes
+    ) {
+      throw new StorageNodeQuotaExceededException();
+    }
+    const ttl =
+      input.expiresInSeconds ??
+      (Number(this.config?.get('STORAGE_PRESIGN_UPLOAD_TTL_SECONDS') ?? 900) ||
+        900);
+    const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
+    const urls = await Promise.all(
+      input.items.map(async ({ key }) => ({
+        key,
+        url: await getSignedUrl(
+          node.client,
+          new PutObjectCommand({ Bucket: node.bucket, Key: key }),
+          { expiresIn: ttl },
+        ),
+        expiresAt,
+      })),
+    );
+    return { videoId: input.videoId, nodeId: input.nodeId, expiresAt, urls };
+  }
+
+  async batchConfirmUpload(
+    input: BatchConfirmUploadInput,
+  ): Promise<BatchConfirmUploadResult> {
+    const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+    const folderKey = `videos/${input.videoId}/`;
+    const maxKeys =
+      Number(this.config?.get('STORAGE_BATCH_CONFIRM_MAX_KEYS') ?? 5000) ||
+      5000;
+    const maxBytes =
+      Number(
+        this.config?.get('MAX_PRESIGNED_UPLOAD_BYTES') ??
+          MAX_PRESIGNED_UPLOAD_BYTES,
+      ) || MAX_PRESIGNED_UPLOAD_BYTES;
+    if (
+      !input.keys.length ||
+      input.keys.length > maxKeys ||
+      new Set(input.keys).size !== input.keys.length ||
+      input.keys.some(
+        (key) => policy.videoFolder(key) !== folderKey || key === folderKey,
+      )
+    ) {
+      throw new InvalidStorageInputException('Invalid batch confirmation keys');
+    }
+    const record = await this.storageRepo.findOne({
+      where: { storageKey: folderKey },
+    });
+    if (!record?.storageNodeId)
+      throw new StorageNodeNotFoundException(input.nodeId);
+    if (record.storageNodeId !== input.nodeId)
+      throw new StorageNodePinConflictException();
+    const node = this.resolveNode(input.nodeId);
+    const found = new Set<string>();
+    let totalFolderBytes = 0;
+    let token: string | undefined;
+    do {
+      const page = await node.client.send(
+        new ListObjectsV2Command({
+          Bucket: node.bucket,
+          Prefix: folderKey,
+          ContinuationToken: token,
+        }),
+      );
+      for (const object of page.Contents ?? []) {
+        if (object.Key) found.add(object.Key);
+        if ((object.Size ?? 0) > maxBytes)
+          throw new PayloadTooLargeException(
+            'Uploaded object exceeds maximum allowed size',
+          );
+        totalFolderBytes += object.Size ?? 0;
+      }
+      if (page.IsTruncated && !page.NextContinuationToken)
+        throw new Error('S3 pagination token missing');
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    const missingKeys = input.keys.filter((key) => !found.has(key));
+    if (!missingKeys.length) {
+      if (typeof this.storageRepo.createQueryBuilder === 'function') {
+        await this.storageRepo
+          .createQueryBuilder()
+          .insert()
+          .into(StorageObject)
+          .values(
+            StorageObject.create({
+              storageKey: folderKey,
+              originName: record.originName,
+              bucket: node.bucket,
+              contentType: record.contentType,
+              size: totalFolderBytes,
+              etag: record.etag,
+              storageNodeId: input.nodeId,
+              status: StorageObjectStatus.READY,
+            }),
+          )
+          .orUpdate(
+            ['size', 'status', 'bucket', 'storageNodeId'],
+            ['storageKey'],
+          )
+          .execute();
+      } else {
+        record.size = String(totalFolderBytes);
+        record.status = StorageObjectStatus.READY;
+        await this.storageRepo.save(record);
+      }
+      if (this.nodeRepository) {
+        const used = await this.nodeRepository.syncUsedBytes(input.nodeId);
+        this.pool?.updateCachedUsedBytes(input.nodeId, used);
+      }
+    }
+    return {
+      confirmed: !missingKeys.length,
+      confirmedCount: input.keys.length - missingKeys.length,
+      totalFolderBytes,
+      missingKeys,
+    };
+  }
+
+  async cleanupArtifacts(
+    input: CleanupArtifactsInput,
+  ): Promise<CleanupArtifactsResult> {
+    const folderKey = `videos/${input.videoId}/`;
+    const record = await this.storageRepo.findOne({
+      where: { storageKey: folderKey },
+    });
+    if (!record?.storageNodeId)
+      throw new StorageNodeNotFoundException(input.nodeId);
+    if (record.storageNodeId !== input.nodeId)
+      throw new StorageNodePinConflictException();
+    const node = this.resolveNode(input.nodeId);
+    const prefixes = ['hls/', 'storyboard/', 'previews/', 'thumbnails/'].map(
+      (sub) => folderKey + sub,
+    );
+    let deletedCount = 0;
+    for (const prefix of prefixes) {
+      let token: string | undefined;
+      do {
+        const page = await node.client.send(
+          new ListObjectsV2Command({
+            Bucket: node.bucket,
+            Prefix: prefix,
+            ContinuationToken: token,
+          }),
+        );
+        const keys = (page.Contents ?? []).flatMap((object) =>
+          object.Key ? [object.Key] : [],
+        );
+        for (let i = 0; i < keys.length; i += 1000) {
+          const result = await node.client.send(
+            new DeleteObjectsCommand({
+              Bucket: node.bucket,
+              Delete: {
+                Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })),
+                Quiet: true,
+              },
+            }),
+          );
+          if (result.Errors?.length)
+            throw new Error(
+              `Failed to delete ${result.Errors.length} generated artifacts`,
+            );
+          deletedCount += Math.min(
+            keys.slice(i, i + 1000).length,
+            result.Deleted?.length ?? keys.slice(i, i + 1000).length,
+          );
+        }
+        if (page.IsTruncated && !page.NextContinuationToken)
+          throw new Error('S3 pagination token missing');
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+    }
+    let remainingFolderBytes = 0;
+    let token: string | undefined;
+    do {
+      const page = await node.client.send(
+        new ListObjectsV2Command({
+          Bucket: node.bucket,
+          Prefix: folderKey,
+          ContinuationToken: token,
+        }),
+      );
+      for (const object of page.Contents ?? [])
+        remainingFolderBytes += object.Size ?? 0;
+      if (page.IsTruncated && !page.NextContinuationToken)
+        throw new Error('S3 pagination token missing');
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    record.size = String(remainingFolderBytes);
+    await this.storageRepo.save(record);
+    if (this.nodeRepository) {
+      const used = await this.nodeRepository.syncUsedBytes(input.nodeId);
+      this.pool?.updateCachedUsedBytes(input.nodeId, used);
+    }
+    return {
+      videoId: input.videoId,
+      nodeId: input.nodeId,
+      deletedCount,
+      remainingFolderBytes,
+    };
+  }
+
   async getPresignedUploadUrl(
     storageId: string,
     options?: StoragePresignedUrlOptions,
   ): Promise<StoragePresignedUploadResult> {
+    const folderKey = options?.folderKey;
+    if (folderKey) {
+      const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+      if (
+        policy.videoFolder(storageId) !== folderKey ||
+        policy.videoFolder(folderKey) !== folderKey ||
+        storageId === folderKey
+      )
+        throw new InvalidStorageInputException('Invalid folder key');
+    }
+    if (
+      options?.contentLength !== undefined &&
+      (options.contentLength < 0 ||
+        options.contentLength > MAX_PRESIGNED_UPLOAD_BYTES)
+    )
+      throw new PayloadTooLargeException('Upload exceeds maximum allowed size');
+    const existingFolder = folderKey
+      ? await this.storageRepo.findOne({ where: { storageKey: folderKey } })
+      : null;
+    if (
+      existingFolder?.storageNodeId &&
+      options?.nodeId &&
+      existingFolder.storageNodeId !== options.nodeId
+    )
+      throw new StorageNodePinConflictException();
     let node: { client: S3Client; bucket: string; nodeId: string };
     try {
-      node = this.resolveNode();
-    } catch {
+      const pinned = existingFolder?.storageNodeId ?? options?.nodeId;
+      if (pinned) node = this.resolveNode(pinned);
+      else if (this.pool && folderKey) {
+        const config = this.pool.selectNodeForSize(options?.contentLength ?? 0);
+        node = {
+          client: this.pool.getClientForNode(config.nodeId),
+          bucket: config.bucket,
+          nodeId: config.nodeId,
+        };
+      } else node = this.resolveNode();
+    } catch (error) {
+      if (error instanceof InvalidStorageInputException) throw error;
+      if (existingFolder?.storageNodeId || options?.nodeId)
+        throw new StorageNodeUnreachableException();
       throw new HttpException(
         'No active storage node available to accept upload',
         HttpStatus.INSUFFICIENT_STORAGE,
       );
+    }
+
+    if (folderKey) {
+      const candidate = StorageObject.create({
+        storageKey: folderKey,
+        bucket: node.bucket,
+        originName: options?.originalName,
+        contentType: options?.contentType,
+        storageNodeId: node.nodeId || null,
+        status: StorageObjectStatus.PENDING,
+      });
+      await this.storageRepo
+        .createQueryBuilder()
+        .insert()
+        .into(StorageObject)
+        .values(candidate)
+        .orIgnore()
+        .execute();
+      const winner = await this.storageRepo.findOne({
+        where: { storageKey: folderKey },
+      });
+      if (!winner?.storageNodeId) throw new StorageNodeNotFoundException('');
+      if (options?.nodeId && options.nodeId !== winner.storageNodeId)
+        throw new StorageNodePinConflictException();
+      node = this.resolveNode(winner.storageNodeId);
     }
 
     const command = new PutObjectCommand({
@@ -290,11 +805,15 @@ export class S3StorageService implements StorageContract {
       expiresIn: options?.expiresIn ?? 3600,
     });
 
-    const existing = await this.storageRepo.findOne({
-      where: { storageKey: storageId },
-    });
+    const existing = folderKey
+      ? null
+      : await this.storageRepo.findOne({
+          where: { storageKey: storageId },
+        });
 
-    if (existing) {
+    if (folderKey) {
+      // Folder pin is inserted atomically above and must never be overwritten.
+    } else if (existing) {
       existing.originName = options?.originalName ?? existing.originName ?? '';
       existing.bucket = node.bucket;
       existing.contentType =
@@ -310,7 +829,7 @@ export class S3StorageService implements StorageContract {
       await this.storageRepo.save(existing);
     } else {
       const record = StorageObject.create({
-        storageKey: storageId,
+        storageKey: folderKey ?? storageId,
         originName: options?.originalName,
         bucket: node.bucket,
         contentType: options?.contentType,

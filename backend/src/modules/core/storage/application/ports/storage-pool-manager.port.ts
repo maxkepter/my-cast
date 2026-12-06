@@ -42,6 +42,9 @@ export interface StoragePoolManagerPort {
    * @returns Cấu hình StorageNode được lựa chọn.
    */
   selectNode(): StorageNode;
+  getNodeConfig(nodeId: string): StorageNode;
+  selectNodeForSize(requiredBytes?: number): StorageNode;
+  updateCachedUsedBytes(nodeId: string, usedBytes: number): void;
 
   /**
    * Lấy danh sách tất cả các client cùng cấu hình node tương ứng đang ở trạng thái khỏe mạnh (healthy) và kích hoạt (active).

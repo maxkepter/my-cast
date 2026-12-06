@@ -14,6 +14,8 @@ import {
   StorageNodeNotFoundException,
   StorageNodeUnreachableException,
   InvalidStorageInputException,
+  StorageNodeQuotaExceededException,
+  StorageNodePinConflictException,
 } from '../../domain/exceptions';
 
 @Injectable()
@@ -50,6 +52,10 @@ export class StorageExceptionInterceptor implements NestInterceptor {
     status: number;
     code: string;
   } {
+    if (error instanceof StorageNodeQuotaExceededException)
+      return { status: HttpStatus.INSUFFICIENT_STORAGE, code: error.code };
+    if (error instanceof StorageNodePinConflictException)
+      return { status: HttpStatus.CONFLICT, code: error.code };
     if (error instanceof StorageNodeNotFoundException) {
       return {
         status: HttpStatus.NOT_FOUND,

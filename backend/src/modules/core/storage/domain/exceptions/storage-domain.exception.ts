@@ -19,9 +19,7 @@ export class StorageNodeHasDataException extends StorageDomainException {
 }
 
 export class StorageNodeIdExistsException extends StorageDomainException {
-  constructor(
-    message = 'A storage node with this ID already exists.',
-  ) {
+  constructor(message = 'A storage node with this ID already exists.') {
     super('STORAGE_NODE_ID_EXISTS', message);
   }
 }
@@ -35,6 +33,18 @@ export class StorageNodeNotFoundException extends StorageDomainException {
 export class StorageNodeUnreachableException extends StorageDomainException {
   constructor(message = 'Storage node bucket is unreachable.') {
     super('STORAGE_NODE_UNREACHABLE', message);
+  }
+}
+
+export class StorageNodeQuotaExceededException extends StorageDomainException {
+  constructor(message = 'Storage node quota exceeded.') {
+    super('STORAGE_NODE_QUOTA_EXCEEDED', message);
+  }
+}
+
+export class StorageNodePinConflictException extends StorageDomainException {
+  constructor(message = 'Storage folder is pinned to another storage node.') {
+    super('STORAGE_NODE_PIN_CONFLICT', message);
   }
 }
 

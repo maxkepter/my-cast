@@ -35,7 +35,9 @@ describe('StorageNodeTypeOrmRepository', () => {
       vi.mocked(mockNodeEntityRepo.findOne!).mockResolvedValue(node);
 
       const result = await nodeRepo.findById('node-1');
-      expect(mockNodeEntityRepo.findOne).toHaveBeenCalledWith({ where: { nodeId: 'node-1' } });
+      expect(mockNodeEntityRepo.findOne).toHaveBeenCalledWith({
+        where: { nodeId: 'node-1' },
+      });
       expect(result).toBe(node);
     });
 
@@ -44,14 +46,18 @@ describe('StorageNodeTypeOrmRepository', () => {
       vi.mocked(mockNodeEntityRepo.find!).mockResolvedValue(nodes);
 
       const result = await nodeRepo.findActiveNodes();
-      expect(mockNodeEntityRepo.find).toHaveBeenCalledWith({ where: { isActive: true } });
+      expect(mockNodeEntityRepo.find).toHaveBeenCalledWith({
+        where: { isActive: true },
+      });
       expect(result).toBe(nodes);
     });
 
     it('updates node if found', async () => {
       const existing = { nodeId: 'node-1', name: 'Old' } as StorageNode;
       vi.mocked(mockNodeEntityRepo.findOne!).mockResolvedValue(existing);
-      vi.mocked(mockNodeEntityRepo.save!).mockImplementation(async (entity) => entity as StorageNode);
+      vi.mocked(mockNodeEntityRepo.save!).mockImplementation(
+        async (entity) => entity as StorageNode,
+      );
 
       const result = await nodeRepo.update('node-1', { name: 'New' });
       expect(result?.name).toBe('New');
@@ -65,11 +71,47 @@ describe('StorageNodeTypeOrmRepository', () => {
     });
 
     it('deletes node by id', async () => {
-      vi.mocked(mockNodeEntityRepo.delete!).mockResolvedValue({ raw: [], affected: 1 });
+      vi.mocked(mockNodeEntityRepo.delete!).mockResolvedValue({
+        raw: [],
+        affected: 1,
+      });
 
       await nodeRepo.delete('node-1');
-      expect(mockNodeEntityRepo.delete).toHaveBeenCalledWith({ nodeId: 'node-1' });
+      expect(mockNodeEntityRepo.delete).toHaveBeenCalledWith({
+        nodeId: 'node-1',
+      });
     });
+  });
+
+  it('syncs READY byte sum onto the storage node', async () => {
+    const qb = {
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      getRawOne: vi.fn().mockResolvedValue({ total: '42' }),
+    };
+    const lock = {
+      setLock: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      getOneOrFail: vi.fn().mockResolvedValue({ nodeId: 'node-1' }),
+    };
+    const update = vi.fn().mockResolvedValue({ affected: 1 });
+    const nodes = { createQueryBuilder: vi.fn().mockReturnValue(lock), update };
+    const objects = { createQueryBuilder: vi.fn().mockReturnValue(qb) };
+    const manager = {
+      getRepository: vi.fn((entity) =>
+        entity === StorageNode ? nodes : objects,
+      ),
+    };
+    Object.assign(mockNodeEntityRepo, {
+      manager: { transaction: vi.fn(async (fn) => fn(manager)) },
+    });
+    await expect(nodeRepo.syncUsedBytes('node-1')).resolves.toBe(42);
+    expect(lock.setLock).toHaveBeenCalledWith('pessimistic_write');
+    expect(update).toHaveBeenCalledWith(
+      { nodeId: 'node-1' },
+      { usedBytes: '42' },
+    );
   });
 
   describe('Merged StorageObject read operations', () => {
@@ -90,13 +132,25 @@ describe('StorageNodeTypeOrmRepository', () => {
         andWhere: vi.fn().mockReturnThis(),
         getRawOne: vi.fn().mockResolvedValue({ total: '1048576' }),
       };
-      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(mockQb as never);
+      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(
+        mockQb as never,
+      );
 
       const bytes = await nodeRepo.sumReadyBytesByNodeId('node-1');
-      expect(mockObjectEntityRepo.createQueryBuilder).toHaveBeenCalledWith('storage');
-      expect(mockQb.select).toHaveBeenCalledWith('COALESCE(SUM(CAST(storage.size AS BIGINT)), 0)', 'total');
-      expect(mockQb.where).toHaveBeenCalledWith('storage.storageNodeId = :nodeId', { nodeId: 'node-1' });
-      expect(mockQb.andWhere).toHaveBeenCalledWith('storage.status = :status', { status: 'READY' });
+      expect(mockObjectEntityRepo.createQueryBuilder).toHaveBeenCalledWith(
+        'storage',
+      );
+      expect(mockQb.select).toHaveBeenCalledWith(
+        'COALESCE(SUM(CAST(storage.size AS BIGINT)), 0)',
+        'total',
+      );
+      expect(mockQb.where).toHaveBeenCalledWith(
+        'storage.storageNodeId = :nodeId',
+        { nodeId: 'node-1' },
+      );
+      expect(mockQb.andWhere).toHaveBeenCalledWith('storage.status = :status', {
+        status: 'READY',
+      });
       expect(bytes).toBe(1048576);
     });
 
@@ -107,7 +161,9 @@ describe('StorageNodeTypeOrmRepository', () => {
         andWhere: vi.fn().mockReturnThis(),
         getRawOne: vi.fn().mockResolvedValue({ total: null }),
       };
-      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(mockQb as never);
+      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(
+        mockQb as never,
+      );
 
       const bytes = await nodeRepo.sumReadyBytesByNodeId('node-empty');
       expect(bytes).toBe(0);
@@ -120,9 +176,13 @@ describe('StorageNodeTypeOrmRepository', () => {
         andWhere: vi.fn().mockReturnThis(),
         getRawOne: vi.fn().mockResolvedValue({ total: '9007199254740992' }), // Number.MAX_SAFE_INTEGER + 1
       };
-      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(mockQb as never);
+      vi.mocked(mockObjectEntityRepo.createQueryBuilder!).mockReturnValue(
+        mockQb as never,
+      );
 
-      await expect(nodeRepo.sumReadyBytesByNodeId('node-large')).rejects.toThrow(RangeError);
+      await expect(
+        nodeRepo.sumReadyBytesByNodeId('node-large'),
+      ).rejects.toThrow(RangeError);
     });
   });
 });

@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   CreateStorageNodeReq,
   StorageNodeListQueryReq,
@@ -44,6 +45,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
     @Inject(STORAGE_POOL_MANAGER)
     private readonly pool: StoragePoolManagerPort,
     private readonly deletionPolicy: StorageNodeDeletionPolicy,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async list(query: StorageNodeListQueryReq = {}): Promise<StorageNodeListRes> {
@@ -70,6 +72,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
   }
 
   async create(input: CreateStorageNodeReq): Promise<StorageNodeRes> {
+    this.validateEndpoint(input.endpoint);
     this.validateSafeInteger(input.quotaBytes, 'quotaBytes');
 
     if (await this.nodes.findById(input.id)) {
@@ -125,6 +128,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
         'At least one field must be supplied.',
       );
     const current = await this.findNode(id);
+    if (input.endpoint !== undefined) this.validateEndpoint(input.endpoint);
     if (input.quotaBytes !== undefined)
       this.validateSafeInteger(input.quotaBytes, 'quotaBytes');
     const connectionChanged = [
@@ -198,11 +202,29 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
   }
 
   private async probeCandidate(node: StorageNode): Promise<void> {
+    this.validateEndpoint(node.endpoint);
     try {
       const passed = await this.probe.headBucket(node);
       if (!passed) throw new Error('Bucket probe failed');
-    } catch {
+    } catch (error) {
+      if (error instanceof InvalidStorageInputException) throw error;
       throw new StorageNodeUnreachableException();
+    }
+  }
+
+  private validateEndpoint(endpoint: string): void {
+    if (this.config?.get<string>('STORAGE_BLOCK_LOOPBACK_ENDPOINTS') !== 'true')
+      return;
+    const host = new URL(endpoint).hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      /^127(?:\.\d{1,3}){3}$/.test(host)
+    ) {
+      throw new InvalidStorageInputException(
+        'Loopback storage endpoints are disabled.',
+      );
     }
   }
 

@@ -24,6 +24,20 @@ export interface StoragePresignedUrlOptions {
   contentType?: string;
   originalName?: string;
   contentLength?: number;
+  nodeId?: string;
+  folderKey?: string;
+}
+
+export interface StorageFolderConfirmInput {
+  folderKey: string;
+  requiredKeys: string[];
+}
+
+export interface StorageFolderConfirmResult {
+  folderKey: string;
+  nodeId: string;
+  etag: string;
+  totalBytes: number;
 }
 
 export interface StoragePresignedDownloadResult {
@@ -122,6 +136,9 @@ export interface StorageContract {
     storageKey: string,
     status: StorageObjectStatus,
   ): Promise<StorageUploadResult>;
+  confirmFolderUpload(
+    input: StorageFolderConfirmInput,
+  ): Promise<StorageFolderConfirmResult>;
 
   // Backwards compatibility aliases
   /**
@@ -185,6 +202,14 @@ export const MockStorageContract: StorageContract = {
     url: `https://mock-storage.local/upload/${storageId}?expires=${options?.expiresIn ?? 3600}`,
     nodeId: 'mock-node-1',
     options,
+  }),
+  confirmFolderUpload: async (
+    input: StorageFolderConfirmInput,
+  ): Promise<StorageFolderConfirmResult> => ({
+    folderKey: input.folderKey,
+    nodeId: 'mock-node-1',
+    etag: 'mock-etag-12345',
+    totalBytes: 1048576,
   }),
   getUrlByStorageId: async (
     storageId: string,
