@@ -1,4 +1,4 @@
-export type PlaylistVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+export type PlaylistVisibility = "PUBLIC" | "PRIVATE" | "UNLISTED";
 
 export interface PlaylistVideoItem {
   videoId: string;

@@ -1,17 +1,20 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { usePathname } from 'next/navigation';
-import { AdminGuard } from '@/components/admin/admin-guard';
-import { AdminSidebar } from '@/components/admin/admin-sidebar';
-import { AdminHeader } from '@/components/admin/admin-header';
+import React from "react";
+import { usePathname } from "next/navigation";
+import { AdminGuard } from "@/components/admin/admin-guard";
+import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { AdminHeader } from "@/components/admin/admin-header";
 
 interface AdminShellProps {
   children: React.ReactNode;
   fallbackUrl?: string;
 }
 
-export function AdminShell({ children, fallbackUrl = '/admin/login' }: AdminShellProps) {
+export function AdminShell({
+  children,
+  fallbackUrl = "/admin/login",
+}: AdminShellProps) {
   const pathname = usePathname();
   const isFallbackPage = pathname ? pathname.startsWith(fallbackUrl) : false;
 
@@ -30,9 +33,7 @@ export function AdminShell({ children, fallbackUrl = '/admin/login' }: AdminShel
           <div className="flex-1 flex flex-col min-w-0 bg-[#1c1c1c]">
             <AdminHeader />
             <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-              <div className="max-w-7xl mx-auto w-full">
-                {children}
-              </div>
+              <div className="max-w-7xl mx-auto w-full">{children}</div>
             </main>
           </div>
         </div>

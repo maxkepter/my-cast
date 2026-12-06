@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { videoService } from '@/services/video.service';
-import { PlaylistRes } from '@/types/playlist';
+import React, { useState, useEffect } from "react";
+import { videoService } from "@/services/video.service";
+import { PlaylistRes } from "@/types/playlist";
 
 interface AddToPlaylistModalProps {
   videoId: string;
@@ -21,9 +21,11 @@ export function AddToPlaylistModal({
   const [loading, setLoading] = useState(true);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [newPlaylistName, setNewPlaylistName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [successPlaylistId, setSuccessPlaylistId] = useState<string | null>(null);
+  const [successPlaylistId, setSuccessPlaylistId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,7 +39,7 @@ export function AddToPlaylistModal({
         setPlaylists(res.data);
       })
       .catch((err) => {
-        console.error('Failed to load playlists:', err);
+        console.error("Failed to load playlists:", err);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -68,8 +70,8 @@ export function AddToPlaylistModal({
                 ...p.videos,
                 {
                   videoId,
-                  authorId: '',
-                  title: '',
+                  authorId: "",
+                  title: "",
                   views: 0,
                   likesCount: 0,
                   sharesCount: 0,
@@ -78,12 +80,12 @@ export function AddToPlaylistModal({
             };
           }
           return p;
-        })
+        }),
       );
       onAdded?.(playlist.playlistId);
       setTimeout(() => setSuccessPlaylistId(null), 2000);
     } catch (err) {
-      console.error('Failed to add video to playlist:', err);
+      console.error("Failed to add video to playlist:", err);
     } finally {
       setAddingId(null);
     }
@@ -97,16 +99,16 @@ export function AddToPlaylistModal({
     try {
       const created = await videoService.createPlaylist({
         playlistName: newPlaylistName.trim(),
-        visibility: 'PUBLIC',
+        visibility: "PUBLIC",
       });
       await videoService.addVideoToPlaylist(created.playlistId, videoId);
       setPlaylists((prev) => [created, ...prev]);
-      setNewPlaylistName('');
+      setNewPlaylistName("");
       setShowCreateForm(false);
       setSuccessPlaylistId(created.playlistId);
       onAdded?.(created.playlistId);
     } catch (err) {
-      console.error('Failed to create and add to playlist:', err);
+      console.error("Failed to create and add to playlist:", err);
     } finally {
       setCreating(false);
     }
@@ -121,15 +123,27 @@ export function AddToPlaylistModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">Lưu vào danh sách phát</h3>
+          <h3 className="text-lg font-bold text-[#ececec]">
+            Lưu vào danh sách phát
+          </h3>
           <button
             type="button"
             onClick={onClose}
             className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
             aria-label="Đóng"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -137,9 +151,13 @@ export function AddToPlaylistModal({
         {/* Playlist List */}
         <div className="mt-4 max-h-60 overflow-y-auto space-y-2 pr-1">
           {loading ? (
-            <div className="py-6 text-center text-xs text-[#8a8a8a]">Đang tải danh sách...</div>
+            <div className="py-6 text-center text-xs text-[#8a8a8a]">
+              Đang tải danh sách...
+            </div>
           ) : playlists.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[#8a8a8a]">Bạn chưa có danh sách phát nào.</div>
+            <div className="py-6 text-center text-xs text-[#8a8a8a]">
+              Bạn chưa có danh sách phát nào.
+            </div>
           ) : (
             playlists.map((playlist) => {
               const isAdded =
@@ -153,20 +171,24 @@ export function AddToPlaylistModal({
                   onClick={() => !isAdded && handleToggleAdd(playlist)}
                   className={`flex items-center justify-between p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
                     isAdded
-                      ? 'bg-[#9bf73c]/10 border-[#9bf73c]/40 text-[#9bf73c]'
-                      : 'bg-[#1c1c1c] border-[#3d3d3d] hover:border-[#525252] text-[#d4d4d4]'
+                      ? "bg-[#9bf73c]/10 border-[#9bf73c]/40 text-[#9bf73c]"
+                      : "bg-[#1c1c1c] border-[#3d3d3d] hover:border-[#525252] text-[#d4d4d4]"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     <div
                       className={`w-4 h-4 rounded-sm flex items-center justify-center border transition-colors ${
                         isAdded
-                          ? 'bg-[#9bf73c] border-[#9bf73c]'
-                          : 'border-[#525252] bg-transparent'
+                          ? "bg-[#9bf73c] border-[#9bf73c]"
+                          : "border-[#525252] bg-transparent"
                       }`}
                     >
                       {isAdded && (
-                        <svg className="w-3 h-3 text-[#1c1c1c]" viewBox="0 0 20 20" fill="currentColor">
+                        <svg
+                          className="w-3 h-3 text-[#1c1c1c]"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                        >
                           <path
                             fillRule="evenodd"
                             d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
@@ -175,10 +197,16 @@ export function AddToPlaylistModal({
                         </svg>
                       )}
                     </div>
-                    <span className="text-sm font-medium truncate">{playlist.playlistName}</span>
+                    <span className="text-sm font-medium truncate">
+                      {playlist.playlistName}
+                    </span>
                   </div>
                   <span className="text-xs text-[#8a8a8a]">
-                    {isWorking ? 'Đang thêm...' : isAdded ? 'Đã lưu' : `${playlist.videos.length} video`}
+                    {isWorking
+                      ? "Đang thêm..."
+                      : isAdded
+                        ? "Đã lưu"
+                        : `${playlist.videos.length} video`}
                   </span>
                 </div>
               );
@@ -211,7 +239,7 @@ export function AddToPlaylistModal({
                   disabled={!newPlaylistName.trim() || creating}
                   className="px-3 py-1.5 text-xs font-bold bg-[#9bf73c] text-[#1c1c1c] rounded-lg hover:bg-[#b6fa6b] disabled:opacity-50 transition-all cursor-pointer"
                 >
-                  {creating ? 'Đang tạo...' : 'Tạo và Lưu'}
+                  {creating ? "Đang tạo..." : "Tạo và Lưu"}
                 </button>
               </div>
             </form>
@@ -221,8 +249,18 @@ export function AddToPlaylistModal({
               onClick={() => setShowCreateForm(true)}
               className="w-full flex items-center justify-center gap-2 py-2 text-xs font-semibold text-[#9bf73c] hover:bg-[#9bf73c]/10 rounded-xl transition-colors cursor-pointer"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 4v16m8-8H4"
+                />
               </svg>
               Tạo danh sách phát mới
             </button>

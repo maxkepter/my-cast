@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { YtNavbar } from '@/components/youtube/yt-navbar';
-import { YtSidebar } from '@/components/youtube/yt-sidebar';
+import React, { useState } from "react";
+import Link from "next/link";
+import { YtNavbar } from "@/components/youtube/yt-navbar";
+import { YtSidebar } from "@/components/youtube/yt-sidebar";
 
 export default function SubscriptionsPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -11,7 +11,9 @@ export default function SubscriptionsPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#141414]">
       {/* 1. Header */}
-      <YtNavbar onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)} />
+      <YtNavbar
+        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
 
       <div className="flex-1 flex overflow-hidden">
         {/* 2. Sidebar */}
@@ -20,10 +22,11 @@ export default function SubscriptionsPage() {
         {/* 3. Nội dung Kênh Đăng Ký */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-8">
-            
             {/* Carousel Kênh Đăng Ký */}
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-[#ececec]">Kênh Đã Đăng Ký</h2>
+              <h2 className="text-base font-bold text-[#ececec]">
+                Kênh Đã Đăng Ký
+              </h2>
               <div className="flex items-center gap-4 overflow-x-auto pb-2 scrollbar-none">
                 <Link
                   href="/channel/tranhoangminh"
@@ -88,8 +91,12 @@ export default function SubscriptionsPage() {
             {/* Feed Video Mới Nhất Từ Kênh Theo Dõi */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#ececec]">Mới Nhất Từ Kênh Bạn Đăng Ký</h3>
-                <span className="text-xs text-[#8a8a8a] font-mono">Thứ tự: Mới xuất bản</span>
+                <h3 className="text-sm font-bold text-[#ececec]">
+                  Mới Nhất Từ Kênh Bạn Đăng Ký
+                </h3>
+                <span className="text-xs text-[#8a8a8a] font-mono">
+                  Thứ tự: Mới xuất bản
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -103,12 +110,17 @@ export default function SubscriptionsPage() {
                       alt="Thumb 1"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">42:10</span>
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">MỚI</span>
+                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">
+                      42:10
+                    </span>
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">
+                      MỚI
+                    </span>
                   </div>
                   <div className="p-3.5 space-y-2">
                     <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] line-clamp-2 leading-snug">
-                      Thiết Kế Clean Architecture & Gom Usecase Chuẩn Domain-Driven Design
+                      Thiết Kế Clean Architecture & Gom Usecase Chuẩn
+                      Domain-Driven Design
                     </h4>
                     <div className="flex items-center gap-2 text-[11px] text-[#8a8a8a]">
                       <span>Trần Hoàng Minh</span>
@@ -127,12 +139,17 @@ export default function SubscriptionsPage() {
                       alt="Thumb 2"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">55:00</span>
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">MỚI</span>
+                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">
+                      55:00
+                    </span>
+                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">
+                      MỚI
+                    </span>
                   </div>
                   <div className="p-3.5 space-y-2">
                     <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] line-clamp-2 leading-snug">
-                      Kiến Trúc Băng Thông Video Đa Bitrate & Thuật Toán Nén Thích Ứng HLS
+                      Kiến Trúc Băng Thông Video Đa Bitrate & Thuật Toán Nén
+                      Thích Ứng HLS
                     </h4>
                     <div className="flex items-center gap-2 text-[11px] text-[#8a8a8a]">
                       <span>Media Engineering VN</span>
@@ -142,7 +159,6 @@ export default function SubscriptionsPage() {
                 </Link>
               </div>
             </div>
-
           </div>
         </main>
       </div>

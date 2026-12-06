@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useAuth } from '@/contexts/auth-context';
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/contexts/auth-context";
 
 interface YtSidebarProps {
   collapsed?: boolean;
@@ -19,12 +19,24 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/"
           className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors ${
-            pathname === '/' ? 'text-[#9bf73c] bg-[#222222] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]'
+            pathname === "/"
+              ? "text-[#9bf73c] bg-[#222222] font-bold"
+              : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
           }`}
           title="Trang chủ"
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+            />
           </svg>
           <span>Trang chủ</span>
         </Link>
@@ -32,12 +44,24 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/subscriptions"
           className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors relative ${
-            pathname === '/subscriptions' ? 'text-[#9bf73c] bg-[#222222] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]'
+            pathname === "/subscriptions"
+              ? "text-[#9bf73c] bg-[#222222] font-bold"
+              : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
           }`}
           title="Kênh đăng ký"
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+            />
           </svg>
           <span>Đăng ký</span>
           <span className="absolute top-2 right-3 w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
@@ -46,12 +70,24 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href={isAuthenticated ? "/library" : "/login"}
           className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors ${
-            pathname === '/library' ? 'text-[#9bf73c] bg-[#222222] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]'
+            pathname === "/library"
+              ? "text-[#9bf73c] bg-[#222222] font-bold"
+              : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
           }`}
           title="Bạn / Thư viện"
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+            />
           </svg>
           <span>Bạn</span>
         </Link>
@@ -59,12 +95,24 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/playlists"
           className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors ${
-            pathname?.startsWith('/playlists') ? 'text-[#9bf73c] bg-[#222222] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]'
+            pathname?.startsWith("/playlists")
+              ? "text-[#9bf73c] bg-[#222222] font-bold"
+              : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
           }`}
           title="Danh sách phát"
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M4 6h16M4 10h16M4 14h16M4 18h16"
+            />
           </svg>
           <span>Playlist</span>
         </Link>
@@ -79,11 +127,23 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/"
           className={`flex items-center gap-4 px-3 py-2.5 rounded-xl font-semibold transition-colors ${
-            pathname === '/' ? 'bg-[#222222] text-[#9bf73c]' : 'text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]'
+            pathname === "/"
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
           }`}
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+            />
           </svg>
           <span>Trang chủ</span>
         </Link>
@@ -91,11 +151,23 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/subscriptions"
           className={`flex items-center gap-4 px-3 py-2.5 rounded-xl font-semibold transition-colors ${
-            pathname === '/subscriptions' ? 'bg-[#222222] text-[#9bf73c]' : 'text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]'
+            pathname === "/subscriptions"
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
           }`}
         >
-          <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          <svg
+            className="w-5 h-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+            />
           </svg>
           <span>Kênh đăng ký</span>
           <span className="ml-auto w-2 h-2 rounded-full bg-[#9bf73c]"></span>
@@ -115,8 +187,18 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
               href="/login"
               className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-[#9bf73c]/50 text-[#9bf73c] hover:bg-[#9bf73c]/10 text-xs font-semibold transition-colors"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                />
               </svg>
               <span>Đăng nhập</span>
             </Link>
@@ -133,20 +215,44 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         >
           <span className="flex items-center gap-1.5">
             <span>Bạn</span>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/>
+            <svg
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M9 5l7 7-7 7"
+              />
             </svg>
           </span>
         </Link>
 
         <Link
-          href={isAuthenticated ? `/channel/${user?.username || 'me'}` : '/login'}
+          href={
+            isAuthenticated ? `/channel/${user?.username || "me"}` : "/login"
+          }
           className={`flex items-center gap-4 px-3 py-2 rounded-xl transition-colors ${
-            pathname?.startsWith('/channel') ? 'bg-[#222222] text-[#9bf73c]' : 'text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]'
+            pathname?.startsWith("/channel")
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
           }`}
         >
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          <svg
+            className="w-4 h-4 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+            />
           </svg>
           <span>Kênh của bạn</span>
         </Link>
@@ -154,11 +260,23 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/history"
           className={`flex items-center gap-4 px-3 py-2 rounded-xl transition-colors ${
-            pathname === '/history' ? 'bg-[#222222] text-[#9bf73c]' : 'text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]'
+            pathname === "/history"
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
           }`}
         >
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          <svg
+            className="w-4 h-4 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
           <span>Lịch sử xem</span>
         </Link>
@@ -166,11 +284,23 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         <Link
           href="/playlists"
           className={`flex items-center gap-4 px-3 py-2 rounded-xl transition-colors ${
-            pathname === '/playlists' ? 'bg-[#222222] text-[#9bf73c]' : 'text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]'
+            pathname === "/playlists"
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
           }`}
         >
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+          <svg
+            className="w-4 h-4 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M4 6h16M4 10h16M4 14h16M4 18h16"
+            />
           </svg>
           <span>Danh sách phát</span>
         </Link>
@@ -179,8 +309,18 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
           href="/library#discussions"
           className="flex items-center gap-4 px-3 py-2 rounded-xl text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec] transition-colors"
         >
-          <svg className="w-4 h-4 shrink-0 text-[#9bf73c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+          <svg
+            className="w-4 h-4 shrink-0 text-[#9bf73c]"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+            />
           </svg>
           <span>Thảo luận của bạn</span>
         </Link>
@@ -190,7 +330,9 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
 
       {/* SECTION 3: Kênh đã đăng ký */}
       <div className="space-y-2">
-        <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#717171]">Kênh Đăng Ký</span>
+        <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#717171]">
+          Kênh Đăng Ký
+        </span>
         <div className="space-y-0.5 text-xs">
           <Link
             href="/channel/tranhoangminh"
@@ -199,7 +341,9 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#9bf73c] shrink-0">
               TM
             </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">Trần Hoàng Minh</span>
+            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
+              Trần Hoàng Minh
+            </span>
             <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
           </Link>
 
@@ -210,7 +354,9 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#3cc8f7] shrink-0">
               MC
             </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">MyCast Tech</span>
+            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
+              MyCast Tech
+            </span>
           </Link>
 
           <Link
@@ -220,7 +366,9 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#f7c93c] shrink-0">
               SD
             </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">Studio Design Lab</span>
+            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
+              Studio Design Lab
+            </span>
           </Link>
         </div>
       </div>
@@ -229,7 +377,8 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
 
       {/* Footer Info */}
       <div className="px-3 text-[10px] text-[#555] leading-relaxed mt-auto">
-        MyCast 2026 • Thảo luận mở & Video<br />
+        MyCast 2026 • Thảo luận mở & Video
+        <br />
         OpenDesign System
       </div>
     </aside>

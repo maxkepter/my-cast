@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
 
 export function YtFeaturedHero() {
   return (
@@ -12,18 +12,30 @@ export function YtFeaturedHero() {
       {/* Nội dung bên trái */}
       <div className="relative z-10 max-w-xl space-y-3 text-left">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#9bf73c]/15 text-[#9bf73c] text-xs font-mono font-semibold border border-[#9bf73c]/30">
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          <svg
+            className="w-3.5 h-3.5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M13 10V3L4 14h7v7l9-11h-7z"
+            />
           </svg>
           <span>VIDEO THẢO LUẬN TIÊU ĐIỂM</span>
         </div>
 
         <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#ececec] tracking-tight leading-tight">
-          Toàn Diện Về Microservices: Khi Nào Nên Tách Service Và Khi Nào Giữ Monolith?
+          Toàn Diện Về Microservices: Khi Nào Nên Tách Service Và Khi Nào Giữ
+          Monolith?
         </h1>
 
         <p className="text-xs sm:text-sm text-[#8a8a8a] line-clamp-2">
-          Video phân tích chuyên sâu với 68 bình luận thảo luận chất lượng cao đã được tổng hợp và ghim mốc thời gian rõ ràng.
+          Video phân tích chuyên sâu với 68 bình luận thảo luận chất lượng cao
+          đã được tổng hợp và ghim mốc thời gian rõ ràng.
         </p>
 
         <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -37,7 +49,9 @@ export function YtFeaturedHero() {
             <span>Xem & Thảo luận</span>
           </Link>
 
-          <span className="text-xs text-[#8a8a8a] font-mono">12K lượt xem • 68 thảo luận</span>
+          <span className="text-xs text-[#8a8a8a] font-mono">
+            12K lượt xem • 68 thảo luận
+          </span>
         </div>
       </div>
 

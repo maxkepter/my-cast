@@ -1,6 +1,6 @@
-export type VideoVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED' | 'SCHEDULED';
-export type VideoReactionType = 'LIKE' | 'DISLIKE';
-export type SharePlatform = 'DIRECT_LINK' | 'FACEBOOK' | 'TWITTER' | 'EMBED';
+export type VideoVisibility = "PUBLIC" | "PRIVATE" | "UNLISTED" | "SCHEDULED";
+export type VideoReactionType = "LIKE" | "DISLIKE";
+export type SharePlatform = "DIRECT_LINK" | "FACEBOOK" | "TWITTER" | "EMBED";
 
 export interface VideoConfig {
   visibility: VideoVisibility;

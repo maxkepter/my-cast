@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { PlaylistRes, PlaylistVideoItem } from '@/types/playlist';
+import React from "react";
+import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
 
 interface PlaylistPlayerSidebarProps {
   playlist: PlaylistRes;
@@ -14,15 +14,15 @@ export function PlaylistPlayerSidebar({
   playlist,
   currentIndex,
   onSelectVideo,
-  className = '',
+  className = "",
 }: PlaylistPlayerSidebarProps) {
   const total = playlist.videos.length;
 
   const formatDuration = (seconds?: number) => {
-    if (!seconds) return '10:00';
+    if (!seconds) return "10:00";
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
   return (
@@ -60,8 +60,8 @@ export function PlaylistPlayerSidebar({
               onClick={() => onSelectVideo(index)}
               className={`flex items-center gap-3 p-3 transition-colors cursor-pointer select-none ${
                 isPlaying
-                  ? 'bg-[#2d2d2d] border-l-4 border-l-[#9bf73c]'
-                  : 'hover:bg-[#1c1c1c] text-[#8a8a8a]'
+                  ? "bg-[#2d2d2d] border-l-4 border-l-[#9bf73c]"
+                  : "hover:bg-[#1c1c1c] text-[#8a8a8a]"
               }`}
             >
               {/* Index or Playing indicator */}
@@ -73,7 +73,9 @@ export function PlaylistPlayerSidebar({
                     <span className="w-1 h-2 bg-[#9bf73c] animate-pulse rounded-full delay-150" />
                   </div>
                 ) : (
-                  <span className="text-xs font-mono text-[#8a8a8a]">{index + 1}</span>
+                  <span className="text-xs font-mono text-[#8a8a8a]">
+                    {index + 1}
+                  </span>
                 )}
               </div>
 
@@ -83,7 +85,7 @@ export function PlaylistPlayerSidebar({
                 <img
                   src={
                     video.thumbnail ||
-                    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400'
+                    "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400"
                   }
                   alt={video.title}
                   className="w-full h-full object-cover"
@@ -97,7 +99,7 @@ export function PlaylistPlayerSidebar({
               <div className="min-w-0 flex-1">
                 <h4
                   className={`text-xs font-semibold line-clamp-2 leading-snug ${
-                    isPlaying ? 'text-[#9bf73c]' : 'text-[#d4d4d4]'
+                    isPlaying ? "text-[#9bf73c]" : "text-[#d4d4d4]"
                   }`}
                 >
                   {video.title}

@@ -47,11 +47,11 @@ export interface StorageNodeHealthRes {
 }
 
 export interface StorageNodeListQuery {
-  status?: 'healthy' | 'unhealthy';
+  status?: "healthy" | "unhealthy";
   search?: string;
 }
 
-export type StorageQuotaUnit = 'GB' | 'TB';
+export type StorageQuotaUnit = "GB" | "TB";
 
 export interface StorageApiError {
   code: string;

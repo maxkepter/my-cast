@@ -1,45 +1,45 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, LogIn, RefreshCw } from 'lucide-react';
-import { useAuth } from '@/contexts/auth-context';
-import { YtNavbar } from '@/components/youtube/yt-navbar';
-import { YtSidebar } from '@/components/youtube/yt-sidebar';
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Loader2, LogIn, RefreshCw } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { YtNavbar } from "@/components/youtube/yt-navbar";
+import { YtSidebar } from "@/components/youtube/yt-sidebar";
 import {
   UploadDropzone,
   resolveVideoMimeType,
-} from '@/components/video/upload-dropzone';
+} from "@/components/video/upload-dropzone";
 import {
   UploadMetadataDraft,
   UploadMetadataForm,
   stripFileExtension,
-} from '@/components/video/upload-metadata-form';
+} from "@/components/video/upload-metadata-form";
 import {
   UploadPipelineStep,
   UploadProgressTracker,
-} from '@/components/video/upload-progress-tracker';
+} from "@/components/video/upload-progress-tracker";
 import {
   getVideoUploadErrorMessage,
   isUploadCancelledError,
   videoUploadService,
-} from '@/services/video-upload.service';
+} from "@/services/video-upload.service";
 import {
   InitiateVideoUploadReq,
   UploadProgressInfo,
   VideoUploadStatus,
-} from '@/types/video-upload';
+} from "@/types/video-upload";
 
-type UploadPageStage = 'dropzone' | 'metadata' | 'progress';
+type UploadPageStage = "dropzone" | "metadata" | "progress";
 
 function createInitialDraft(file: File | null): UploadMetadataDraft {
   return {
-    title: file ? stripFileExtension(file.name).slice(0, 150) : '',
-    description: '',
-    visibility: 'PUBLIC',
+    title: file ? stripFileExtension(file.name).slice(0, 150) : "",
+    description: "",
+    visibility: "PUBLIC",
     allowComments: true,
-    scheduleAt: '',
+    scheduleAt: "",
     thumbnailFile: null,
   };
 }
@@ -51,10 +51,10 @@ export default function UploadPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
 
-  const [stage, setStage] = useState<UploadPageStage>('dropzone');
+  const [stage, setStage] = useState<UploadPageStage>("dropzone");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [draft, setDraft] = useState<UploadMetadataDraft>(() =>
-    createInitialDraft(null)
+    createInitialDraft(null),
   );
 
   const [dropzoneError, setDropzoneError] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export default function UploadPage() {
   const [isInitiating, setIsInitiating] = useState(false);
 
   const [pipelineStep, setPipelineStep] =
-    useState<UploadPipelineStep>('initiating');
+    useState<UploadPipelineStep>("initiating");
   const [uploadProgress, setUploadProgress] = useState<UploadProgressInfo>({
     loaded: 0,
     total: 0,
@@ -86,7 +86,7 @@ export default function UploadPage() {
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.replace('/login?redirect=/upload');
+      router.replace("/login?redirect=/upload");
     }
   }, [isLoading, isAuthenticated, router]);
 
@@ -97,7 +97,7 @@ export default function UploadPage() {
     };
   }, []);
 
-  const channelHref = user?.username ? `/channel/${user.username}` : '/';
+  const channelHref = user?.username ? `/channel/${user.username}` : "/";
 
   const abortActiveOperations = () => {
     uploadAbortRef.current?.abort();
@@ -119,7 +119,7 @@ export default function UploadPage() {
     setFailureReason(null);
     setFailureErrorCode(null);
     setIsPreSseFailure(false);
-    setStage('metadata');
+    setStage("metadata");
   };
 
   const handleChangeFileOrReset = () => {
@@ -137,29 +137,29 @@ export default function UploadPage() {
     setFailureErrorCode(null);
     setIsPreSseFailure(false);
     setUploadProgress({ loaded: 0, total: 0, percentage: 0 });
-    setStage('dropzone');
+    setStage("dropzone");
   };
 
   const handleCancelUpload = () => {
     abortActiveOperations();
     setIsInitiating(false);
     setCancelNotice(
-      'Đã hủy tải lên. Bạn có thể chỉnh sửa thông tin hoặc chọn tệp khác.'
+      "Đã hủy tải lên. Bạn có thể chỉnh sửa thông tin hoặc chọn tệp khác.",
     );
     setSubmitError(null);
-    setStage('metadata');
+    setStage("metadata");
   };
 
   const handleReturnToMetadataEdit = () => {
     abortActiveOperations();
     setSubmitError(null);
     setCancelNotice(null);
-    setStage('metadata');
+    setStage("metadata");
   };
 
   const handleSubmitMetadata = async (validatedDraft: UploadMetadataDraft) => {
     if (!selectedFile) {
-      setStage('dropzone');
+      setStage("dropzone");
       return;
     }
 
@@ -171,7 +171,7 @@ export default function UploadPage() {
     setIsInitiating(true);
     setIsPreSseFailure(false);
     setVideoId(null);
-    setSseStatus('UPLOADING');
+    setSseStatus("UPLOADING");
     setSseMessage(null);
     setFailureReason(null);
     setFailureErrorCode(null);
@@ -204,7 +204,7 @@ export default function UploadPage() {
         visibility: validatedDraft.visibility,
         allowComments: validatedDraft.allowComments,
         scheduleAt:
-          validatedDraft.visibility === 'SCHEDULED' && validatedDraft.scheduleAt
+          validatedDraft.visibility === "SCHEDULED" && validatedDraft.scheduleAt
             ? new Date(validatedDraft.scheduleAt).toISOString()
             : null,
       },
@@ -213,7 +213,7 @@ export default function UploadPage() {
     let enteredProgressStage = false;
 
     try {
-      setPipelineStep('initiating');
+      setPipelineStep("initiating");
       const initRes = await videoUploadService.initiateUpload(reqPayload);
       if (uploadController.signal.aborted) {
         return;
@@ -223,8 +223,8 @@ export default function UploadPage() {
       setVideoId(initRes.videoId);
       setSseStatus(initRes.status);
       enteredProgressStage = true;
-      setStage('progress');
-      setPipelineStep('uploading');
+      setStage("progress");
+      setPipelineStep("uploading");
 
       await videoUploadService.uploadFileToS3(
         initRes.uploadUrl,
@@ -232,7 +232,7 @@ export default function UploadPage() {
         (progress) => {
           setUploadProgress(progress);
         },
-        uploadController.signal
+        uploadController.signal,
       );
 
       if (initRes.thumbnailUploadUrl && validatedDraft.thumbnailFile) {
@@ -240,7 +240,7 @@ export default function UploadPage() {
           initRes.thumbnailUploadUrl,
           validatedDraft.thumbnailFile,
           undefined,
-          uploadController.signal
+          uploadController.signal,
         );
       }
 
@@ -248,7 +248,7 @@ export default function UploadPage() {
         return;
       }
 
-      setPipelineStep('completing');
+      setPipelineStep("completing");
       const completeRes = await videoUploadService.completeUpload({
         videoId: initRes.videoId,
       });
@@ -257,11 +257,11 @@ export default function UploadPage() {
         return;
       }
 
-      setPipelineStep('sse');
+      setPipelineStep("sse");
       setSseStatus(completeRes.status);
       setSseMessage(
         completeRes.message ||
-          'Đã tải tệp lên thành công. Hệ thống đang xử lý video (SSE trực tiếp).'
+          "Đã tải tệp lên thành công. Hệ thống đang xử lý video (SSE trực tiếp).",
       );
 
       const sseController = new AbortController();
@@ -278,36 +278,36 @@ export default function UploadPage() {
               setSseMessage(payload.message);
             }
 
-            if (payload.status === 'FAILED' || payload.event === 'failed') {
+            if (payload.status === "FAILED" || payload.event === "failed") {
               reachedTerminalState = true;
-              setPipelineStep('failed');
+              setPipelineStep("failed");
               setFailureReason(
                 payload.reason ||
                   payload.message ||
-                  'Quá trình xử lý video thất bại.'
+                  "Quá trình xử lý video thất bại.",
               );
               setFailureErrorCode(payload.errorCode ?? null);
               return;
             }
 
             if (
-              payload.status === 'PROCESSED' ||
-              payload.event === 'completed'
+              payload.status === "PROCESSED" ||
+              payload.event === "completed"
             ) {
               reachedTerminalState = true;
-              setPipelineStep('completed');
+              setPipelineStep("completed");
               return;
             }
 
-            setPipelineStep('sse');
+            setPipelineStep("sse");
           },
           onError: (err) => {
             if (reachedTerminalState || sseController.signal.aborted) {
               return;
             }
             setIsPreSseFailure(false);
-            setPipelineStep('failed');
-            setSseStatus('FAILED');
+            setPipelineStep("failed");
+            setSseStatus("FAILED");
             setFailureReason(err.message);
           },
           onComplete: () => {
@@ -316,16 +316,16 @@ export default function UploadPage() {
             }
           },
         },
-        sseController.signal
+        sseController.signal,
       );
     } catch (error: unknown) {
       setIsInitiating(false);
 
       if (isUploadCancelledError(error) || uploadController.signal.aborted) {
         setCancelNotice(
-          'Đã hủy tải lên. Bạn có thể chỉnh sửa thông tin hoặc chọn tệp khác.'
+          "Đã hủy tải lên. Bạn có thể chỉnh sửa thông tin hoặc chọn tệp khác.",
         );
-        setStage('metadata');
+        setStage("metadata");
         return;
       }
 
@@ -333,13 +333,13 @@ export default function UploadPage() {
 
       if (!enteredProgressStage) {
         setSubmitError(message);
-        setStage('metadata');
+        setStage("metadata");
         return;
       }
 
       setIsPreSseFailure(true);
-      setPipelineStep('failed');
-      setSseStatus('FAILED');
+      setPipelineStep("failed");
+      setSseStatus("FAILED");
       setFailureReason(message);
     } finally {
       if (uploadAbortRef.current === uploadController) {
@@ -350,9 +350,7 @@ export default function UploadPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-      />
+      <YtNavbar onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)} />
 
       <div className="flex-1 flex overflow-hidden">
         <YtSidebar collapsed={sidebarCollapsed} />
@@ -361,8 +359,8 @@ export default function UploadPage() {
           <div
             className={`max-w-6xl mx-auto px-4 sm:px-6 space-y-6 transition-all duration-300 motion-reduce:transition-none ${
               hasEntered
-                ? 'opacity-100 translate-y-0'
-                : 'opacity-0 translate-y-2'
+                ? "opacity-100 translate-y-0"
+                : "opacity-0 translate-y-2"
             }`}
           >
             {isLoading ? (
@@ -387,7 +385,10 @@ export default function UploadPage() {
                   href="/login?redirect=/upload"
                   className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] active:bg-[#5aa616] text-[#1c1c1c] font-bold text-sm transition-all motion-reduce:transition-none"
                 >
-                  <LogIn className="w-4 h-4 text-[#1c1c1c]" aria-hidden="true" />
+                  <LogIn
+                    className="w-4 h-4 text-[#1c1c1c]"
+                    aria-hidden="true"
+                  />
                   <span>Đăng nhập ngay</span>
                 </Link>
               </div>
@@ -414,7 +415,7 @@ export default function UploadPage() {
                       </p>
                     </div>
 
-                    {stage === 'metadata' && selectedFile && (
+                    {stage === "metadata" && selectedFile && (
                       <button
                         type="button"
                         disabled={isInitiating}
@@ -429,14 +430,14 @@ export default function UploadPage() {
                 </header>
 
                 {/* Stage Views */}
-                {stage === 'dropzone' && (
+                {stage === "dropzone" && (
                   <UploadDropzone
                     onFileSelected={handleFileSelected}
                     externalError={dropzoneError}
                   />
                 )}
 
-                {stage === 'metadata' && selectedFile && (
+                {stage === "metadata" && selectedFile && (
                   <UploadMetadataForm
                     videoFile={selectedFile}
                     draft={draft}
@@ -449,7 +450,7 @@ export default function UploadPage() {
                   />
                 )}
 
-                {stage === 'progress' && selectedFile && (
+                {stage === "progress" && selectedFile && (
                   <UploadProgressTracker
                     videoTitle={draft.title || selectedFile.name}
                     videoId={videoId}

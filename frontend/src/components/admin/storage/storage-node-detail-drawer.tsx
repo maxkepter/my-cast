@@ -1,8 +1,11 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { StorageNode } from '@/types/storage-admin';
-import { formatBytes, getStorageNodeWebhookUrl } from '@/services/storage-admin.service';
+import React, { useState } from "react";
+import { StorageNode } from "@/types/storage-admin";
+import {
+  formatBytes,
+  getStorageNodeWebhookUrl,
+} from "@/services/storage-admin.service";
 
 interface StorageNodeDetailDrawerProps {
   isOpen: boolean;
@@ -44,27 +47,27 @@ export function StorageNodeDetailDrawer({
   const percent = Math.min(100, Math.round(ratio * 100));
 
   const getProgressBarColor = (r: number) => {
-    if (r > 0.9) return 'bg-[#ff5c5c]';
-    if (r >= 0.7) return 'bg-[#f7c93c]';
-    return 'bg-[#9bf73c]';
+    if (r > 0.9) return "bg-[#ff5c5c]";
+    if (r >= 0.7) return "bg-[#f7c93c]";
+    return "bg-[#9bf73c]";
   };
 
   const getProgressTextColor = (r: number) => {
-    if (r > 0.9) return 'text-[#ff5c5c]';
-    if (r >= 0.7) return 'text-[#f7c93c]';
-    return 'text-[#9bf73c]';
+    if (r > 0.9) return "text-[#ff5c5c]";
+    if (r >= 0.7) return "text-[#f7c93c]";
+    return "text-[#9bf73c]";
   };
 
   const formattedDate = node.createdAt
-    ? new Date(node.createdAt).toLocaleString('vi-VN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
+    ? new Date(node.createdAt).toLocaleString("vi-VN", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
       })
-    : 'Không xác định';
+    : "Không xác định";
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end">
@@ -88,8 +91,18 @@ export function StorageNodeDetailDrawer({
             onClick={onClose}
             className="text-[#8a8a8a] hover:text-[#ececec] p-2 rounded-lg hover:bg-[#3d3d3d] transition-colors"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -130,14 +143,19 @@ export function StorageNodeDetailDrawer({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] text-xs font-medium rounded-lg border border-[#525252] transition-colors disabled:opacity-50"
             >
               <svg
-                className={`w-3.5 h-3.5 ${isProbing ? 'animate-spin text-[#9bf73c]' : ''}`}
+                className={`w-3.5 h-3.5 ${isProbing ? "animate-spin text-[#9bf73c]" : ""}`}
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
               </svg>
-              <span>{isProbing ? 'Đang probe...' : 'Kiểm tra kết nối'}</span>
+              <span>{isProbing ? "Đang probe..." : "Kiểm tra kết nối"}</span>
             </button>
           </div>
 
@@ -157,7 +175,7 @@ export function StorageNodeDetailDrawer({
                 <div className="w-full bg-[#2d2d2d] h-2 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${getProgressBarColor(
-                      ratio
+                      ratio,
                     )}`}
                     style={{ width: `${percent}%` }}
                   />
@@ -184,7 +202,9 @@ export function StorageNodeDetailDrawer({
                   </span>
                 </div>
                 <div className="col-span-2 pt-2 border-t border-[#525252]/20">
-                  <span className="text-[#8a8a8a] block">Dung lượng còn trống:</span>
+                  <span className="text-[#8a8a8a] block">
+                    Dung lượng còn trống:
+                  </span>
                   <span className="text-sm font-semibold text-[#9bf73c]">
                     {formatBytes(available)}
                   </span>
@@ -200,15 +220,21 @@ export function StorageNodeDetailDrawer({
             </h4>
             <div className="bg-[#1c1c1c] p-4 rounded-xl border border-[#525252]/40 space-y-3 text-xs">
               <div>
-                <span className="text-[#8a8a8a] block mb-0.5">S3 Endpoint URL:</span>
+                <span className="text-[#8a8a8a] block mb-0.5">
+                  S3 Endpoint URL:
+                </span>
                 <span className="font-mono text-[#ececec] break-all bg-[#2d2d2d] px-2.5 py-1.5 rounded block border border-[#525252]/40">
                   {node.endpoint}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <span className="text-[#8a8a8a] block mb-0.5">Bucket Name:</span>
-                  <span className="font-semibold text-[#ececec]">{node.bucket}</span>
+                  <span className="text-[#8a8a8a] block mb-0.5">
+                    Bucket Name:
+                  </span>
+                  <span className="font-semibold text-[#ececec]">
+                    {node.bucket}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[#8a8a8a] block mb-0.5">Region:</span>
@@ -233,18 +259,32 @@ export function StorageNodeDetailDrawer({
                   className="text-xs text-[#9bf73c] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>Xem hướng dẫn tích hợp</span>
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  <svg
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                    />
                   </svg>
                 </button>
               )}
             </div>
             <div className="bg-[#1c1c1c] p-4 rounded-xl border border-[#525252]/40 space-y-3 text-xs">
               <p className="text-[#8a8a8a] text-[11px] leading-relaxed">
-                Đăng ký URL này vào MinIO Webhook target, AWS SNS HTTP Subscription hoặc Cloudflare Worker để tự động cập nhật trạng thái video khi tệp upload hoàn tất.
+                Đăng ký URL này vào MinIO Webhook target, AWS SNS HTTP
+                Subscription hoặc Cloudflare Worker để tự động cập nhật trạng
+                thái video khi tệp upload hoàn tất.
               </p>
               <div>
-                <span className="text-[#8a8a8a] block mb-1">Webhook Callback URL:</span>
+                <span className="text-[#8a8a8a] block mb-1">
+                  Webhook Callback URL:
+                </span>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -259,15 +299,35 @@ export function StorageNodeDetailDrawer({
                   >
                     {isCopiedWebhook ? (
                       <>
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2.5"
+                            d="M5 13l4 4L19 7"
+                          />
                         </svg>
                         <span>Đã chép</span>
                       </>
                     ) : (
                       <>
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                          />
                         </svg>
                         <span>Sao chép</span>
                       </>
@@ -290,7 +350,9 @@ export function StorageNodeDetailDrawer({
               </div>
               <div className="flex justify-between">
                 <span className="text-[#8a8a8a]">Kiến trúc:</span>
-                <span className="text-[#ececec]">Distributed Object Storage</span>
+                <span className="text-[#ececec]">
+                  Distributed Object Storage
+                </span>
               </div>
             </div>
           </div>

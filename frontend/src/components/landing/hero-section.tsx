@@ -1,5 +1,5 @@
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
 
 export function HeroSection() {
   return (
@@ -19,16 +19,15 @@ export function HeroSection() {
 
         {/* Headline */}
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#ececec] max-w-4xl mx-auto leading-[1.15]">
-          Nền Tảng Livestream &amp;{' '}
-          <span className="text-[#9bf73c]">
-            Video Podcast
-          </span>{' '}
-          Đẳng Cấp Cho Creator
+          Nền Tảng Livestream &amp;{" "}
+          <span className="text-[#9bf73c]">Video Podcast</span> Đẳng Cấp Cho
+          Creator
         </h1>
 
         {/* Subtitle */}
         <p className="mt-6 text-lg sm:text-xl text-[#8a8a8a] max-w-2xl mx-auto leading-relaxed font-normal">
-          Truyền phát trực tiếp 4K, ghi âm podcast chất lượng phòng thu, biên tập và phân phối đa nền tảng chỉ trong một cú nhấp chuột.
+          Truyền phát trực tiếp 4K, ghi âm podcast chất lượng phòng thu, biên
+          tập và phân phối đa nền tảng chỉ trong một cú nhấp chuột.
         </p>
 
         {/* Dual Call-to-Action */}
@@ -45,7 +44,11 @@ export function HeroSection() {
               stroke="currentColor"
               strokeWidth="2"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M14 5l7 7m0 0l-7 7m7-7H3"
+              />
             </svg>
           </Link>
 
@@ -60,7 +63,11 @@ export function HeroSection() {
         {/* Social Proof Badges */}
         <div className="mt-12 flex flex-wrap items-center justify-center gap-6 text-sm text-[#8a8a8a]">
           <div className="flex items-center gap-2">
-            <svg className="h-5 w-5 text-[#9bf73c]" fill="currentColor" viewBox="0 0 20 20">
+            <svg
+              className="h-5 w-5 text-[#9bf73c]"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
               <path
                 fillRule="evenodd"
                 d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
@@ -70,7 +77,11 @@ export function HeroSection() {
             <span>Hơn 10,000+ Streamer tin dùng</span>
           </div>
           <div className="flex items-center gap-2">
-            <svg className="h-5 w-5 text-[#9bf73c]" fill="currentColor" viewBox="0 0 20 20">
+            <svg
+              className="h-5 w-5 text-[#9bf73c]"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
               <path
                 fillRule="evenodd"
                 d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
@@ -80,7 +91,11 @@ export function HeroSection() {
             <span>Độ trễ truyền phát &lt; 800ms</span>
           </div>
           <div className="flex items-center gap-2">
-            <svg className="h-5 w-5 text-[#9bf73c]" fill="currentColor" viewBox="0 0 20 20">
+            <svg
+              className="h-5 w-5 text-[#9bf73c]"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
               <path
                 fillRule="evenodd"
                 d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"

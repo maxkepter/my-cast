@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, use } from 'react';
-import Link from 'next/link';
-import { videoService } from '@/services/video.service';
-import { PlaylistRes, PlaylistVideoItem } from '@/types/playlist';
-import { VideoRes } from '@/types/video';
-import { PlaylistPlayerSidebar } from '@/components/playlist/playlist-player-sidebar';
-import { VideoLikeButton } from '@/components/video/video-like-button';
-import { VideoShareModal } from '@/components/video/video-share-modal';
-import { AddToPlaylistModal } from '@/components/video/add-to-playlist-modal';
-import { EditVideoModal } from '@/components/video/edit-video-modal';
-import { DeleteVideoDialog } from '@/components/video/delete-video-dialog';
+import React, { useState, useEffect, use } from "react";
+import Link from "next/link";
+import { videoService } from "@/services/video.service";
+import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
+import { VideoRes } from "@/types/video";
+import { PlaylistPlayerSidebar } from "@/components/playlist/playlist-player-sidebar";
+import { VideoLikeButton } from "@/components/video/video-like-button";
+import { VideoShareModal } from "@/components/video/video-share-modal";
+import { AddToPlaylistModal } from "@/components/video/add-to-playlist-modal";
+import { EditVideoModal } from "@/components/video/edit-video-modal";
+import { DeleteVideoDialog } from "@/components/video/delete-video-dialog";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -40,7 +40,7 @@ export default function WatchPlaylistPage({ params }: PageProps) {
         setPlaylist(res);
       })
       .catch((err) => {
-        console.error('Failed to load playlist:', err);
+        console.error("Failed to load playlist:", err);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -56,7 +56,9 @@ export default function WatchPlaylistPage({ params }: PageProps) {
       <div className="min-h-screen bg-[#1c1c1c] text-[#ececec] flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-2 border-[#9bf73c] border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs text-[#8a8a8a]">Đang tải danh sách phát...</span>
+          <span className="text-xs text-[#8a8a8a]">
+            Đang tải danh sách phát...
+          </span>
         </div>
       </div>
     );
@@ -66,7 +68,9 @@ export default function WatchPlaylistPage({ params }: PageProps) {
     return (
       <div className="min-h-screen bg-[#1c1c1c] text-[#ececec] flex items-center justify-center p-4">
         <div className="text-center space-y-3 max-w-sm">
-          <h2 className="text-lg font-bold text-white">Không tìm thấy danh sách phát</h2>
+          <h2 className="text-lg font-bold text-white">
+            Không tìm thấy danh sách phát
+          </h2>
           <p className="text-xs text-[#8a8a8a]">
             Danh sách phát này không tồn tại hoặc bạn không có quyền truy cập.
           </p>
@@ -81,7 +85,8 @@ export default function WatchPlaylistPage({ params }: PageProps) {
     );
   }
 
-  const currentVideo: PlaylistVideoItem | undefined = playlist.videos[currentIndex];
+  const currentVideo: PlaylistVideoItem | undefined =
+    playlist.videos[currentIndex];
 
   const handleVideoEnded = () => {
     if (currentIndex < playlist.videos.length - 1) {
@@ -92,7 +97,9 @@ export default function WatchPlaylistPage({ params }: PageProps) {
   const handleVideoDeleted = (deletedVideoId: string) => {
     setPlaylist((prev) => {
       if (!prev) return null;
-      const updatedVideos = prev.videos.filter((v) => v.videoId !== deletedVideoId);
+      const updatedVideos = prev.videos.filter(
+        (v) => v.videoId !== deletedVideoId,
+      );
       return {
         ...prev,
         videos: updatedVideos,
@@ -122,7 +129,10 @@ export default function WatchPlaylistPage({ params }: PageProps) {
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-[#8a8a8a]">
-          <Link href="/playlists" className="hover:text-[#9bf73c] transition-colors">
+          <Link
+            href="/playlists"
+            className="hover:text-[#9bf73c] transition-colors"
+          >
             Danh sách phát
           </Link>
           <span>/</span>
@@ -150,7 +160,7 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                     <source
                       src={
                         currentVideo.videoFile ||
-                        'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
+                        "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
                       }
                       type="video/mp4"
                     />
@@ -170,7 +180,9 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         {currentVideo.views?.toLocaleString() || 0} lượt xem
                       </span>
                       <span>•</span>
-                      <span>Video {currentIndex + 1} trên {playlist.videos.length}</span>
+                      <span>
+                        Video {currentIndex + 1} trên {playlist.videos.length}
+                      </span>
                     </div>
 
                     {/* Action buttons bar */}
@@ -188,8 +200,18 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         onClick={() => setIsShareOpen(true)}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#525252] bg-[#2d2d2d] text-[#d4d4d4] hover:border-[#8a8a8a] hover:bg-[#3d3d3d] transition-all text-xs font-semibold cursor-pointer active:scale-95"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                          />
                         </svg>
                         Chia sẻ
                       </button>
@@ -200,8 +222,18 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         onClick={() => setIsAddOpen(true)}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#525252] bg-[#2d2d2d] text-[#d4d4d4] hover:border-[#8a8a8a] hover:bg-[#3d3d3d] transition-all text-xs font-semibold cursor-pointer active:scale-95"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M12 4v16m8-8H4"
+                          />
                         </svg>
                         Lưu
                       </button>
@@ -213,8 +245,18 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         title="Chỉnh sửa video"
                         className="p-2 rounded-full border border-[#525252] bg-[#2d2d2d] text-[#8a8a8a] hover:text-[#9bf73c] hover:border-[#9bf73c] transition-all cursor-pointer"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                          />
                         </svg>
                       </button>
 
@@ -224,8 +266,18 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         title="Xóa video"
                         className="p-2 rounded-full border border-[#525252] bg-[#2d2d2d] text-[#8a8a8a] hover:text-[#ff5c5c] hover:border-[#ff5c5c] transition-all cursor-pointer"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                          />
                         </svg>
                       </button>
                     </div>
@@ -241,10 +293,22 @@ export default function WatchPlaylistPage({ params }: PageProps) {
               </>
             ) : (
               <div className="aspect-video w-full bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl flex flex-col items-center justify-center p-8 text-center space-y-3">
-                <svg className="w-12 h-12 text-[#8a8a8a]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                <svg
+                  className="w-12 h-12 text-[#8a8a8a]"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.5}
+                    d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                  />
                 </svg>
-                <h3 className="text-sm font-bold text-white">Danh sách phát này chưa có video nào</h3>
+                <h3 className="text-sm font-bold text-white">
+                  Danh sách phát này chưa có video nào
+                </h3>
                 <p className="text-xs text-[#8a8a8a]">
                   Hãy thêm video vào danh sách để bắt đầu thưởng thức.
                 </p>
@@ -297,8 +361,12 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                     ...prev,
                     videos: prev.videos.map((v) =>
                       v.videoId === updated.videoId
-                        ? { ...v, title: updated.title, description: updated.description }
-                        : v
+                        ? {
+                            ...v,
+                            title: updated.title,
+                            description: updated.description,
+                          }
+                        : v,
                     ),
                   };
                 });

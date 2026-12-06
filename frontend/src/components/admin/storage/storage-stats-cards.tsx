@@ -1,36 +1,43 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { StorageNode } from '@/types/storage-admin';
-import { formatBytes } from '@/services/storage-admin.service';
+import React from "react";
+import { StorageNode } from "@/types/storage-admin";
+import { formatBytes } from "@/services/storage-admin.service";
 
 interface StorageStatsCardsProps {
   nodes: StorageNode[];
   isLoading?: boolean;
 }
 
-export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCardsProps) {
+export function StorageStatsCards({
+  nodes,
+  isLoading = false,
+}: StorageStatsCardsProps) {
   const totalNodes = nodes.length;
   const healthyCount = nodes.filter((n) => n.isHealthy).length;
-  const healthyPercent = totalNodes > 0 ? Math.round((healthyCount / totalNodes) * 100) : 0;
+  const healthyPercent =
+    totalNodes > 0 ? Math.round((healthyCount / totalNodes) * 100) : 0;
   const activeCount = nodes.filter((n) => n.isActive).length;
 
-  const totalQuotaBytes = nodes.reduce((sum, n) => sum + (n.quotaBytes || 0), 0);
+  const totalQuotaBytes = nodes.reduce(
+    (sum, n) => sum + (n.quotaBytes || 0),
+    0,
+  );
   const totalUsedBytes = nodes.reduce((sum, n) => sum + (n.usedBytes || 0), 0);
   const usageRatio = totalQuotaBytes > 0 ? totalUsedBytes / totalQuotaBytes : 0;
   const usagePercent = Math.min(100, Math.round(usageRatio * 100));
 
   // Threshold colors: <70% #9bf73c, 70-90% #f7c93c, >90% #ff5c5c
   const getProgressBarColor = (ratio: number) => {
-    if (ratio > 0.9) return 'bg-[#ff5c5c]';
-    if (ratio >= 0.7) return 'bg-[#f7c93c]';
-    return 'bg-[#9bf73c]';
+    if (ratio > 0.9) return "bg-[#ff5c5c]";
+    if (ratio >= 0.7) return "bg-[#f7c93c]";
+    return "bg-[#9bf73c]";
   };
 
   const getProgressTextColor = (ratio: number) => {
-    if (ratio > 0.9) return 'text-[#ff5c5c]';
-    if (ratio >= 0.7) return 'text-[#f7c93c]';
-    return 'text-[#9bf73c]';
+    if (ratio > 0.9) return "text-[#ff5c5c]";
+    if (ratio >= 0.7) return "text-[#f7c93c]";
+    return "text-[#9bf73c]";
   };
 
   if (isLoading) {
@@ -74,10 +81,14 @@ export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCard
           </div>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-[#ececec]">{totalNodes}</span>
+          <span className="text-2xl font-bold text-[#ececec]">
+            {totalNodes}
+          </span>
           <span className="text-xs text-[#8a8a8a]">cụm lưu trữ</span>
         </div>
-        <p className="mt-2 text-xs text-[#8a8a8a]">Được đăng ký trong hệ thống</p>
+        <p className="mt-2 text-xs text-[#8a8a8a]">
+          Được đăng ký trong hệ thống
+        </p>
       </div>
 
       {/* 2. Trạng thái Sức khỏe */}
@@ -103,7 +114,9 @@ export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCard
           </div>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-[#9bf73c]">{healthyPercent}%</span>
+          <span className="text-2xl font-bold text-[#9bf73c]">
+            {healthyPercent}%
+          </span>
           <span className="text-xs text-[#8a8a8a]">
             ({healthyCount}/{totalNodes} healthy)
           </span>
@@ -143,12 +156,14 @@ export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCard
           </div>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-[#ececec]">{activeCount}</span>
+          <span className="text-2xl font-bold text-[#ececec]">
+            {activeCount}
+          </span>
           <span className="text-xs text-[#8a8a8a]">/ {totalNodes} node</span>
         </div>
         <p className="mt-2 text-xs text-[#8a8a8a]">
           {activeCount === totalNodes
-            ? 'Tất cả node sẵn sàng tiếp nhận dữ liệu'
+            ? "Tất cả node sẵn sàng tiếp nhận dữ liệu"
             : `${totalNodes - activeCount} node đang tạm dừng`}
         </p>
       </div>
@@ -179,7 +194,9 @@ export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCard
           <span className="text-sm font-semibold text-[#ececec]">
             {formatBytes(totalUsedBytes)} / {formatBytes(totalQuotaBytes)}
           </span>
-          <span className={`text-xs font-bold ${getProgressTextColor(usageRatio)}`}>
+          <span
+            className={`text-xs font-bold ${getProgressTextColor(usageRatio)}`}
+          >
             {usagePercent}%
           </span>
         </div>
@@ -187,7 +204,7 @@ export function StorageStatsCards({ nodes, isLoading = false }: StorageStatsCard
         <div className="w-full bg-[#1c1c1c] h-2 rounded-full overflow-hidden mt-2">
           <div
             className={`h-full transition-all duration-300 rounded-full ${getProgressBarColor(
-              usageRatio
+              usageRatio,
             )}`}
             style={{ width: `${usagePercent}%` }}
           />

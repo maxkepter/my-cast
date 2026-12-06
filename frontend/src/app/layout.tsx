@@ -15,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "My-Cast — Livestream & Podcast Studio",
-  description: "Nền tảng Livestream và Video Podcast độ trễ siêu thấp chuyên nghiệp cho Creator",
+  description:
+    "Nền tảng Livestream và Video Podcast độ trễ siêu thấp chuyên nghiệp cho Creator",
 };
 
 export default function RootLayout({

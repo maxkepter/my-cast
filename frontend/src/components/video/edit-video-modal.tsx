@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { videoService } from '@/services/video.service';
-import { UpdateVideoReq, VideoRes, VideoVisibility } from '@/types/video';
+import React, { useState } from "react";
+import { videoService } from "@/services/video.service";
+import { UpdateVideoReq, VideoRes, VideoVisibility } from "@/types/video";
 
 interface EditVideoModalProps {
   video: VideoRes;
@@ -18,17 +18,17 @@ export function EditVideoModal({
   onUpdated,
 }: EditVideoModalProps) {
   const [title, setTitle] = useState(video.title);
-  const [description, setDescription] = useState(video.description || '');
+  const [description, setDescription] = useState(video.description || "");
   const [visibility, setVisibility] = useState<VideoVisibility>(
-    video.config?.visibility || 'PUBLIC'
+    video.config?.visibility || "PUBLIC",
   );
   const [allowComments, setAllowComments] = useState(
-    video.config?.allowComments ?? true
+    video.config?.allowComments ?? true,
   );
   const [scheduleAt, setScheduleAt] = useState(
     video.config?.scheduledAt
       ? new Date(video.config.scheduledAt).toISOString().slice(0, 16)
-      : ''
+      : "",
   );
   const [prevVideoId, setPrevVideoId] = useState(video.videoId);
   const [submitting, setSubmitting] = useState(false);
@@ -38,13 +38,13 @@ export function EditVideoModal({
   if (prevVideoId !== video.videoId) {
     setPrevVideoId(video.videoId);
     setTitle(video.title);
-    setDescription(video.description || '');
-    setVisibility(video.config?.visibility || 'PUBLIC');
+    setDescription(video.description || "");
+    setVisibility(video.config?.visibility || "PUBLIC");
     setAllowComments(video.config?.allowComments ?? true);
     setScheduleAt(
       video.config?.scheduledAt
         ? new Date(video.config.scheduledAt).toISOString().slice(0, 16)
-        : ''
+        : "",
     );
     setError(null);
   }
@@ -55,8 +55,10 @@ export function EditVideoModal({
     e.preventDefault();
     if (!title.trim() || submitting) return;
 
-    if (visibility === 'SCHEDULED' && !scheduleAt) {
-      setError('Vui lòng chọn thời gian phát sóng dự kiến cho chế độ lên lịch.');
+    if (visibility === "SCHEDULED" && !scheduleAt) {
+      setError(
+        "Vui lòng chọn thời gian phát sóng dự kiến cho chế độ lên lịch.",
+      );
       return;
     }
 
@@ -68,7 +70,10 @@ export function EditVideoModal({
       description: description.trim(),
       visibility,
       allowComments,
-      scheduleAt: visibility === 'SCHEDULED' && scheduleAt ? new Date(scheduleAt).toISOString() : null,
+      scheduleAt:
+        visibility === "SCHEDULED" && scheduleAt
+          ? new Date(scheduleAt).toISOString()
+          : null,
     };
 
     try {
@@ -76,8 +81,9 @@ export function EditVideoModal({
       onUpdated?.(updated);
       onClose();
     } catch (err: unknown) {
-      console.error('Failed to update video:', err);
-      const msg = err instanceof Error ? err.message : 'Cập nhật video thất bại';
+      console.error("Failed to update video:", err);
+      const msg =
+        err instanceof Error ? err.message : "Cập nhật video thất bại";
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -93,15 +99,27 @@ export function EditVideoModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">Chỉnh sửa chi tiết video</h3>
+          <h3 className="text-lg font-bold text-[#ececec]">
+            Chỉnh sửa chi tiết video
+          </h3>
           <button
             type="button"
             onClick={onClose}
             className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
             aria-label="Đóng"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -129,7 +147,9 @@ export function EditVideoModal({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">Mô tả</label>
+            <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">
+              Mô tả
+            </label>
             <textarea
               rows={3}
               value={description}
@@ -146,7 +166,9 @@ export function EditVideoModal({
               </label>
               <select
                 value={visibility}
-                onChange={(e) => setVisibility(e.target.value as VideoVisibility)}
+                onChange={(e) =>
+                  setVisibility(e.target.value as VideoVisibility)
+                }
                 className="w-full px-3 py-2 bg-[#1c1c1c] border border-[#525252] rounded-xl text-sm text-[#ececec] outline-hidden focus:border-[#9bf73c]"
               >
                 <option value="PUBLIC">Công khai (Public)</option>
@@ -157,7 +179,7 @@ export function EditVideoModal({
             </div>
 
             {/* Scheduled Date Picker */}
-            {visibility === 'SCHEDULED' && (
+            {visibility === "SCHEDULED" && (
               <div>
                 <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">
                   Thời gian phát sóng
@@ -174,7 +196,9 @@ export function EditVideoModal({
 
           {/* Allow Comments Switch */}
           <div className="flex items-center justify-between p-3 bg-[#1c1c1c] border border-[#3d3d3d] rounded-xl">
-            <span className="text-xs font-semibold text-[#d4d4d4]">Cho phép bình luận trên video</span>
+            <span className="text-xs font-semibold text-[#d4d4d4]">
+              Cho phép bình luận trên video
+            </span>
             <input
               type="checkbox"
               checked={allowComments}
@@ -197,7 +221,7 @@ export function EditVideoModal({
               disabled={submitting || !title.trim()}
               className="px-5 py-2 text-xs font-bold bg-[#9bf73c] text-[#1c1c1c] rounded-xl hover:bg-[#b6fa6b] disabled:opacity-50 transition-all cursor-pointer"
             >
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
+              {submitting ? "Đang lưu..." : "Lưu thay đổi"}
             </button>
           </div>
         </form>

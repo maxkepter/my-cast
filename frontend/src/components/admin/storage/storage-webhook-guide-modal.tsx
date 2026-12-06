@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { StorageNode } from '@/types/storage-admin';
-import { getStorageNodeWebhookUrl } from '@/services/storage-admin.service';
+import React, { useState } from "react";
+import { StorageNode } from "@/types/storage-admin";
+import { getStorageNodeWebhookUrl } from "@/services/storage-admin.service";
 
 interface StorageWebhookGuideModalProps {
   isOpen: boolean;
@@ -10,20 +10,20 @@ interface StorageWebhookGuideModalProps {
   onClose: () => void;
 }
 
-type ProviderTab = 'minio' | 's3' | 'r2';
+type ProviderTab = "minio" | "s3" | "r2";
 
 export function StorageWebhookGuideModal({
   isOpen,
   node,
   onClose,
 }: StorageWebhookGuideModalProps) {
-  const [activeTab, setActiveTab] = useState<ProviderTab>('minio');
+  const [activeTab, setActiveTab] = useState<ProviderTab>("minio");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   if (!isOpen || !node) return null;
 
   const webhookUrl = getStorageNodeWebhookUrl(node.nodeId);
-  const bucket = node.bucket || '<bucket-name>';
+  const bucket = node.bucket || "<bucket-name>";
   const nodeId = node.nodeId;
 
   const handleCopy = async (key: string, text: string) => {
@@ -45,7 +45,7 @@ export function StorageWebhookGuideModal({
     ``,
     `# 3. Gán sự kiện ObjectCreated (Put) của bucket "${bucket}" tới webhook`,
     `mc event add myminio/${bucket} arn:minio:sqs::mycast_hook:webhook --event put`,
-  ].join('\n');
+  ].join("\n");
 
   const awsSnsPolicy = `{
   "Version": "2012-10-17",
@@ -116,8 +116,18 @@ export default {
             onClick={onClose}
             className="text-[#8a8a8a] hover:text-[#ececec] p-2 rounded-lg hover:bg-[#3d3d3d] transition-colors cursor-pointer"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         </div>
@@ -125,7 +135,9 @@ export default {
         {/* Webhook URL Banner */}
         <div className="p-4 bg-[#141414] border-b border-[#525252]/40">
           <div className="flex items-center justify-between text-xs text-[#8a8a8a] mb-1.5">
-            <span className="font-medium text-[#ececec]">Callback Webhook URL của Node:</span>
+            <span className="font-medium text-[#ececec]">
+              Callback Webhook URL của Node:
+            </span>
             <span className="font-mono text-[#9bf73c]">nodeId: {nodeId}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -137,20 +149,40 @@ export default {
             />
             <button
               type="button"
-              onClick={() => handleCopy('main_url', webhookUrl)}
+              onClick={() => handleCopy("main_url", webhookUrl)}
               className="px-3.5 py-2 bg-[#9bf73c] hover:bg-[#b6fa6b] text-[#1c1c1c] font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
-              {copiedKey === 'main_url' ? (
+              {copiedKey === "main_url" ? (
                 <>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.5"
+                      d="M5 13l4 4L19 7"
+                    />
                   </svg>
                   <span>Đã chép!</span>
                 </>
               ) : (
                 <>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                    />
                   </svg>
                   <span>Sao chép</span>
                 </>
@@ -163,33 +195,33 @@ export default {
         <div className="flex border-b border-[#525252]/60 bg-[#1c1c1c] px-4 gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab('minio')}
+            onClick={() => setActiveTab("minio")}
             className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'minio'
-                ? 'border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]'
-                : 'border-transparent text-[#8a8a8a] hover:text-[#ececec]'
+              activeTab === "minio"
+                ? "border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]"
+                : "border-transparent text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             MinIO (mc CLI / Console)
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('s3')}
+            onClick={() => setActiveTab("s3")}
             className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 cursor-pointer ${
-              activeTab === 's3'
-                ? 'border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]'
-                : 'border-transparent text-[#8a8a8a] hover:text-[#ececec]'
+              activeTab === "s3"
+                ? "border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]"
+                : "border-transparent text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             AWS S3 (qua SNS Topic)
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('r2')}
+            onClick={() => setActiveTab("r2")}
             className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 cursor-pointer ${
-              activeTab === 'r2'
-                ? 'border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]'
-                : 'border-transparent text-[#8a8a8a] hover:text-[#ececec]'
+              activeTab === "r2"
+                ? "border-[#9bf73c] text-[#9bf73c] bg-[#2d2d2d]"
+                : "border-transparent text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             Cloudflare R2 (Worker Bridge)
@@ -199,14 +231,15 @@ export default {
         {/* Tab Content Body */}
         <div className="p-6 overflow-y-auto space-y-5 text-sm flex-1">
           {/* TAB 1: MinIO */}
-          {activeTab === 'minio' && (
+          {activeTab === "minio" && (
             <div className="space-y-4">
               <div>
                 <h4 className="font-semibold text-[#ececec] text-sm mb-1">
                   Cách 1: Cấu hình nhanh qua MinIO Client (`mc`)
                 </h4>
                 <p className="text-xs text-[#8a8a8a] mb-2.5">
-                  Thực thi các lệnh sau trên terminal đã kết nối alias `myminio`:
+                  Thực thi các lệnh sau trên terminal đã kết nối alias
+                  `myminio`:
                 </p>
                 <div className="relative group">
                   <pre className="bg-[#141414] border border-[#525252]/40 p-3.5 rounded-xl text-xs font-mono text-[#d4d4d4] overflow-x-auto whitespace-pre-wrap leading-relaxed">
@@ -214,10 +247,10 @@ export default {
                   </pre>
                   <button
                     type="button"
-                    onClick={() => handleCopy('minio_mc', minioCommands)}
+                    onClick={() => handleCopy("minio_mc", minioCommands)}
                     className="absolute top-2.5 right-2.5 px-2.5 py-1 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] rounded text-xs flex items-center gap-1 border border-[#525252] cursor-pointer"
                   >
-                    {copiedKey === 'minio_mc' ? 'Đã copy!' : 'Copy commands'}
+                    {copiedKey === "minio_mc" ? "Đã copy!" : "Copy commands"}
                   </button>
                 </div>
               </div>
@@ -227,26 +260,69 @@ export default {
                   Cách 2: Cấu hình qua MinIO Console UI
                 </h4>
                 <ol className="list-decimal list-inside text-xs text-[#8a8a8a] space-y-1.5 leading-relaxed pl-1">
-                  <li>Truy cập MinIO Console → vào mục <strong className="text-[#ececec]">Administrator → Event Destinations</strong>.</li>
-                  <li>Bấm <strong className="text-[#ececec]">Add Destination</strong>, chọn <strong className="text-[#ececec]">Webhook</strong>.</li>
-                  <li>Nhập Identifier <code className="text-[#9bf73c]">mycast_hook</code> và dán URL: <code className="text-[#d4d4d4] break-all">{webhookUrl}</code>.</li>
-                  <li>Vào <strong className="text-[#ececec]">Buckets → {bucket} → Events</strong>, bấm <strong className="text-[#ececec]">Subscribe to Event</strong>.</li>
-                  <li>Chọn Destination là <code className="text-[#9bf73c]">mycast_hook</code> và tích chọn event <strong className="text-[#ececec]">Put / ObjectCreated</strong>.</li>
+                  <li>
+                    Truy cập MinIO Console → vào mục{" "}
+                    <strong className="text-[#ececec]">
+                      Administrator → Event Destinations
+                    </strong>
+                    .
+                  </li>
+                  <li>
+                    Bấm{" "}
+                    <strong className="text-[#ececec]">Add Destination</strong>,
+                    chọn <strong className="text-[#ececec]">Webhook</strong>.
+                  </li>
+                  <li>
+                    Nhập Identifier{" "}
+                    <code className="text-[#9bf73c]">mycast_hook</code> và dán
+                    URL:{" "}
+                    <code className="text-[#d4d4d4] break-all">
+                      {webhookUrl}
+                    </code>
+                    .
+                  </li>
+                  <li>
+                    Vào{" "}
+                    <strong className="text-[#ececec]">
+                      Buckets → {bucket} → Events
+                    </strong>
+                    , bấm{" "}
+                    <strong className="text-[#ececec]">
+                      Subscribe to Event
+                    </strong>
+                    .
+                  </li>
+                  <li>
+                    Chọn Destination là{" "}
+                    <code className="text-[#9bf73c]">mycast_hook</code> và tích
+                    chọn event{" "}
+                    <strong className="text-[#ececec]">
+                      Put / ObjectCreated
+                    </strong>
+                    .
+                  </li>
                 </ol>
               </div>
             </div>
           )}
 
           {/* TAB 2: AWS S3 */}
-          {activeTab === 's3' && (
+          {activeTab === "s3" && (
             <div className="space-y-4">
               <div className="bg-[#1c1c1c] p-3 rounded-lg border border-[#525252]/40 text-xs text-[#8a8a8a] space-y-1">
-                <span className="font-semibold text-[#ececec] block">Sơ đồ luồng:</span>
+                <span className="font-semibold text-[#ececec] block">
+                  Sơ đồ luồng:
+                </span>
                 <span className="font-mono text-[#9bf73c]">
-                  S3 Bucket ({bucket}) → Amazon SNS Topic → HTTPS Subscription → MyCast Webhook
+                  S3 Bucket ({bucket}) → Amazon SNS Topic → HTTPS Subscription →
+                  MyCast Webhook
                 </span>
                 <p className="mt-1">
-                  MyCast backend tự động xử lý handshake <code className="text-[#9bf73c]">SubscriptionConfirmation</code> từ AWS SNS khi tạo Subscription.
+                  MyCast backend tự động xử lý handshake{" "}
+                  <code className="text-[#9bf73c]">
+                    SubscriptionConfirmation
+                  </code>{" "}
+                  từ AWS SNS khi tạo Subscription.
                 </p>
               </div>
 
@@ -255,14 +331,39 @@ export default {
                   Bước 1: Tạo SNS Topic & HTTPS Subscription
                 </h4>
                 <ol className="list-decimal list-inside text-xs text-[#8a8a8a] space-y-1.5 leading-relaxed pl-1">
-                  <li>Mở AWS SNS Console → <strong className="text-[#ececec]">Create topic</strong> (Standard Topic, ví dụ: <code className="text-[#ececec]">mycast-s3-uploads-topic</code>).</li>
-                  <li>Vào Topic vừa tạo → <strong className="text-[#ececec]">Create subscription</strong>:
+                  <li>
+                    Mở AWS SNS Console →{" "}
+                    <strong className="text-[#ececec]">Create topic</strong>{" "}
+                    (Standard Topic, ví dụ:{" "}
+                    <code className="text-[#ececec]">
+                      mycast-s3-uploads-topic
+                    </code>
+                    ).
+                  </li>
+                  <li>
+                    Vào Topic vừa tạo →{" "}
+                    <strong className="text-[#ececec]">
+                      Create subscription
+                    </strong>
+                    :
                     <ul className="list-disc list-inside pl-4 mt-1 space-y-0.5">
-                      <li>Protocol: <strong className="text-[#ececec]">HTTPS</strong></li>
-                      <li>Endpoint: <code className="text-[#9bf73c] break-all">{webhookUrl}</code></li>
+                      <li>
+                        Protocol:{" "}
+                        <strong className="text-[#ececec]">HTTPS</strong>
+                      </li>
+                      <li>
+                        Endpoint:{" "}
+                        <code className="text-[#9bf73c] break-all">
+                          {webhookUrl}
+                        </code>
+                      </li>
                     </ul>
                   </li>
-                  <li>Trạng thái Subscription sẽ tự chuyển sang <strong className="text-[#9bf73c]">Confirmed</strong> ngay lập tức.</li>
+                  <li>
+                    Trạng thái Subscription sẽ tự chuyển sang{" "}
+                    <strong className="text-[#9bf73c]">Confirmed</strong> ngay
+                    lập tức.
+                  </li>
                 </ol>
               </div>
 
@@ -273,10 +374,10 @@ export default {
                   </h4>
                   <button
                     type="button"
-                    onClick={() => handleCopy('sns_policy', awsSnsPolicy)}
+                    onClick={() => handleCopy("sns_policy", awsSnsPolicy)}
                     className="px-2 py-0.5 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] rounded text-xs border border-[#525252] cursor-pointer"
                   >
-                    {copiedKey === 'sns_policy' ? 'Đã copy!' : 'Copy policy'}
+                    {copiedKey === "sns_policy" ? "Đã copy!" : "Copy policy"}
                   </button>
                 </div>
                 <pre className="bg-[#141414] border border-[#525252]/40 p-3 rounded-xl text-xs font-mono text-[#d4d4d4] overflow-x-auto leading-relaxed">
@@ -289,19 +390,36 @@ export default {
                   Bước 3: Cấu hình Event Notification trên S3 Bucket
                 </h4>
                 <p className="text-xs text-[#8a8a8a] leading-relaxed">
-                  Vào S3 Bucket <strong className="text-[#ececec]">{bucket}</strong> → tab <strong className="text-[#ececec]">Properties</strong> → mục <strong className="text-[#ececec]">Event notifications</strong> → <strong className="text-[#ececec]">Create event notification</strong>:
-                  chọn <strong className="text-[#ececec]">All object create events (s3:ObjectCreated:*)</strong> và Destination chọn <strong className="text-[#ececec]">SNS Topic</strong> vừa tạo.
+                  Vào S3 Bucket{" "}
+                  <strong className="text-[#ececec]">{bucket}</strong> → tab{" "}
+                  <strong className="text-[#ececec]">Properties</strong> → mục{" "}
+                  <strong className="text-[#ececec]">
+                    Event notifications
+                  </strong>{" "}
+                  →{" "}
+                  <strong className="text-[#ececec]">
+                    Create event notification
+                  </strong>
+                  : chọn{" "}
+                  <strong className="text-[#ececec]">
+                    All object create events (s3:ObjectCreated:*)
+                  </strong>{" "}
+                  và Destination chọn{" "}
+                  <strong className="text-[#ececec]">SNS Topic</strong> vừa tạo.
                 </p>
               </div>
             </div>
           )}
 
           {/* TAB 3: Cloudflare R2 */}
-          {activeTab === 'r2' && (
+          {activeTab === "r2" && (
             <div className="space-y-4">
               <div className="bg-[#1c1c1c] p-3 rounded-lg border border-[#525252]/40 text-xs text-[#8a8a8a]">
                 <p>
-                  Cloudflare R2 hỗ trợ đẩy Event Notification vào <strong className="text-[#ececec]">Cloudflare Queue</strong>. Bạn sử dụng Cloudflare Worker consumer để nhận queue message và forward HTTP POST tới Webhook URL của MyCast.
+                  Cloudflare R2 hỗ trợ đẩy Event Notification vào{" "}
+                  <strong className="text-[#ececec]">Cloudflare Queue</strong>.
+                  Bạn sử dụng Cloudflare Worker consumer để nhận queue message
+                  và forward HTTP POST tới Webhook URL của MyCast.
                 </p>
               </div>
 
@@ -312,10 +430,12 @@ export default {
                   </h4>
                   <button
                     type="button"
-                    onClick={() => handleCopy('cf_worker', cfWorkerCode)}
+                    onClick={() => handleCopy("cf_worker", cfWorkerCode)}
                     className="px-2 py-0.5 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] rounded text-xs border border-[#525252] cursor-pointer"
                   >
-                    {copiedKey === 'cf_worker' ? 'Đã copy!' : 'Copy Worker code'}
+                    {copiedKey === "cf_worker"
+                      ? "Đã copy!"
+                      : "Copy Worker code"}
                   </button>
                 </div>
                 <pre className="bg-[#141414] border border-[#525252]/40 p-3.5 rounded-xl text-xs font-mono text-[#d4d4d4] overflow-x-auto leading-relaxed">
@@ -328,9 +448,23 @@ export default {
                   Cấu hình Wrangler & R2 Event Notification
                 </h4>
                 <ol className="list-decimal list-inside text-xs text-[#8a8a8a] space-y-1 pl-1 leading-relaxed">
-                  <li>Tạo Queue: <code className="text-[#9bf73c]">npx wrangler queues create r2-upload-events</code></li>
-                  <li>Bật R2 Event Notification: <code className="text-[#d4d4d4]">npx wrangler r2 bucket notification create {bucket} --event-types object-create --queue r2-upload-events</code></li>
-                  <li>Deploy Worker với cấu hình queue consumer lắng nghe <code className="text-[#ececec]">r2-upload-events</code>.</li>
+                  <li>
+                    Tạo Queue:{" "}
+                    <code className="text-[#9bf73c]">
+                      npx wrangler queues create r2-upload-events
+                    </code>
+                  </li>
+                  <li>
+                    Bật R2 Event Notification:{" "}
+                    <code className="text-[#d4d4d4]">
+                      npx wrangler r2 bucket notification create {bucket}{" "}
+                      --event-types object-create --queue r2-upload-events
+                    </code>
+                  </li>
+                  <li>
+                    Deploy Worker với cấu hình queue consumer lắng nghe{" "}
+                    <code className="text-[#ececec]">r2-upload-events</code>.
+                  </li>
                 </ol>
               </div>
             </div>
@@ -340,7 +474,8 @@ export default {
         {/* Footer */}
         <div className="p-4 border-t border-[#525252]/60 bg-[#1c1c1c] flex items-center justify-between">
           <span className="text-xs text-[#8a8a8a]">
-            Backend tự động lọc transcoder artifact (.m3u8, .ts, thumbnails) và chỉ nhận file video gốc.
+            Backend tự động lọc transcoder artifact (.m3u8, .ts, thumbnails) và
+            chỉ nhận file video gốc.
           </span>
           <button
             type="button"

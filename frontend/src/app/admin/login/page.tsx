@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import React, { Suspense, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { useAuth } from '@/contexts/auth-context';
-import { tokenService } from '@/lib/token';
-import { AxiosError } from 'axios';
-import { ApiErrorResponse } from '@/types/auth';
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { GoogleLogin, CredentialResponse } from "@react-oauth/google";
+import { useAuth } from "@/contexts/auth-context";
+import { tokenService } from "@/lib/token";
+import { AxiosError } from "axios";
+import { ApiErrorResponse } from "@/types/auth";
 
 function AdminLoginForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -19,15 +19,19 @@ function AdminLoginForm() {
 
   // Redirect if already authenticated as ADMIN
   useEffect(() => {
-    if (!isLoading && isAuthenticated && user?.role === 'ADMIN') {
-      const redirectUrl = searchParams.get('redirect') || '/admin';
+    if (!isLoading && isAuthenticated && user?.role === "ADMIN") {
+      const redirectUrl = searchParams.get("redirect") || "/admin";
       router.replace(redirectUrl);
     }
   }, [isLoading, isAuthenticated, user, router, searchParams]);
 
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+  const handleGoogleSuccess = async (
+    credentialResponse: CredentialResponse,
+  ) => {
     if (!credentialResponse.credential) {
-      setErrorMsg('Không nhận được thông tin xác thực từ Google. Vui lòng thử lại.');
+      setErrorMsg(
+        "Không nhận được thông tin xác thực từ Google. Vui lòng thử lại.",
+      );
       return;
     }
 
@@ -36,26 +40,30 @@ function AdminLoginForm() {
       setErrorMsg(null);
       const authUser = await loginWithGoogle(credentialResponse.credential);
 
-      if (authUser?.role !== 'ADMIN') {
+      if (authUser?.role !== "ADMIN") {
         tokenService.clearTokens();
-        setErrorMsg('Tài khoản không có quyền truy cập Staff Portal. Vui lòng liên hệ Quản trị viên cấp cao.');
+        setErrorMsg(
+          "Tài khoản không có quyền truy cập Staff Portal. Vui lòng liên hệ Quản trị viên cấp cao.",
+        );
         return;
       }
 
-      const redirectUrl = searchParams.get('redirect') || '/admin';
+      const redirectUrl = searchParams.get("redirect") || "/admin";
       router.push(redirectUrl);
     } catch (err: unknown) {
       if (err instanceof AxiosError && err.response?.data) {
         const data = err.response.data as ApiErrorResponse;
         if (Array.isArray(data.message)) {
-          setErrorMsg(data.message.join(', '));
+          setErrorMsg(data.message.join(", "));
         } else if (data.message) {
           setErrorMsg(data.message);
         } else {
-          setErrorMsg('Xác thực tài khoản Google thất bại.');
+          setErrorMsg("Xác thực tài khoản Google thất bại.");
         }
       } else {
-        setErrorMsg('Không thể kết nối đến máy chủ xác thực. Vui lòng thử lại sau.');
+        setErrorMsg(
+          "Không thể kết nối đến máy chủ xác thực. Vui lòng thử lại sau.",
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -63,7 +71,7 @@ function AdminLoginForm() {
   };
 
   const handleGoogleError = () => {
-    setErrorMsg('Đăng nhập Google không thành công hoặc đã bị hủy.');
+    setErrorMsg("Đăng nhập Google không thành công hoặc đã bị hủy.");
   };
 
   return (
@@ -78,7 +86,8 @@ function AdminLoginForm() {
             MyCast Staff Portal
           </h1>
           <p className="mt-1.5 text-xs text-[#8a8a8a]">
-            Cổng quản trị hệ thống và điều hành hạ tầng lưu trữ. Đăng nhập bằng tài khoản Google quản trị được ủy quyền.
+            Cổng quản trị hệ thống và điều hành hạ tầng lưu trữ. Đăng nhập bằng
+            tài khoản Google quản trị được ủy quyền.
           </p>
         </div>
 
@@ -91,9 +100,24 @@ function AdminLoginForm() {
         <div className="py-4 flex flex-col items-center justify-center">
           {isSubmitting ? (
             <div className="flex items-center gap-2.5 py-3 text-sm text-[#ececec]">
-              <svg className="h-5 w-5 animate-spin text-[#9bf73c]" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              <svg
+                className="h-5 w-5 animate-spin text-[#9bf73c]"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  fill="none"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                />
               </svg>
               <span>Đang kiểm tra quyền quản trị...</span>
             </div>

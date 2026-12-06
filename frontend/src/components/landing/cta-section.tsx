@@ -1,5 +1,5 @@
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
 
 export function CtaSection() {
   return (
@@ -15,7 +15,8 @@ export function CtaSection() {
               Sẵn sàng chia sẻ giọng nói và nội dung của bạn với thế giới?
             </h2>
             <p className="mt-4 text-[#8a8a8a] text-base sm:text-lg max-w-xl mx-auto">
-              Tham gia cùng hàng ngàn Creator đang xây dựng cộng đồng của riêng mình trên My-Cast ngay hôm nay.
+              Tham gia cùng hàng ngàn Creator đang xây dựng cộng đồng của riêng
+              mình trên My-Cast ngay hôm nay.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link

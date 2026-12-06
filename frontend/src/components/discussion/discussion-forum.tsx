@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useAuth } from '@/contexts/auth-context';
+import React, { useState } from "react";
+import { useAuth } from "@/contexts/auth-context";
 
 export interface CommentItem {
   id: string;
@@ -26,29 +26,33 @@ export interface DiscussionForumProps {
 
 const DEFAULT_COMMENTS: CommentItem[] = [
   {
-    id: 'c1',
-    authorName: 'Lê Trung Kiên',
+    id: "c1",
+    authorName: "Lê Trung Kiên",
     timestampSec: 495,
-    timestampText: 'Mốc 08:15',
-    content: 'Làm thế nào để xử lý rollback trạng thái khi có một Domain Event phát sinh ngoại lệ giữa chừng?',
+    timestampText: "Mốc 08:15",
+    content:
+      "Làm thế nào để xử lý rollback trạng thái khi có một Domain Event phát sinh ngoại lệ giữa chừng?",
     upvotes: 42,
     hasUpvoted: true,
     creatorReply: {
-      authorName: 'Trần Hoàng Minh (Người đăng)',
-      content: 'Nên dùng Transactional Outbox Pattern kết hợp de-duplication ID trên Consumer để đảm bảo Idempotency.',
+      authorName: "Trần Hoàng Minh (Người đăng)",
+      content:
+        "Nên dùng Transactional Outbox Pattern kết hợp de-duplication ID trên Consumer để đảm bảo Idempotency.",
     },
   },
   {
-    id: 'c2',
-    authorName: 'Phạm Đức Duy',
+    id: "c2",
+    authorName: "Phạm Đức Duy",
     timestampSec: 940,
-    timestampText: 'Mốc 15:40',
-    content: 'Việc gom nhiều usecase interface vào 1 class Service có làm vi phạm Single Responsibility Principle (SRP) không?',
+    timestampText: "Mốc 15:40",
+    content:
+      "Việc gom nhiều usecase interface vào 1 class Service có làm vi phạm Single Responsibility Principle (SRP) không?",
     upvotes: 28,
     hasUpvoted: false,
     creatorReply: {
-      authorName: 'Trần Hoàng Minh (Người đăng)',
-      content: 'SRP trong ngữ cảnh DDD nên xem xét theo Bounded Context và Aggregate. Gom các nghiệp vụ có chung phụ thuộc và cùng vòng đời dữ liệu vào 1 service giúp code sạch và dễ quản trị transaction hơn là phân mảnh quá nhỏ.',
+      authorName: "Trần Hoàng Minh (Người đăng)",
+      content:
+        "SRP trong ngữ cảnh DDD nên xem xét theo Bounded Context và Aggregate. Gom các nghiệp vụ có chung phụ thuộc và cùng vòng đời dữ liệu vào 1 service giúp code sạch và dễ quản trị transaction hơn là phân mảnh quá nhỏ.",
     },
   },
 ];
@@ -59,11 +63,11 @@ export function DiscussionForum({
 }: DiscussionForumProps) {
   const { user } = useAuth();
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
-  const [newComment, setNewComment] = useState('');
-  const [newTimestamp, setNewTimestamp] = useState('08:15');
-  const [sortBy, setSortBy] = useState<'top' | 'newest'>('top');
+  const [newComment, setNewComment] = useState("");
+  const [newTimestamp, setNewTimestamp] = useState("08:15");
+  const [sortBy, setSortBy] = useState<"top" | "newest">("top");
 
-  const displayName = user?.profile?.displayName || user?.username || 'Bạn';
+  const displayName = user?.profile?.displayName || user?.username || "Bạn";
   const initial = displayName.charAt(0).toUpperCase();
 
   const handleAddComment = (e: React.FormEvent) => {
@@ -72,7 +76,9 @@ export function DiscussionForum({
 
     const item: CommentItem = {
       id: `c_${Date.now()}`,
-      authorName: user?.profile?.displayName ? `Bạn (${user.profile.displayName})` : displayName,
+      authorName: user?.profile?.displayName
+        ? `Bạn (${user.profile.displayName})`
+        : displayName,
       authorAvatar: user?.profile?.avatar,
       timestampSec: 495,
       timestampText: `Mốc ${newTimestamp}`,
@@ -82,7 +88,7 @@ export function DiscussionForum({
     };
 
     setComments([item, ...comments]);
-    setNewComment('');
+    setNewComment("");
   };
 
   const handleVote = (id: string) => {
@@ -97,7 +103,7 @@ export function DiscussionForum({
           };
         }
         return c;
-      })
+      }),
     );
   };
 
@@ -106,8 +112,18 @@ export function DiscussionForum({
       {/* Header Diễn đàn */}
       <div className="flex items-center justify-between pb-3 border-b border-[#2d2d2d]">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-[#9bf73c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+          <svg
+            className="w-4 h-4 text-[#9bf73c]"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+            />
           </svg>
           <h3 className="text-xs font-bold text-[#ececec]">
             Bình luận & Thảo luận ({comments.length} chủ đề)
@@ -117,18 +133,22 @@ export function DiscussionForum({
         <div className="flex items-center gap-2 text-[11px]">
           <span className="text-[#8a8a8a]">Sắp xếp:</span>
           <button
-            onClick={() => setSortBy('top')}
+            onClick={() => setSortBy("top")}
             className={`font-mono transition-colors ${
-              sortBy === 'top' ? 'text-[#9bf73c] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec]'
+              sortBy === "top"
+                ? "text-[#9bf73c] font-bold"
+                : "text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             Hàng đầu
           </button>
           <span className="text-[#333]">•</span>
           <button
-            onClick={() => setSortBy('newest')}
+            onClick={() => setSortBy("newest")}
             className={`font-mono transition-colors ${
-              sortBy === 'newest' ? 'text-[#9bf73c] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec]'
+              sortBy === "newest"
+                ? "text-[#9bf73c] font-bold"
+                : "text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             Mới nhất
@@ -190,10 +210,14 @@ export function DiscussionForum({
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#ececec]">{item.authorName}</span>
+                <span className="font-semibold text-[#ececec]">
+                  {item.authorName}
+                </span>
                 <button
                   type="button"
-                  onClick={() => onSeekTimestamp && onSeekTimestamp(item.timestampSec)}
+                  onClick={() =>
+                    onSeekTimestamp && onSeekTimestamp(item.timestampSec)
+                  }
                   title="Nhấn để tua đến mốc này"
                   className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#181818] text-[#9bf73c] border border-[#333] hover:border-[#9bf73c] transition-colors"
                 >
@@ -206,8 +230,8 @@ export function DiscussionForum({
                 onClick={() => handleVote(item.id)}
                 className={`flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-lg border transition-colors ${
                   item.hasUpvoted
-                    ? 'bg-[#9bf73c]/15 text-[#9bf73c] border-[#9bf73c]/40 font-bold'
-                    : 'bg-[#181818] text-[#8a8a8a] border-[#333] hover:text-[#ececec]'
+                    ? "bg-[#9bf73c]/15 text-[#9bf73c] border-[#9bf73c]/40 font-bold"
+                    : "bg-[#181818] text-[#8a8a8a] border-[#333] hover:text-[#ececec]"
                 }`}
               >
                 <span>▲</span>
@@ -224,7 +248,9 @@ export function DiscussionForum({
               <div className="p-2.5 rounded-lg bg-[#181818] border-l-2 border-[#9bf73c] text-[11px] text-[#aaa] space-y-1">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
-                  <strong className="text-[#ececec]">{item.creatorReply.authorName}:</strong>
+                  <strong className="text-[#ececec]">
+                    {item.creatorReply.authorName}:
+                  </strong>
                 </div>
                 <p className="leading-relaxed pl-3 text-[#d4d4d4]">
                   {item.creatorReply.content}

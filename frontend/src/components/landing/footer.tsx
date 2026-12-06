@@ -1,5 +1,5 @@
-import React from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
 
 export function Footer() {
   return (
@@ -14,30 +14,45 @@ export function Footer() {
               <span className="text-lg font-bold text-[#ececec]">My-Cast</span>
             </div>
             <p className="text-sm text-[#8a8a8a]">
-              Nền tảng truyền phát trực tiếp và sản xuất Video Podcast thế hệ mới, tối ưu độ trễ siêu thấp cho Creator.
+              Nền tảng truyền phát trực tiếp và sản xuất Video Podcast thế hệ
+              mới, tối ưu độ trễ siêu thấp cho Creator.
             </p>
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">Sản phẩm</h4>
+            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">
+              Sản phẩm
+            </h4>
             <ul className="space-y-2 text-sm">
               <li>
-                <a href="#features" className="hover:text-[#9bf73c] transition-colors">
+                <a
+                  href="#features"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Livestream Studio
                 </a>
               </li>
               <li>
-                <a href="#live-preview" className="hover:text-[#9bf73c] transition-colors">
+                <a
+                  href="#live-preview"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Podcast Audio Wave
                 </a>
               </li>
               <li>
-                <a href="#features" className="hover:text-[#9bf73c] transition-colors">
+                <a
+                  href="#features"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Kho lưu trữ VOD S3
                 </a>
               </li>
               <li>
-                <a href="#stats" className="hover:text-[#9bf73c] transition-colors">
+                <a
+                  href="#stats"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Analytics & Tương tác
                 </a>
               </li>
@@ -45,20 +60,31 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">Hỗ trợ & Tài nguyên</h4>
+            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">
+              Hỗ trợ & Tài nguyên
+            </h4>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link href="/login" className="hover:text-[#9bf73c] transition-colors">
+                <Link
+                  href="/login"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Tạo kênh cá nhân
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-[#9bf73c] transition-colors">
+                <Link
+                  href="/login"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Đăng nhập Studio
                 </Link>
               </li>
               <li>
-                <a href="#pricing" className="hover:text-[#9bf73c] transition-colors">
+                <a
+                  href="#pricing"
+                  className="hover:text-[#9bf73c] transition-colors"
+                >
                   Bảng giá dịch vụ
                 </a>
               </li>
@@ -71,7 +97,9 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">Pháp lý & Bảo mật</h4>
+            <h4 className="text-sm font-semibold text-[#ececec] uppercase tracking-wider mb-4">
+              Pháp lý & Bảo mật
+            </h4>
             <ul className="space-y-2 text-sm">
               <li>
                 <span className="hover:text-[#9bf73c] cursor-pointer">
@@ -93,11 +121,18 @@ export function Footer() {
         </div>
 
         <div className="mt-8 border-t border-[#525252] pt-8 flex flex-col md:flex-row items-center justify-between text-xs text-[#8a8a8a]">
-          <p>© {new Date().getFullYear()} My-Cast Inc. Toàn bộ quyền được bảo lưu.</p>
+          <p>
+            © {new Date().getFullYear()} My-Cast Inc. Toàn bộ quyền được bảo
+            lưu.
+          </p>
           <div className="flex gap-4 mt-4 md:mt-0">
-            <span className="hover:text-[#9bf73c] cursor-pointer">Hệ thống phân tán đa vùng</span>
+            <span className="hover:text-[#9bf73c] cursor-pointer">
+              Hệ thống phân tán đa vùng
+            </span>
             <span>•</span>
-            <span className="hover:text-[#9bf73c] cursor-pointer">Độ khả dụng 99.9%</span>
+            <span className="hover:text-[#9bf73c] cursor-pointer">
+              Độ khả dụng 99.9%
+            </span>
           </div>
         </div>
       </div>
