@@ -6,7 +6,19 @@ import { RedisModule } from './redis/redis.module';
 import { VideoTranscodeModule } from './video-transcode/video-transcode.module';
 
 @Module({
-  imports: [ClientModule, QueueModule, RabbitmqModule, RedisModule, VideoTranscodeModule],
-  exports: [ClientModule, QueueModule, RabbitmqModule, RedisModule, VideoTranscodeModule],
+  imports: [
+    ClientModule,
+    QueueModule,
+    RabbitmqModule,
+    RedisModule,
+    VideoTranscodeModule,
+  ],
+  exports: [
+    ClientModule,
+    QueueModule,
+    RabbitmqModule,
+    RedisModule,
+    VideoTranscodeModule,
+  ],
 })
 export class InfrastructureModule {}

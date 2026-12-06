@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AmqpConnection } from '@golevelup/nestjs-rabbitmq';
 import { DomainEvent } from '../../../../../common/domain/domain-event';
-import {
-  QueueJobOptions,
-  QueuePort,
-} from '../../application/ports/queue.port';
+import { QueueJobOptions, QueuePort } from '../../application/ports/queue.port';
 import {
   TOPOLOGY_REGISTRY,
   TopologyRegistry,
@@ -19,7 +16,10 @@ export class RabbitmqQueueAdapter implements QueuePort {
     private readonly topologyRegistry: TopologyRegistry,
   ) {}
 
-  async publish<T>(event: DomainEvent, options?: QueueJobOptions): Promise<void> {
+  async publish<T>(
+    event: DomainEvent,
+    options?: QueueJobOptions,
+  ): Promise<void> {
     const eventName = event.getEventName();
     const payload = JSON.parse(event.serialize()) as T;
     const delay = options?.delayTime ?? options?.deplayTime;

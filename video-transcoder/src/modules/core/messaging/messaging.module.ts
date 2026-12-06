@@ -1,5 +1,8 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { JobWatchdogFactoryService } from './application/services/job-watchdog.service';
+import { JOB_WATCHDOG_FACTORY } from './contracts/watchdog/job-watchdog';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RabbitmqModule } from '../../infra/rabbitmq/rabbitmq.module';
 import { RedisModule } from '../../infra/redis/redis.module';
@@ -39,6 +42,7 @@ class MessagingFeatureModule {}
 @Global()
 @Module({
   imports: [
+    ConfigModule,
     TypeOrmModule.forFeature([OutboxEntity, InboxEntity]),
     DiscoveryModule,
     RabbitmqModule,
@@ -64,11 +68,14 @@ class MessagingFeatureModule {}
     { provide: EVENT_STREAM_SERVICE, useExisting: EventStreamService },
     OutboxProcessorService,
     OutboxProcessorCron,
+    JobWatchdogFactoryService,
+    { provide: JOB_WATCHDOG_FACTORY, useExisting: JobWatchdogFactoryService },
   ],
   exports: [
     TOPOLOGY_REGISTRY,
     OUTBOX_SERVICE,
     INBOX_SERVICE,
+    JOB_WATCHDOG_FACTORY,
     QUEUE_SERVICE,
     EVENT_STREAM_SERVICE,
     RabbitmqModule,

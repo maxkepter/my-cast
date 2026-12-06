@@ -192,12 +192,9 @@ describe('TypeOrmOutboxRepository', () => {
       const res = await sut.getPendingOutboxMessages(25, 5);
 
       expect(repo.createQueryBuilder).toHaveBeenCalledWith('outbox');
-      expect(qb.where).toHaveBeenCalledWith(
-        'outbox.status IN (:...statuses)',
-        {
-          statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED],
-        },
-      );
+      expect(qb.where).toHaveBeenCalledWith('outbox.status IN (:...statuses)', {
+        statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED],
+      });
       expect(qb.andWhere).toHaveBeenCalledWith(
         'outbox.retryCount < :maxRetryCount',
         { maxRetryCount: 5 },

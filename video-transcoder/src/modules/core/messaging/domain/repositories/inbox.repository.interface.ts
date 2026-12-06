@@ -11,7 +11,35 @@ export interface InboxRepository {
     consumer: string,
   ): Promise<InboxRes | null>;
 
-  markAsProcessed(id: string, tx?: unknown): Promise<void>;
-  markAsFailed(id: string, error: string): Promise<void>;
+  markAsProcessed(id: string, tx?: unknown, attemptId?: string): Promise<void>;
+  markAsFailed(id: string, error: string, attemptId?: string): Promise<void>;
   deleteProcessedBefore(before: Date): Promise<number>;
+  claimWithLease(
+    req: InboxCreateReq,
+    options: { leaseTtlSeconds: number; maxRetries: number },
+  ): Promise<import('../../contracts/inbox/inbox').InboxLeaseClaimResult>;
+  renewLease(
+    eventId: string,
+    consumer: string,
+    attemptId: string,
+    ttlSeconds: number,
+  ): Promise<boolean>;
+  verifyAttempt(
+    eventId: string,
+    consumer: string,
+    attemptId: string,
+  ): Promise<boolean>;
+  markFailedReleaseLease(
+    eventId: string,
+    consumer: string,
+    attemptId: string,
+    error: string,
+  ): Promise<boolean>;
+  markExhausted(
+    eventId: string,
+    consumer: string,
+    error: string,
+    attemptId?: string,
+    maxRetries?: number,
+  ): Promise<void>;
 }

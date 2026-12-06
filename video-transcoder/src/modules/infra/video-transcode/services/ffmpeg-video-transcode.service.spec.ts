@@ -1,44 +1,78 @@
 import * as fsPromises from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VideoTranscodeException } from '../domain/exceptions/video-transcode.exception';
 import { FfmpegVideoTranscodeService } from './ffmpeg-video-transcode.service';
 
-const { mockFfprobe, mockFfmpegCommand, mockFfmpeg } = vi.hoisted(() => {
-  const mockFfprobe = vi.fn();
-  const mockFfmpegCommand = {
-    seekInput: vi.fn().mockReturnThis(),
-    frames: vi.fn().mockReturnThis(),
-    size: vi.fn().mockReturnThis(),
-    duration: vi.fn().mockReturnThis(),
-    fps: vi.fn().mockReturnThis(),
-    noAudio: vi.fn().mockReturnThis(),
-    noVideo: vi.fn().mockReturnThis(),
-    videoCodec: vi.fn().mockReturnThis(),
-    audioCodec: vi.fn().mockReturnThis(),
-    audioBitrate: vi.fn().mockReturnThis(),
-    outputOptions: vi.fn().mockReturnThis(),
-    save: vi.fn().mockReturnThis(),
-    on: vi.fn().mockImplementation(function (
-      this: any,
-      event: string,
-      callback: Function,
-    ) {
-      if (event === 'end') {
-        setTimeout(() => callback(), 5);
-      }
-      return this;
-    }),
-  };
+const { mockFfprobe, mockFfmpegCommand, mockFfmpeg, probeKill } = vi.hoisted(
+  () => {
+    const probeKill = vi.fn();
+    const mockFfprobe = vi.fn();
+    const mockFfmpegCommand = {
+      seekInput: vi.fn().mockReturnThis(),
+      frames: vi.fn().mockReturnThis(),
+      size: vi.fn().mockReturnThis(),
+      duration: vi.fn().mockReturnThis(),
+      fps: vi.fn().mockReturnThis(),
+      noAudio: vi.fn().mockReturnThis(),
+      noVideo: vi.fn().mockReturnThis(),
+      videoCodec: vi.fn().mockReturnThis(),
+      audioCodec: vi.fn().mockReturnThis(),
+      audioBitrate: vi.fn().mockReturnThis(),
+      outputOptions: vi.fn().mockReturnThis(),
+      save: vi.fn().mockReturnThis(),
+      kill: vi.fn(),
+      on: vi.fn().mockImplementation(function (
+        this: any,
+        event: string,
+        callback: Function,
+      ) {
+        if (event === 'end') {
+          const timer = setTimeout(() => callback(), 20);
+          this.kill.mockImplementation(() => {
+            clearTimeout(timer);
+            return this;
+          });
+        }
+        return this;
+      }),
+    };
 
-  const mockFfmpeg = vi.fn(() => ({ ...mockFfmpegCommand }));
-  (mockFfmpeg as any).ffprobe = mockFfprobe;
-  (mockFfmpeg as any).setFfmpegPath = vi.fn();
-  (mockFfmpeg as any).setFfprobePath = vi.fn();
+    const mockFfmpeg = vi.fn(() => ({ ...mockFfmpegCommand }));
+    (mockFfmpeg as any).ffprobe = mockFfprobe;
+    (mockFfmpeg as any).setFfmpegPath = vi.fn();
+    (mockFfmpeg as any).setFfprobePath = vi.fn();
 
-  return { mockFfprobe, mockFfmpegCommand, mockFfmpeg };
-});
+    return { mockFfprobe, mockFfmpegCommand, mockFfmpeg, probeKill };
+  },
+);
+
+vi.mock('child_process', () => ({
+  spawn: () => {
+    const child = new EventEmitter() as EventEmitter & {
+      stdout: EventEmitter;
+      stderr: EventEmitter;
+      kill: ReturnType<typeof vi.fn>;
+    };
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = probeKill;
+    queueMicrotask(() =>
+      mockFfprobe('file', (err: Error | null, metadata: unknown) => {
+        if (err) {
+          child.stderr.emit('data', Buffer.from(err.message));
+          child.emit('close', 1);
+        } else {
+          child.stdout.emit('data', Buffer.from(JSON.stringify(metadata)));
+          child.emit('close', 0);
+        }
+      }),
+    );
+    return child;
+  },
+}));
 
 vi.mock('fluent-ffmpeg', () => ({
   default: mockFfmpeg,
@@ -56,6 +90,63 @@ describe('FfmpegVideoTranscodeService', () => {
       `test-transcode-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     );
     await fsPromises.mkdir(tempDir, { recursive: true });
+  });
+
+  it('kills probe child on abort', async () => {
+    mockFfprobe.mockImplementation(() => undefined);
+    const controller = new AbortController();
+    const result = service.probe('test.mp4', { signal: controller.signal });
+    controller.abort();
+    await expect(result).rejects.toMatchObject({ code: 'ABORTED' });
+    expect(probeKill).toHaveBeenCalledWith('SIGKILL');
+  });
+
+  it('caps threads and emits only advancing progress', async () => {
+    const heartbeat = vi.fn();
+    mockFfmpegCommand.on.mockImplementation(function (
+      this: any,
+      event: string,
+      callback: Function,
+    ) {
+      if (event === 'progress')
+        for (const timemark of [
+          '00:00:01.00',
+          '00:00:01.00',
+          '00:00:00.50',
+          '00:00:02.00',
+        ])
+          callback({ timemark });
+      if (event === 'end') setTimeout(() => callback(), 5);
+      return this;
+    });
+    await service.generateThumbnail('x', path.join(tempDir, 'thumb.jpg'), {
+      onProgressHeartbeat: heartbeat,
+    });
+    expect(mockFfmpegCommand.outputOptions).toHaveBeenCalledWith([
+      '-threads 2',
+    ]);
+    expect(
+      heartbeat.mock.calls.filter(([p]) => p.timemark).map(([p]) => p.timemark),
+    ).toEqual(['00:00:01.00', '00:00:02.00']);
+  });
+
+  it('kills encoding command immediately on abort', async () => {
+    const controller = new AbortController();
+    mockFfmpegCommand.kill.mockClear();
+    mockFfmpegCommand.kill.mockImplementation(() => {});
+    const result = service.generateThumbnail(
+      'x',
+      path.join(tempDir, 'thumb.jpg'),
+      { signal: controller.signal },
+    );
+    const rejection = expect(result).rejects.toMatchObject({ code: 'ABORTED' });
+    await vi.waitFor(() => expect(mockFfmpegCommand.save).toHaveBeenCalled(), {
+      interval: 1,
+    });
+    controller.abort();
+    await rejection;
+    await expect(result).rejects.toMatchObject({ code: 'ABORTED' });
+    expect(mockFfmpegCommand.kill).toHaveBeenCalledWith('SIGKILL');
   });
 
   describe('probe', () => {
@@ -341,7 +432,10 @@ describe('FfmpegVideoTranscodeService', () => {
       }));
 
       await expect(
-        service.generatePreview('input.mp4', path.join(tempDir, 'preview-fail.mp4')),
+        service.generatePreview(
+          'input.mp4',
+          path.join(tempDir, 'preview-fail.mp4'),
+        ),
       ).rejects.toMatchObject({
         code: 'PREVIEW_FAILED',
       });

@@ -5,18 +5,9 @@ import { StorageModule } from './storage/storage.module';
 import { VideoProcessModule } from './video-process/videoprocess.module';
 
 @Module({
-  imports: [
-    DatabaseModule,
-    MessagingModule,
-    StorageModule,
-    VideoProcessModule,
-  ],
+  imports: [DatabaseModule, MessagingModule, StorageModule, VideoProcessModule],
   controllers: [],
   providers: [],
-  exports: [
-    DatabaseModule,
-    MessagingModule,
-    StorageModule,
-  ],
+  exports: [DatabaseModule, MessagingModule, StorageModule],
 })
 export class CoreModule {}

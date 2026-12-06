@@ -43,6 +43,11 @@ describe('InboxService', () => {
       markAsProcessed: vi.fn(),
       markAsFailed: vi.fn(),
       deleteProcessedBefore: vi.fn(),
+      claimWithLease: vi.fn(),
+      renewLease: vi.fn(),
+      verifyAttempt: vi.fn(),
+      markFailedReleaseLease: vi.fn(),
+      markExhausted: vi.fn(),
     };
     service = new InboxService(inboxRepository);
   });
@@ -135,5 +140,69 @@ describe('InboxService', () => {
       record.id,
       'transcode failed',
     );
+  });
+});
+
+describe('fenced outbox transaction', () => {
+  const params = { eventId: 'e', consumer: 'c', attemptId: 'a', events: [] };
+  function setup(affected: number, fail = false) {
+    let rolledBack = false;
+    let predicate = '';
+    const qb: any = {
+      update: () => qb,
+      set: () => qb,
+      where: (sql: string) => {
+        predicate = sql;
+        return qb;
+      },
+      execute: async () => ({ affected }),
+    };
+    const manager = { createQueryBuilder: () => qb };
+    const transaction = vi.fn(
+      async (fn: (m: typeof manager) => Promise<boolean>) => {
+        try {
+          return await fn(manager);
+        } catch (error) {
+          rolledBack = true;
+          throw error;
+        }
+      },
+    );
+    const publishMany = vi.fn(async () => {
+      if (fail) throw new Error('outbox failure');
+      return [];
+    });
+    const service = new InboxService(
+      {} as never,
+      { transaction } as never,
+      { publishMany } as never,
+    );
+    return {
+      service,
+      publishMany,
+      manager,
+      rolledBack: () => rolledBack,
+      predicate: () => predicate,
+    };
+  }
+  it.each(['completeWithOutbox', 'failTerminalWithOutbox'] as const)(
+    '%s rolls back expired owner before outbox',
+    async (method) => {
+      const s = setup(0);
+      expect(await s.service[method]({ ...params, error: 'err' })).toBe(false);
+      expect(s.rolledBack()).toBe(true);
+      expect(s.publishMany).not.toHaveBeenCalled();
+      expect(s.predicate()).toContain('"lockedUntil" > now()');
+    },
+  );
+  it('publishes within transaction and rolls back outbox errors', async () => {
+    const ok = setup(1);
+    expect(await ok.service.completeWithOutbox(params)).toBe(true);
+    expect(ok.publishMany).toHaveBeenCalledWith([], ok.manager);
+    const failed = setup(1, true);
+    await expect(failed.service.completeWithOutbox(params)).rejects.toThrow(
+      'outbox failure',
+    );
+    expect(failed.rolledBack()).toBe(true);
   });
 });

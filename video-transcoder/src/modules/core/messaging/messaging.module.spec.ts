@@ -3,7 +3,10 @@ import { Injectable, Module } from '@nestjs/common';
 import { describe, it, expect, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { AmqpConnection, AmqpConnectionManager } from '@golevelup/nestjs-rabbitmq';
+import {
+  AmqpConnection,
+  AmqpConnectionManager,
+} from '@golevelup/nestjs-rabbitmq';
 import Redis from 'ioredis';
 import { RabbitmqModule } from '../../infra/rabbitmq/rabbitmq.module';
 import { MessagingModule } from './messaging.module';
@@ -119,9 +122,12 @@ describe('MessagingModule', () => {
   });
 
   it('exports the 5 public contract tokens and RabbitmqModule', () => {
-    const exportedTokens = Reflect.getMetadata('exports', MessagingModule) as unknown[];
+    const exportedTokens = Reflect.getMetadata(
+      'exports',
+      MessagingModule,
+    ) as unknown[];
 
-    expect(exportedTokens).toHaveLength(6);
+    expect(exportedTokens).toHaveLength(7);
     expect(exportedTokens).toEqual(
       expect.arrayContaining([
         TOPOLOGY_REGISTRY,
@@ -138,12 +144,20 @@ describe('MessagingModule', () => {
     const mocks = createMocks();
     const videoTopology: ModuleTopology = {
       exchanges: [
-        { name: 'video.events', type: ExchangeType.TOPIC, options: { durable: true } },
+        {
+          name: 'video.events',
+          type: ExchangeType.TOPIC,
+          options: { durable: true },
+        },
       ],
     };
     const authTopology: ModuleTopology = {
       exchanges: [
-        { name: 'auth.events', type: ExchangeType.DIRECT, options: { durable: true } },
+        {
+          name: 'auth.events',
+          type: ExchangeType.DIRECT,
+          options: { durable: true },
+        },
       ],
     };
 
@@ -179,7 +193,9 @@ describe('MessagingModule', () => {
       'video.events',
       'auth.events',
     ]);
-    expect(mocks.amqpConnection.managedChannel.addSetup).toHaveBeenCalledTimes(1);
+    expect(mocks.amqpConnection.managedChannel.addSetup).toHaveBeenCalledTimes(
+      1,
+    );
 
     await moduleRef.close();
   });
@@ -276,7 +292,12 @@ describe('MessagingModule', () => {
             [
               [
                 '1700000000000-1',
-                ['event', 'test.event', 'payload', JSON.stringify({ message: 'hello' })],
+                [
+                  'event',
+                  'test.event',
+                  'payload',
+                  JSON.stringify({ message: 'hello' }),
+                ],
               ],
             ],
           ],
@@ -350,7 +371,12 @@ describe('MessagingModule', () => {
             [
               [
                 '1700000000000-2',
-                ['event', 'test.fail', 'payload', JSON.stringify({ id: 'evt-2' })],
+                [
+                  'event',
+                  'test.fail',
+                  'payload',
+                  JSON.stringify({ id: 'evt-2' }),
+                ],
               ],
             ],
           ],

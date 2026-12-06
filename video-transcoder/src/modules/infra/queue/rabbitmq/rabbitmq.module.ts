@@ -5,7 +5,10 @@ import { QUEUE_SERVICE } from '../application/queue-service.interface';
 
 @Module({
   imports: [RabbitmqConnectionModule],
-  providers: [RabbitmqService, { provide: QUEUE_SERVICE, useExisting: RabbitmqService }],
+  providers: [
+    RabbitmqService,
+    { provide: QUEUE_SERVICE, useExisting: RabbitmqService },
+  ],
   exports: [RabbitmqConnectionModule, RabbitmqService, QUEUE_SERVICE],
 })
 export class RabbitmqModule {}
