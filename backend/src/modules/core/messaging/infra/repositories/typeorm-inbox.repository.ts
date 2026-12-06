@@ -36,24 +36,6 @@ export class TypeOrmInboxRepository implements InboxRepository {
     return this.repository;
   }
 
-  private toRes(entity: InboxEntity): InboxRes {
-    return {
-      id: entity.id,
-      eventId: entity.eventId,
-      consumer: entity.consumer,
-      eventType: entity.eventType,
-      payload: entity.payload,
-      transport: entity.transport,
-      source: entity.source,
-      status: entity.status,
-      retryCount: entity.retryCount,
-      lastError: entity.lastError ?? null,
-      processedAt: entity.processedAt ?? null,
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
-    };
-  }
-
   async tryInsert(req: InboxCreateReq, tx?: unknown): Promise<boolean> {
     const repo = this.getRepo(tx);
     const result = await repo
@@ -74,7 +56,7 @@ export class TypeOrmInboxRepository implements InboxRepository {
     const entity = await this.repository.findOne({
       where: { eventId, consumer },
     });
-    return entity ? this.toRes(entity) : null;
+    return entity ? InboxRes.of(entity) : null;
   }
 
   async markAsProcessed(id: string, tx?: unknown): Promise<void> {
