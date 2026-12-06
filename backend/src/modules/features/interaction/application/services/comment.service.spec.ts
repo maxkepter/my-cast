@@ -46,7 +46,9 @@ describe('CommentService', () => {
       ),
     };
 
-    const mockOutboxRes = [{ id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' }];
+    const mockOutboxRes = [
+      { id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' },
+    ];
     eventStreamService = {
       publish: vi.fn().mockResolvedValue(mockOutboxRes),
       publishMany: vi.fn().mockResolvedValue(mockOutboxRes),
@@ -59,7 +61,9 @@ describe('CommentService', () => {
         isCommentsAllowed: true,
         isActive: true,
       }),
-      isAuthorOfVideo: vi.fn().mockImplementation(async (_vid, uid) => uid === creatorId),
+      isAuthorOfVideo: vi
+        .fn()
+        .mockImplementation(async (_vid, uid) => uid === creatorId),
     };
 
     service = new CommentService(
@@ -71,7 +75,12 @@ describe('CommentService', () => {
 
   describe('viewComments', () => {
     it('queries top-level comments with IsNull() parentId and default pagination', async () => {
-      const mockComment = Comment.create(commentId, videoId, authorId, 'Great video!');
+      const mockComment = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'Great video!',
+      );
       mockComment.createdAt = new Date('2026-01-01');
       mockComment.updatedAt = new Date('2026-01-01');
       commentRepo.find.mockResolvedValue([mockComment]);
@@ -96,7 +105,13 @@ describe('CommentService', () => {
     });
 
     it('queries replies when parentId is provided and applies custom pagination', async () => {
-      const mockReply = Comment.create('reply-1', videoId, authorId, 'Thanks!', parentId);
+      const mockReply = Comment.create(
+        'reply-1',
+        videoId,
+        authorId,
+        'Thanks!',
+        parentId,
+      );
       mockReply.createdAt = new Date();
       mockReply.updatedAt = new Date();
       commentRepo.find.mockResolvedValue([mockReply]);
@@ -173,7 +188,9 @@ describe('CommentService', () => {
       expect(publishedEvent.videoId).toBe(videoId);
       expect(publishedEvent.authorId).toBe(authorId);
       expect(publishedEvent.parentId).toBeNull();
-      expect(publishedEvent.getEventName()).toBe(CommentCreatedEvent.EVENT_NAME);
+      expect(publishedEvent.getEventName()).toBe(
+        CommentCreatedEvent.EVENT_NAME,
+      );
 
       expect(result.videoId).toBe(videoId);
       expect(result.authorId).toBe(authorId);
@@ -204,7 +221,12 @@ describe('CommentService', () => {
     });
 
     it('increments parent replies and saves reply comment when valid parentId', async () => {
-      const parentComment = Comment.create(parentId, videoId, creatorId, 'Original post');
+      const parentComment = Comment.create(
+        parentId,
+        videoId,
+        creatorId,
+        'Original post',
+      );
       parentComment.repliesCount = 2;
       commentRepo.findOne.mockResolvedValue(parentComment);
 
@@ -262,23 +284,33 @@ describe('CommentService', () => {
     it('throws NotFoundException when comment does not exist', async () => {
       commentRepo.findOne.mockResolvedValue(null);
 
-      await expect(
-        service.deleteComment(commentId, authorId),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteComment(commentId, authorId)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('throws NotFoundException when associated video does not exist', async () => {
-      const existing = Comment.create(commentId, videoId, authorId, 'To delete');
+      const existing = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'To delete',
+      );
       commentRepo.findOne.mockResolvedValue(existing);
       videoService.getVideoBasicInfo.mockResolvedValue(null);
 
-      await expect(
-        service.deleteComment(commentId, authorId),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteComment(commentId, authorId)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('throws ForbiddenException when user is neither comment author nor video owner', async () => {
-      const existing = Comment.create(commentId, videoId, authorId, 'To delete');
+      const existing = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'To delete',
+      );
       commentRepo.findOne.mockResolvedValue(existing);
 
       await expect(
@@ -287,7 +319,12 @@ describe('CommentService', () => {
     });
 
     it('allows author to delete their comment (deleteByAuthor)', async () => {
-      const existing = Comment.create(commentId, videoId, authorId, 'To delete');
+      const existing = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'To delete',
+      );
       commentRepo.findOne.mockResolvedValue(existing);
 
       const result = await service.deleteComment(commentId, authorId);
@@ -305,7 +342,12 @@ describe('CommentService', () => {
     });
 
     it('allows video creator to delete comments on their video (deleteByCreator)', async () => {
-      const existing = Comment.create(commentId, videoId, authorId, 'Spam comment');
+      const existing = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'Spam comment',
+      );
       commentRepo.findOne.mockResolvedValue(existing);
 
       const result = await service.deleteComment(commentId, creatorId);
@@ -319,7 +361,13 @@ describe('CommentService', () => {
     });
 
     it('decrements parent repliesCount if deleted comment was a reply', async () => {
-      const reply = Comment.create(commentId, videoId, authorId, 'Reply text', parentId);
+      const reply = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'Reply text',
+        parentId,
+      );
       const parent = Comment.create(parentId, videoId, creatorId, 'Parent');
       parent.repliesCount = 5;
 

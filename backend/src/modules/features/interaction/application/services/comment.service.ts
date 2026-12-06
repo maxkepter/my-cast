@@ -55,18 +55,30 @@ export class CommentService
     authorId: string,
     dto: UpdateCommentReqDto,
   ): Promise<CommentItemResDto>;
-  execute(
-    commentId: string,
-    currentUserId: string,
-  ): Promise<boolean>;
+  execute(commentId: string, currentUserId: string): Promise<boolean>;
   async execute(...args: any[]): Promise<any> {
-    if (args.length === 2 && typeof args[1] === 'object' && args[1] !== null && 'content' in args[1] && 'videoId' in args[1]) {
+    if (
+      args.length === 2 &&
+      typeof args[1] === 'object' &&
+      args[1] !== null &&
+      'content' in args[1] &&
+      'videoId' in args[1]
+    ) {
       return this.createComment(args[0], args[1]);
     }
-    if (args.length === 3 && typeof args[2] === 'object' && args[2] !== null && 'content' in args[2]) {
+    if (
+      args.length === 3 &&
+      typeof args[2] === 'object' &&
+      args[2] !== null &&
+      'content' in args[2]
+    ) {
       return this.updateComment(args[0], args[1], args[2]);
     }
-    if (args.length === 2 && typeof args[0] === 'string' && typeof args[1] === 'string') {
+    if (
+      args.length === 2 &&
+      typeof args[0] === 'string' &&
+      typeof args[1] === 'string'
+    ) {
       return this.deleteComment(args[0], args[1]);
     }
     return this.viewComments(args[0], args[1], args[2], args[3]);
@@ -178,7 +190,9 @@ export class CommentService
       throw new NotFoundException('Comment not found');
     }
 
-    const videoInfo = await this.videoService.getVideoBasicInfo(comment.videoId);
+    const videoInfo = await this.videoService.getVideoBasicInfo(
+      comment.videoId,
+    );
     if (!videoInfo) {
       throw new NotFoundException('Video not found');
     }
@@ -234,7 +248,7 @@ export class CommentService
         ? comment.content.getValue()
         : typeof (comment.content as any)?.getValue === 'function'
           ? (comment.content as any).getValue()
-          : (comment.content as any)?.value ?? String(comment.content ?? '');
+          : ((comment.content as any)?.value ?? String(comment.content ?? ''));
 
     return CommentItemResDto.of({
       commentId: comment.commentId,

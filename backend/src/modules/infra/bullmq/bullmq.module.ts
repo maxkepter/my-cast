@@ -15,10 +15,7 @@ import { BullModule } from '@nestjs/bullmq';
         },
       }),
     }),
-    BullModule.registerQueue(
-      { name: 'default' },
-      { name: 'video-processing' },
-    ),
+    BullModule.registerQueue({ name: 'default' }, { name: 'video-processing' }),
   ],
   controllers: [],
   providers: [],

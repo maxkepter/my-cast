@@ -55,4 +55,3 @@ export class UserFilterReq extends PageReq {
   @IsEnum(Role)
   role?: Role;
 }
-

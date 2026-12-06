@@ -25,7 +25,9 @@ describe('UserBlockService', () => {
       findOne: vi.fn(),
       save: vi.fn((entity) => Promise.resolve(entity)),
     };
-    const mockOutboxRes = [{ id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' }];
+    const mockOutboxRes = [
+      { id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' },
+    ];
     eventStreamService = {
       publish: vi.fn().mockResolvedValue(mockOutboxRes),
       publishMany: vi.fn().mockResolvedValue(mockOutboxRes),

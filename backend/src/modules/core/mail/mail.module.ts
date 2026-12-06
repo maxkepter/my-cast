@@ -9,10 +9,7 @@ import { NestMailService } from './infrastructure/adapters/nest-mail.service';
 import { MAIL_MESSAGING_TOPOLOGY } from './infrastructure/messaging/mail-messaging.topology';
 
 @Module({
-  imports: [
-    MailerModule,
-    MessagingModule.forFeature(MAIL_MESSAGING_TOPOLOGY),
-  ],
+  imports: [MailerModule, MessagingModule.forFeature(MAIL_MESSAGING_TOPOLOGY)],
   controllers: [],
   providers: [
     SendVerificationEmailHandler,

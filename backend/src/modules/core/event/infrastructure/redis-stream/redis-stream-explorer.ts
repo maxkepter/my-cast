@@ -41,7 +41,11 @@ export class RedisStreamExplorer
       if (!options) continue;
 
       const handlerMap = this.scanHandlers(instance, options.stream);
-      const runner = new RedisStreamRunner(this.redisClient, options, handlerMap);
+      const runner = new RedisStreamRunner(
+        this.redisClient,
+        options,
+        handlerMap,
+      );
       await runner.start();
       this.runners.push(runner);
     }
@@ -57,20 +61,23 @@ export class RedisStreamExplorer
     const handlerMap = new Map<string, Function>();
     const prototype = Object.getPrototypeOf(instance);
 
-    this.metadataScanner.scanFromPrototype(instance, prototype, (methodName) => {
-      const eventName = this.reflector.get<string>(
-        REDIS_STREAM_HANDLE,
-        instance[methodName],
-      );
-      if (eventName) {
-        handlerMap.set(eventName, instance[methodName].bind(instance));
-        this.logger.log(
-          `Mapped [${stream} -> ${eventName}] to ${instance.constructor.name}.${methodName}`,
+    this.metadataScanner.scanFromPrototype(
+      instance,
+      prototype,
+      (methodName) => {
+        const eventName = this.reflector.get<string>(
+          REDIS_STREAM_HANDLE,
+          instance[methodName],
         );
-      }
-    });
+        if (eventName) {
+          handlerMap.set(eventName, instance[methodName].bind(instance));
+          this.logger.log(
+            `Mapped [${stream} -> ${eventName}] to ${instance.constructor.name}.${methodName}`,
+          );
+        }
+      },
+    );
 
     return handlerMap;
   }
 }
-

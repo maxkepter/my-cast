@@ -1,7 +1,4 @@
-import {
-  ExchangeType,
-  ModuleTopology,
-} from '../../../messaging';
+import { ExchangeType, ModuleTopology } from '../../../messaging';
 import { UserRegisteredEvent } from '../../../../features/auth/domain/events/user-registered.event';
 import { UserCreatedEvent } from '../../../../features/user/domain/events/user-created.event';
 

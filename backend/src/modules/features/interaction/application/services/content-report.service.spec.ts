@@ -48,7 +48,9 @@ describe('ContentReportService', () => {
     commentRepo = {
       findOne: vi.fn(),
     };
-    const mockOutboxRes = [{ id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' }];
+    const mockOutboxRes = [
+      { id: 'outbox-1', eventId: 'evt-1', eventType: 'test.event' },
+    ];
     eventStreamService = {
       publish: vi.fn().mockResolvedValue(mockOutboxRes),
       publishMany: vi.fn().mockResolvedValue(mockOutboxRes),
@@ -124,7 +126,9 @@ describe('ContentReportService', () => {
       expect(publishedEvent.targetId).toBe(videoId);
       expect(publishedEvent.reporterId).toBe(reporterId);
       expect(publishedEvent.reason).toBe(ReportReason.VIOLENCE);
-      expect(publishedEvent.getEventName()).toBe(ContentReportedEvent.EVENT_NAME);
+      expect(publishedEvent.getEventName()).toBe(
+        ContentReportedEvent.EVENT_NAME,
+      );
 
       expect(result).toEqual({
         reportId,

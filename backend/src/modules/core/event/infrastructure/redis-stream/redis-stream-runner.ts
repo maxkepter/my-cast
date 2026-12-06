@@ -134,7 +134,9 @@ export class RedisStreamRunner {
           await this.dispatchWithRetryCheck(id, fields);
         }
       } catch (error: any) {
-        this.logger.error(`Error in claim loop [${this.stream}]: ${error.message}`);
+        this.logger.error(
+          `Error in claim loop [${this.stream}]: ${error.message}`,
+        );
       }
     }
   }

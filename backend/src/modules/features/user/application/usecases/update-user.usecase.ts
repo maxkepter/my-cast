@@ -9,4 +9,3 @@ export interface UpdateUserUsecase {
 
   deactivateUser(userId: string): Promise<UserRes> | UserRes;
 }
-

@@ -50,7 +50,9 @@ describe('NestMailService', () => {
   });
 
   it('should handle non-Error throw gracefully', async () => {
-    vi.mocked(mockVendorMailer.sendMail).mockRejectedValueOnce('Unknown string error');
+    vi.mocked(mockVendorMailer.sendMail).mockRejectedValueOnce(
+      'Unknown string error',
+    );
 
     await expect(
       service.sendMail({

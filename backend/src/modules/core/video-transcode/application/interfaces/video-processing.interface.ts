@@ -25,12 +25,34 @@ export interface VideoProcessingService {
 }
 
 export const MockVideoProcessingService: VideoProcessingService = {
-  transcodeVideo: async () => ({ inputPath: 'mock/in.mp4', outputPath: 'mock/out.mp4' }),
-  compressVideo: async () => ({ inputPath: 'mock/in.mp4', outputPath: 'mock/out.mp4' }),
-  extractAudio: async () => ({ inputPath: 'mock/in.mp4', outputPath: 'mock/out.mp3' }),
-  generateThumbnail: async () => ({ inputPath: 'mock/in.mp4', outputPath: 'mock/thumb.jpg', timestamp: '00:00:01' }),
-  generateHls: async () => ({ inputPath: 'mock/in.mp4', outputDirectory: 'mock/hls', playlistPath: 'mock/hls/master.m3u8', segmentDuration: 10 }),
-  getMetadata: async () => ({ duration: 120, width: 1920, height: 1080, format: 'mp4', bitrate: 5000000 }),
+  transcodeVideo: async () => ({
+    inputPath: 'mock/in.mp4',
+    outputPath: 'mock/out.mp4',
+  }),
+  compressVideo: async () => ({
+    inputPath: 'mock/in.mp4',
+    outputPath: 'mock/out.mp4',
+  }),
+  extractAudio: async () => ({
+    inputPath: 'mock/in.mp4',
+    outputPath: 'mock/out.mp3',
+  }),
+  generateThumbnail: async () => ({
+    inputPath: 'mock/in.mp4',
+    outputPath: 'mock/thumb.jpg',
+    timestamp: '00:00:01',
+  }),
+  generateHls: async () => ({
+    inputPath: 'mock/in.mp4',
+    outputDirectory: 'mock/hls',
+    playlistPath: 'mock/hls/master.m3u8',
+    segmentDuration: 10,
+  }),
+  getMetadata: async () => ({
+    duration: 120,
+    width: 1920,
+    height: 1080,
+    format: 'mp4',
+    bitrate: 5000000,
+  }),
 };
-
-

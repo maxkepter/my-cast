@@ -74,12 +74,7 @@ describe('Interaction Module Domain Layer', () => {
         'Cannot edit a deleted or hidden comment',
       );
 
-      const creatorComment = Comment.create(
-        'c-2',
-        'video-1',
-        'user-2',
-        'Spam',
-      );
+      const creatorComment = Comment.create('c-2', 'video-1', 'user-2', 'Spam');
       creatorComment.deleteByCreator();
       expect(creatorComment.status).toBe(CommentStatus.DELETED_BY_CREATOR);
 
@@ -104,9 +99,9 @@ describe('Interaction Module Domain Layer', () => {
       expect(report.status).toBe(ReportStatus.ACTION_TAKEN);
       expect(report.reviewedBy).toBe('admin-1');
 
-      expect(() =>
-        report.resolve(ReportStatus.DISMISSED, 'admin-2'),
-      ).toThrow('Report has already been resolved');
+      expect(() => report.resolve(ReportStatus.DISMISSED, 'admin-2')).toThrow(
+        'Report has already been resolved',
+      );
     });
 
     it('UserBlock self-blocking validation', () => {

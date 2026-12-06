@@ -26,7 +26,7 @@ import { AUTH_MESSAGING_TOPOLOGY } from './infra/messaging/auth-messaging.topolo
       useFactory: (config: ConfigService) => ({
         secret: config.get<string>('JWT_SECRET', 'jwt-secret'),
         signOptions: {
-          expiresIn: (config.get<string>('JWT_EXPIRATION', '1h') as any),
+          expiresIn: config.get<string>('JWT_EXPIRATION', '1h') as any,
         },
       }),
     }),

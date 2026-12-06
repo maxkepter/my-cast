@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  UnauthorizedException,
-  BadRequestException,
-} from '@nestjs/common';
+import { UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
 const mockVerifyIdToken = vi.fn();
@@ -145,7 +142,9 @@ describe('AuthService', () => {
 
       const result = await authService.googleLogin({ idToken: 'valid-token' });
 
-      expect(existingUser.updateGoogleId).toHaveBeenCalledWith('google-sub-456');
+      expect(existingUser.updateGoogleId).toHaveBeenCalledWith(
+        'google-sub-456',
+      );
       expect(existingUser.profile.updateAvatar).toHaveBeenCalledWith(
         'https://example.com/avatar.png',
       );

@@ -36,4 +36,3 @@ export const TEST_EVENT_TOPOLOGY: ModuleTopology = {
   providers: [AppService, TestEventConsumer],
 })
 export class AppModule {}
-

@@ -20,15 +20,27 @@ export class ChannelStats implements ValueObject<ChannelStats> {
   }
 
   withFollowers(count: number): ChannelStats {
-    return new ChannelStats(Math.max(0, count), this.totalVideos, this.totalViews);
+    return new ChannelStats(
+      Math.max(0, count),
+      this.totalVideos,
+      this.totalViews,
+    );
   }
 
   withVideos(count: number): ChannelStats {
-    return new ChannelStats(this.followersCount, Math.max(0, count), this.totalViews);
+    return new ChannelStats(
+      this.followersCount,
+      Math.max(0, count),
+      this.totalViews,
+    );
   }
 
   withViews(count: number): ChannelStats {
-    return new ChannelStats(this.followersCount, this.totalVideos, Math.max(0, count));
+    return new ChannelStats(
+      this.followersCount,
+      this.totalVideos,
+      Math.max(0, count),
+    );
   }
 
   equals(vo?: ValueObject<ChannelStats>): boolean {
