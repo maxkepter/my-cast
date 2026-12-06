@@ -1,15 +1,14 @@
-import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Repository } from 'typeorm';
-import {
-  MockStorageContract,
-  type StorageContract,
-} from '../../../../core/storage';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { DeleteStorageEvent } from '../../../../core/storage';
 import {
   type InboxServiceContract,
+  type OutboxRes,
+  type QueueServiceContract,
   TransportType,
 } from '../../../../core/messaging';
 import { Video } from '../../domain/entities/video.entity';
+import { VideoProcessFailureStage } from '../../domain/enums/video-process-failure-stage.enum';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
@@ -23,10 +22,17 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
   let consumer: VideoProcessFailedConsumer;
   let videoRepo: {
     findOne: ReturnType<typeof vi.fn>;
-    save: ReturnType<typeof vi.fn>;
-    createQueryBuilder: ReturnType<typeof vi.fn>;
   };
-  let storageContract: StorageContract;
+  let qb: {
+    update: ReturnType<typeof vi.fn>;
+    set: ReturnType<typeof vi.fn>;
+    where: ReturnType<typeof vi.fn>;
+    andWhere: ReturnType<typeof vi.fn>;
+    execute: ReturnType<typeof vi.fn>;
+  };
+  let mockEm: EntityManager;
+  let dataSource: DataSource;
+  let queueService: QueueServiceContract;
   let streamService: VideoStatusStreamService;
   let emitStatusSpy: ReturnType<typeof vi.spyOn>;
   let inboxService: InboxServiceContract;
@@ -47,7 +53,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
     );
 
   beforeEach(() => {
-    const qb = {
+    qb = {
       update: vi.fn().mockReturnThis(),
       set: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
@@ -56,13 +62,29 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
     };
     videoRepo = {
       findOne: vi.fn(),
-      save: vi.fn((entity: Video) => Promise.resolve(entity)),
-      createQueryBuilder: vi.fn().mockReturnValue(qb),
     };
 
-    storageContract = {
-      ...MockStorageContract,
-      updateStorageEntityStatus: vi.fn(MockStorageContract.updateStorageEntityStatus),
+    mockEm = {
+      getRepository: vi.fn().mockReturnValue({
+        createQueryBuilder: vi.fn().mockReturnValue(qb),
+      }),
+    } as unknown as EntityManager;
+
+    dataSource = {
+      transaction: vi.fn(async (cb: (em: EntityManager) => Promise<unknown>) =>
+        cb(mockEm),
+      ),
+    } as unknown as DataSource;
+
+    queueService = {
+      publish: vi.fn().mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: DeleteStorageEvent.EVENT_NAME,
+        } as OutboxRes,
+      ]),
+      publishMany: vi.fn().mockResolvedValue([]),
     };
 
     streamService = new VideoStatusStreamService();
@@ -70,7 +92,8 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
 
     handler = new VideoProcessFailedHandler(
       videoRepo as unknown as Repository<Video>,
-      storageContract,
+      queueService,
+      dataSource,
       streamService,
     );
 
@@ -100,91 +123,93 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
         ),
       );
 
-      expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(queueService.publish).not.toHaveBeenCalled();
       expect(emitStatusSpy).not.toHaveBeenCalled();
     });
 
-    it('ignores failure event if video is already terminal PROCESSED', async () => {
-      videoRepo.findOne.mockResolvedValue(makeVideo(VideoStatus.PROCESSED));
+    it.each([VideoStatus.PROCESSED, VideoStatus.FAILED])(
+      'ignores failure event if video is already terminal %s',
+      async (status) => {
+        videoRepo.findOne.mockResolvedValue(makeVideo(status));
 
-      await handler.handle(
-        new VideoProcessFailedEvent(
-          '11111111-1111-4111-8111-111111111111',
-          'Late failure',
-        ),
-      );
+        await handler.handle(
+          new VideoProcessFailedEvent(
+            '11111111-1111-4111-8111-111111111111',
+            'Late failure',
+          ),
+        );
 
-      expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
-      expect(emitStatusSpy).not.toHaveBeenCalled();
-    });
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+        expect(queueService.publish).not.toHaveBeenCalled();
+        expect(emitStatusSpy).not.toHaveBeenCalled();
+      },
+    );
 
-    it('marks video FAILED with failureReason, marks video & thumbnail StorageObjects FAILED, and emits SSE failed', async () => {
+    it.each([
+      VideoProcessFailureStage.TRANSCODE,
+      VideoProcessFailureStage.UPLOAD,
+      VideoProcessFailureStage.DLQ,
+    ])(
+      'atomically marks video FAILED, publishes DeleteStorageEvent for whole folder in same TX, and emits SSE for stage=%s',
+      async (stage) => {
+        const video = makeVideo(VideoStatus.PROCESSING);
+        videoRepo.findOne.mockResolvedValue(video);
+
+        qb.execute.mockImplementationOnce(async () => {
+          expect(emitStatusSpy).not.toHaveBeenCalled();
+          return { affected: 1 };
+        });
+
+        await handler.handle(
+          new VideoProcessFailedEvent(
+            video.videoId,
+            'Corrupted video stream',
+            'creator-1',
+            video.videoFile,
+            'INVALID_MEDIA',
+            stage,
+          ),
+        );
+
+        expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+        expect(qb.set).toHaveBeenCalledWith({
+          videoStatus: VideoStatus.FAILED,
+          failureReason: 'Corrupted video stream',
+        });
+        expect(qb.andWhere).toHaveBeenCalledWith(
+          '"videoStatus" IN (:...allowedStatuses)',
+          { allowedStatuses: [VideoStatus.UPLOADED, VideoStatus.PROCESSING] },
+        );
+        expect(queueService.publish).toHaveBeenCalledWith(
+          expect.objectContaining({
+            storageIds: [`videos/${video.videoId}/`],
+          }),
+          undefined,
+          mockEm,
+        );
+        expect(emitStatusSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            videoId: video.videoId,
+            status: VideoStatus.FAILED,
+            event: 'failed',
+            reason: 'Corrupted video stream',
+            errorCode: 'INVALID_MEDIA',
+          }),
+        );
+      },
+    );
+
+    it('skips DeleteStorageEvent and SSE when concurrent transition wins race (affected=0)', async () => {
       const video = makeVideo(VideoStatus.PROCESSING);
       videoRepo.findOne.mockResolvedValue(video);
+      qb.execute.mockResolvedValueOnce({ affected: 0 });
 
       await handler.handle(
-        new VideoProcessFailedEvent(
-          video.videoId,
-          'Corrupted video stream',
-          'creator-1',
-          video.videoFile,
-          'INVALID_MEDIA',
-        ),
+        new VideoProcessFailedEvent(video.videoId, 'Late failure'),
       );
 
-      expect(videoRepo.createQueryBuilder().set).toHaveBeenCalledWith({ videoStatus: VideoStatus.FAILED, failureReason: 'Corrupted video stream' });
-      expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
-        video.videoFile,
-        'FAILED',
-      );
-      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
-        video.thumbnail,
-        'FAILED',
-      );
-      expect(emitStatusSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          videoId: video.videoId,
-          status: VideoStatus.FAILED,
-          event: 'failed',
-          reason: 'Corrupted video stream',
-          errorCode: 'INVALID_MEDIA',
-        }),
-      );
-    });
-
-    it('continues emitting SSE failed even when storage object update throws non-fatal NotFoundException', async () => {
-      const video = makeVideo(VideoStatus.UPLOADED, '');
-      videoRepo.findOne.mockResolvedValue(video);
-      vi.mocked(storageContract.updateStorageEntityStatus).mockRejectedValueOnce(
-        new NotFoundException('Storage object missing'),
-      );
-
-      await handler.handle(
-        new VideoProcessFailedEvent(video.videoId, 'FFprobe failed'),
-      );
-
-      expect(videoRepo.createQueryBuilder().execute).toHaveBeenCalled();
-      expect(videoRepo.save).not.toHaveBeenCalled();
-      expect(emitStatusSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          videoId: video.videoId,
-          status: VideoStatus.FAILED,
-          reason: 'FFprobe failed',
-        }),
-      );
-    });
-
-    it('skips storage update and SSE when concurrent PROCESSED transition wins race (affected=0)', async () => {
-      const video = makeVideo(VideoStatus.PROCESSING);
-      videoRepo.findOne.mockResolvedValue(video);
-      videoRepo.createQueryBuilder().execute.mockResolvedValueOnce({ affected: 0 });
-
-      await handler.handle(new VideoProcessFailedEvent(video.videoId, 'Late failure'));
-
-      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
+      expect(queueService.publish).not.toHaveBeenCalled();
       expect(emitStatusSpy).not.toHaveBeenCalled();
     });
   });
@@ -200,6 +225,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
         videoId: video.videoId,
         reason: 'Unsupported audio track',
         errorCode: 'PROBE_FAILED',
+        stage: 'TRANSCODE',
         occurredAt: '2026-11-27T09:00:00.000Z',
       });
 
@@ -215,10 +241,11 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
           videoId: video.videoId,
           reason: 'Unsupported audio track',
           errorCode: 'PROBE_FAILED',
+          stage: 'TRANSCODE',
         }),
         handler,
       );
-      expect(videoRepo.createQueryBuilder().execute).toHaveBeenCalled();
+      expect(qb.execute).toHaveBeenCalled();
     });
 
     it('skips duplicate deliveries when INBOX_SERVICE.executeOnce returns false', async () => {

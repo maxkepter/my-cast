@@ -23,12 +23,15 @@ import { WatchHistoryController } from './infra/controllers/watch-history.contro
 import { VideoWebhookController } from './infra/controllers/video-webhook.controller';
 import { VideoProcessCompletedConsumer } from './infra/listeners/video-process-completed.consumer';
 import { VideoProcessFailedConsumer } from './infra/listeners/video-process-failed.consumer';
+import { VideoTranscodeDlqConsumer } from './infra/listeners/video-transcode-dlq.consumer';
 import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 import { AuthModule } from '../auth/auth.module';
 import { StorageModule } from '../../core/storage';
 import { MessagingModule } from '../../core/messaging';
 import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topology';
+
+export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
 
 @Module({
   imports: [
@@ -52,11 +55,16 @@ import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topo
   ],
   providers: [
     VideoService,
+    {
+      provide: VIDEO_QUERY_CONTRACT,
+      useExisting: VideoService,
+    },
     VideoUploadPolicy,
     VideoUploadService,
     VideoStatusStreamService,
     VideoProcessFailedHandler,
     VideoProcessFailedConsumer,
+    VideoTranscodeDlqConsumer,
     VideoProcessCompletedHandler,
     VideoProcessCompletedConsumer,
     VideoInteractionService,
@@ -66,6 +74,7 @@ import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topo
   ],
   exports: [
     TypeOrmModule,
+    VIDEO_QUERY_CONTRACT,
     VideoService,
     VideoUploadService,
     VideoStatusStreamService,

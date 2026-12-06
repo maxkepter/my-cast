@@ -1,30 +1,27 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Handler } from '../../../../../common/application/handler';
 import {
-  STORAGE_CONTRACT,
-  StorageContract,
-} from '../../../../core/storage';
+  QUEUE_SERVICE,
+  QueueServiceContract,
+} from '../../../../core/messaging';
+import { DeleteStorageEvent } from '../../../../core/storage';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 
-type StorageStatusParam = Parameters<StorageContract['updateStorageEntityStatus']>[1];
-const STORAGE_STATUS_FAILED = 'FAILED' as StorageStatusParam;
-
 @Injectable()
-export class VideoProcessFailedHandler
-  implements Handler<VideoProcessFailedEvent>
-{
+export class VideoProcessFailedHandler implements Handler<VideoProcessFailedEvent> {
   private readonly logger = new Logger(VideoProcessFailedHandler.name);
 
   constructor(
     @InjectRepository(Video)
     private readonly videoRepo: Repository<Video>,
-    @Inject(STORAGE_CONTRACT)
-    private readonly storageContract: StorageContract,
+    @Inject(QUEUE_SERVICE)
+    private readonly queueService: QueueServiceContract,
+    private readonly dataSource: DataSource,
     private readonly videoStatusStreamService: VideoStatusStreamService,
   ) {}
 
@@ -39,12 +36,20 @@ export class VideoProcessFailedHandler
       return;
     }
 
-    if ((event.authorId && event.authorId !== video.authorId) || (event.videoKey && event.videoKey !== video.videoFile)) {
-      this.logger.warn(`Rejected ${VideoProcessFailedEvent.EVENT_NAME} for videoId=${event.videoId}: authorId or videoKey mismatch.`);
+    if (
+      (event.authorId && event.authorId !== video.authorId) ||
+      (event.videoKey && event.videoKey !== video.videoFile)
+    ) {
+      this.logger.warn(
+        `Rejected ${VideoProcessFailedEvent.EVENT_NAME} for videoId=${event.videoId}: authorId or videoKey mismatch.`,
+      );
       return;
     }
 
-    if (video.videoStatus === VideoStatus.PROCESSED || video.videoStatus === VideoStatus.FAILED) {
+    if (
+      video.videoStatus === VideoStatus.PROCESSED ||
+      video.videoStatus === VideoStatus.FAILED
+    ) {
       this.logger.warn(
         `Ignoring ${VideoProcessFailedEvent.EVENT_NAME} for already ${video.videoStatus} videoId=${event.videoId}.`,
       );
@@ -52,33 +57,42 @@ export class VideoProcessFailedHandler
     }
 
     const reason = event.reason?.trim() || 'Video processing failed';
-    const result = await this.videoRepo
-      .createQueryBuilder()
-      .update(Video)
-      .set({
-        videoStatus: VideoStatus.FAILED,
-        failureReason: reason,
-      })
-      .where('"videoId" = :videoId', { videoId: event.videoId })
-      .andWhere('"authorId" = :authorId', { authorId: video.authorId })
-      .andWhere('"videoFile" = :videoKey', { videoKey: video.videoFile })
-      .andWhere('"videoStatus" IN (:...allowedStatuses)', {
-        allowedStatuses: [VideoStatus.UPLOADED, VideoStatus.PROCESSING],
-      })
-      .execute();
 
-    if (!result.affected) {
+    const updated = await this.dataSource.transaction(async (em) => {
+      const result = await em
+        .getRepository(Video)
+        .createQueryBuilder()
+        .update(Video)
+        .set({
+          videoStatus: VideoStatus.FAILED,
+          failureReason: reason,
+        })
+        .where('"videoId" = :videoId', { videoId: event.videoId })
+        .andWhere('"authorId" = :authorId', { authorId: video.authorId })
+        .andWhere('"videoFile" = :videoKey', { videoKey: video.videoFile })
+        .andWhere('"videoStatus" IN (:...allowedStatuses)', {
+          allowedStatuses: [VideoStatus.UPLOADED, VideoStatus.PROCESSING],
+        })
+        .execute();
+
+      if (!result.affected) {
+        return false;
+      }
+
+      await this.queueService.publish(
+        new DeleteStorageEvent([`videos/${video.videoId}/`]),
+        undefined,
+        em,
+      );
+
+      return true;
+    });
+
+    if (!updated) {
       this.logger.warn(
         `Skipped ${VideoProcessFailedEvent.EVENT_NAME} for videoId=${event.videoId}: concurrent update transitioned state.`,
       );
       return;
-    }
-
-    if (video.videoFile) {
-      await this.markStorageFailedGracefully(video.videoId, video.videoFile);
-    }
-    if (video.thumbnail) {
-      await this.markStorageFailedGracefully(video.videoId, video.thumbnail);
     }
 
     this.videoStatusStreamService.emitStatus({
@@ -90,22 +104,5 @@ export class VideoProcessFailedHandler
       errorCode: event.errorCode ?? null,
       updatedAt: new Date().toISOString(),
     });
-  }
-
-  private async markStorageFailedGracefully(
-    videoId: string,
-    storageKey: string,
-  ): Promise<void> {
-    try {
-      await this.storageContract.updateStorageEntityStatus(
-        storageKey,
-        STORAGE_STATUS_FAILED,
-      );
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `Non-fatal error marking storage object "${storageKey}" as FAILED for videoId=${videoId}: ${msg}`,
-      );
-    }
   }
 }

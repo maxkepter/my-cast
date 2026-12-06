@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
@@ -23,7 +23,10 @@ import {
 import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
+  QUEUE_SERVICE,
+  QueueServiceContract,
 } from '../../../../core/messaging';
+import { DeleteStorageEvent } from '../../../../core/storage';
 
 @Injectable()
 export class VideoService
@@ -34,9 +37,16 @@ export class VideoService
     private readonly videoRepo: Repository<Video>,
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
+    @Inject(QUEUE_SERVICE)
+    private readonly queueService: QueueServiceContract,
+    private readonly dataSource: DataSource,
   ) {}
 
-  execute(authorId: string, videoId: string, req: UpdateVideoReq): Promise<VideoRes>;
+  execute(
+    authorId: string,
+    videoId: string,
+    req: UpdateVideoReq,
+  ): Promise<VideoRes>;
   execute(authorId: string, videoId: string): Promise<void>;
   async execute(
     authorId: string,
@@ -63,8 +73,10 @@ export class VideoService
       throw new ForbiddenException('You are not the owner of this video');
     }
 
-    const currentVisibility = req.visibility ?? video.config?.visibility ?? VideoVisibility.PUBLIC;
-    const currentScheduleAt = req.scheduleAt !== undefined ? req.scheduleAt : video.config?.scheduledAt;
+    const currentVisibility =
+      req.visibility ?? video.config?.visibility ?? VideoVisibility.PUBLIC;
+    const currentScheduleAt =
+      req.scheduleAt !== undefined ? req.scheduleAt : video.config?.scheduledAt;
 
     if (currentVisibility === VideoVisibility.SCHEDULED && !currentScheduleAt) {
       throw new BadRequestException(
@@ -97,7 +109,9 @@ export class VideoService
     );
 
     const saved = await this.videoRepo.save(video);
-    await this.eventStreamService.publish(new VideoUpdatedEvent(saved.videoId, authorId));
+    await this.eventStreamService.publish(
+      new VideoUpdatedEvent(saved.videoId, authorId),
+    );
 
     return VideoRes.of(
       saved.videoId,
@@ -127,8 +141,17 @@ export class VideoService
       throw new ForbiddenException('You are not the owner of this video');
     }
 
-    await this.videoRepo.remove(video);
-    await this.eventStreamService.publish(new VideoDeletedEvent(videoId, authorId));
+    await this.dataSource.transaction(async (em) => {
+      await em.getRepository(Video).remove(video);
+      await this.queueService.publish(
+        new DeleteStorageEvent([`videos/${videoId}/`]),
+        undefined,
+        em,
+      );
+    });
+    await this.eventStreamService.publish(
+      new VideoDeletedEvent(videoId, authorId),
+    );
   }
 
   async getVideoBasicInfo(videoId: string): Promise<VideoBasicInfo | null> {

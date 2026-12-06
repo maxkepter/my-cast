@@ -34,7 +34,11 @@ describe('PlaylistService', () => {
       ['v-1', 'v-2'],
     );
 
-  const mockVideo = (id: string, visibility = VideoVisibility.PUBLIC, authorId = 'u-author-1') =>
+  const mockVideo = (
+    id: string,
+    visibility = VideoVisibility.PUBLIC,
+    authorId = 'u-author-1',
+  ) =>
     Video.create(
       id,
       authorId,
@@ -66,9 +70,15 @@ describe('PlaylistService', () => {
       find: vi.fn(),
     };
 
-    publishMock = vi.fn().mockResolvedValue([
-      { id: 'outbox-1', eventId: 'evt-1', eventType: 'playlist.created' } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'playlist.created',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -176,9 +186,9 @@ describe('PlaylistService', () => {
         mockPlaylist(PlaylistVisibility.PRIVATE),
       );
 
-      await expect(
-        service.watchPlaylist('pl-1', 'u-stranger'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.watchPlaylist('pl-1', 'u-stranger')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('should allow owner to watch PRIVATE playlist', async () => {
@@ -187,18 +197,23 @@ describe('PlaylistService', () => {
       );
       videoRepo.find.mockResolvedValue([mockVideo('v-1'), mockVideo('v-2')]);
 
-      const res = (await service.watchPlaylist(
-        'pl-1',
-        'u-author-1',
-      )) as any;
+      const res = (await service.watchPlaylist('pl-1', 'u-author-1')) as any;
       expect(res.playlistId).toBe('pl-1');
       expect(res.videos).toHaveLength(2);
     });
 
     it('should filter out PRIVATE videos belonging to another author', async () => {
       playlistRepo.findOne.mockResolvedValue(mockPlaylist());
-      const publicVideo = mockVideo('v-1', VideoVisibility.PUBLIC, 'u-author-1');
-      const privateVideo = mockVideo('v-2', VideoVisibility.PRIVATE, 'u-other-author');
+      const publicVideo = mockVideo(
+        'v-1',
+        VideoVisibility.PUBLIC,
+        'u-author-1',
+      );
+      const privateVideo = mockVideo(
+        'v-2',
+        VideoVisibility.PRIVATE,
+        'u-other-author',
+      );
       videoRepo.find.mockResolvedValue([publicVideo, privateVideo]);
 
       const res = (await service.watchPlaylist('pl-1', 'u-viewer')) as any;

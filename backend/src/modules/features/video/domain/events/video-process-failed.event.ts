@@ -1,4 +1,5 @@
 import { DomainEvent } from '../../../../../common/domain/domain-event';
+import { VideoProcessFailureStage } from '../enums/video-process-failure-stage.enum';
 
 export class VideoProcessFailedEvent extends DomainEvent {
   static readonly EVENT_NAME = 'video.process.failed';
@@ -9,6 +10,7 @@ export class VideoProcessFailedEvent extends DomainEvent {
     public readonly authorId?: string,
     public readonly videoKey?: string,
     public readonly errorCode?: string,
+    public readonly stage?: VideoProcessFailureStage,
   ) {
     super();
   }

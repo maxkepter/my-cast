@@ -35,7 +35,8 @@ export class VideoStatusStreamService implements OnModuleDestroy {
     const normalized = new VideoStatusEventDto();
     normalized.videoId = payload.videoId;
     normalized.status = payload.status;
-    normalized.event = payload.event ?? this.mapStatusToEventType(payload.status);
+    normalized.event =
+      payload.event ?? this.mapStatusToEventType(payload.status);
     normalized.message = payload.message;
     normalized.reason = payload.reason;
     normalized.errorCode = payload.errorCode;

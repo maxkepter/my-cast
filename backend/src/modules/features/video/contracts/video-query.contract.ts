@@ -11,7 +11,9 @@ export interface VideoQueryContract {
 }
 
 export const MockVideoQueryContract: VideoQueryContract = {
-  getVideoBasicInfo: async (videoId: string): Promise<VideoBasicInfo | null> => ({
+  getVideoBasicInfo: async (
+    videoId: string,
+  ): Promise<VideoBasicInfo | null> => ({
     videoId,
     authorId: 'creator-uuid-1',
     isCommentsAllowed: true,

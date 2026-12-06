@@ -126,10 +126,7 @@ export class CompleteVideoUploadRes {
 }
 
 export type VideoStatusSseEventType =
-  | 'status'
-  | 'processing'
-  | 'completed'
-  | 'failed';
+  'status' | 'processing' | 'completed' | 'failed';
 
 export class VideoStatusEventDto {
   videoId!: string;

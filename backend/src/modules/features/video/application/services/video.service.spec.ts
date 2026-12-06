@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import type { DataSource, EntityManager } from 'typeorm';
 import { VideoService } from './video.service';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
@@ -13,13 +14,20 @@ import { VideoDeletedEvent } from '../../domain/events/video-deleted.event';
 import type {
   EventStreamServiceContract,
   OutboxRes,
+  QueueServiceContract,
 } from '../../../../core/messaging';
+import { DeleteStorageEvent } from '../../../../core/storage';
 
 describe('VideoService', () => {
   let service: VideoService;
   let videoRepo: any;
   let publishMock: ReturnType<typeof vi.fn>;
   let eventStreamService: EventStreamServiceContract;
+  let queuePublishMock: ReturnType<typeof vi.fn>;
+  let queueService: QueueServiceContract;
+  let txRemoveMock: ReturnType<typeof vi.fn>;
+  let mockEm: EntityManager;
+  let dataSource: DataSource;
 
   const mockVideo = () =>
     Video.create(
@@ -42,15 +50,50 @@ describe('VideoService', () => {
       remove: vi.fn().mockResolvedValue(undefined),
     };
 
-    publishMock = vi.fn().mockResolvedValue([
-      { id: 'outbox-1', eventId: 'evt-1', eventType: 'video.updated' } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'video.updated',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
     };
 
-    service = new VideoService(videoRepo, eventStreamService);
+    queuePublishMock = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: 'outbox-2',
+          eventId: 'evt-2',
+          eventType: DeleteStorageEvent.EVENT_NAME,
+        } as OutboxRes,
+      ]);
+    queueService = {
+      publish: queuePublishMock,
+      publishMany: vi.fn().mockResolvedValue([]),
+    };
+
+    txRemoveMock = vi.fn().mockResolvedValue(undefined);
+    mockEm = {
+      getRepository: vi.fn().mockReturnValue({ remove: txRemoveMock }),
+    } as unknown as EntityManager;
+    dataSource = {
+      transaction: vi.fn(async (cb: (em: EntityManager) => Promise<unknown>) =>
+        cb(mockEm),
+      ),
+    } as unknown as DataSource;
+
+    service = new VideoService(
+      videoRepo,
+      eventStreamService,
+      queueService,
+      dataSource,
+    );
   });
 
   describe('updateVideo', () => {
@@ -110,9 +153,7 @@ describe('VideoService', () => {
       expect(result.description).toBe('Updated Description');
       expect(result.config.allowComments).toBe(false);
       expect(videoRepo.save).toHaveBeenCalled();
-      expect(publishMock).toHaveBeenCalledWith(
-        expect.any(VideoUpdatedEvent),
-      );
+      expect(publishMock).toHaveBeenCalledWith(expect.any(VideoUpdatedEvent));
     });
 
     it('should support execute() overload for update', async () => {
@@ -139,21 +180,27 @@ describe('VideoService', () => {
     it('should throw ForbiddenException when user is not owner', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
 
-      await expect(
-        service.deleteVideo('u-intruder', 'v-101'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.deleteVideo('u-intruder', 'v-101')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
-    it('should delete video and publish VideoDeletedEvent', async () => {
+    it('should delete video, publish DeleteStorageEvent in transaction, and publish VideoDeletedEvent', async () => {
       const existing = mockVideo();
       videoRepo.findOne.mockResolvedValue(existing);
 
       await service.deleteVideo('u-creator-1', 'v-101');
 
-      expect(videoRepo.remove).toHaveBeenCalledWith(existing);
-      expect(publishMock).toHaveBeenCalledWith(
-        expect.any(VideoDeletedEvent),
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(txRemoveMock).toHaveBeenCalledWith(existing);
+      expect(queuePublishMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          storageIds: ['videos/v-101/'],
+        }),
+        undefined,
+        mockEm,
       );
+      expect(publishMock).toHaveBeenCalledWith(expect.any(VideoDeletedEvent));
     });
 
     it('should support execute() overload for delete', async () => {
@@ -161,7 +208,14 @@ describe('VideoService', () => {
       videoRepo.findOne.mockResolvedValue(existing);
 
       await service.execute('u-creator-1', 'v-101');
-      expect(videoRepo.remove).toHaveBeenCalledWith(existing);
+      expect(txRemoveMock).toHaveBeenCalledWith(existing);
+      expect(queuePublishMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          storageIds: ['videos/v-101/'],
+        }),
+        undefined,
+        mockEm,
+      );
     });
   });
 

@@ -8,6 +8,7 @@ import {
   TransportType,
 } from '../../../../core/messaging';
 import { VideoProcessFailedHandler } from '../../application/handlers/video-process-failed.handler';
+import { VideoProcessFailureStage } from '../../domain/enums/video-process-failure-stage.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
 
 const UUID_REGEX =
@@ -32,7 +33,11 @@ export class VideoProcessFailedConsumer {
   async handleVideoProcessFailed(
     rawPayload: Record<string, unknown>,
   ): Promise<void> {
-    if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
+    if (
+      !rawPayload ||
+      typeof rawPayload !== 'object' ||
+      Array.isArray(rawPayload)
+    ) {
       this.logger.warn(
         `Ignored malformed ${VideoProcessFailedEvent.EVENT_NAME} payload`,
       );
@@ -51,17 +56,23 @@ export class VideoProcessFailedConsumer {
     const serializedPayload = JSON.stringify(rawPayload);
     const eventId = this.extractEventId(rawPayload, serializedPayload);
     const reason =
-      typeof rawPayload.reason === 'string' && rawPayload.reason.trim().length > 0
+      typeof rawPayload.reason === 'string' &&
+      rawPayload.reason.trim().length > 0
         ? rawPayload.reason.trim()
         : 'Video processing failed';
 
+    const stage = this.extractStage(rawPayload.stage);
+
     const event = Object.assign(
-      Object.create(VideoProcessFailedEvent.prototype) as VideoProcessFailedEvent,
+      Object.create(
+        VideoProcessFailedEvent.prototype,
+      ) as VideoProcessFailedEvent,
       rawPayload,
       {
         id: eventId,
         videoId,
         reason,
+        stage,
         occuredOn: rawPayload.occuredOn
           ? new Date(rawPayload.occuredOn as string | number | Date)
           : rawPayload.occurredAt
@@ -82,6 +93,19 @@ export class VideoProcessFailedConsumer {
       event,
       this.videoProcessFailedHandler,
     );
+  }
+
+  private extractStage(
+    rawStage: unknown,
+  ): VideoProcessFailureStage | undefined {
+    if (
+      rawStage === VideoProcessFailureStage.TRANSCODE ||
+      rawStage === VideoProcessFailureStage.UPLOAD ||
+      rawStage === VideoProcessFailureStage.DLQ
+    ) {
+      return rawStage;
+    }
+    return undefined;
   }
 
   private extractEventId(

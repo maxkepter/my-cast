@@ -49,9 +49,15 @@ describe('VideoInteractionService', () => {
     shareRepo = {
       save: vi.fn((entity) => Promise.resolve(entity)),
     };
-    publishMock = vi.fn().mockResolvedValue([
-      { id: 'outbox-1', eventId: 'evt-1', eventType: 'video.liked' } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'video.liked',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -85,9 +91,7 @@ describe('VideoInteractionService', () => {
       expect(res.totalLikes).toBe(11);
       expect(reactionRepo.save).toHaveBeenCalled();
       expect(videoRepo.save).toHaveBeenCalled();
-      expect(publishMock).toHaveBeenCalledWith(
-        expect.any(VideoLikedEvent),
-      );
+      expect(publishMock).toHaveBeenCalledWith(expect.any(VideoLikedEvent));
     });
 
     it('should remove like if reaction already exists', async () => {
@@ -102,9 +106,7 @@ describe('VideoInteractionService', () => {
       expect(res.totalLikes).toBe(9);
       expect(reactionRepo.remove).toHaveBeenCalledWith(existingReaction);
       expect(videoRepo.save).toHaveBeenCalled();
-      expect(publishMock).toHaveBeenCalledWith(
-        expect.any(VideoUnlikedEvent),
-      );
+      expect(publishMock).toHaveBeenCalledWith(expect.any(VideoUnlikedEvent));
     });
   });
 
@@ -160,9 +162,7 @@ describe('VideoInteractionService', () => {
       expect(res.shareUrl).toContain('https://mycast.tv/watch/v-101');
       expect(res.embedCode).toContain('<iframe');
       expect(shareRepo.save).toHaveBeenCalled();
-      expect(publishMock).toHaveBeenCalledWith(
-        expect.any(VideoSharedEvent),
-      );
+      expect(publishMock).toHaveBeenCalledWith(expect.any(VideoSharedEvent));
     });
   });
 

@@ -9,7 +9,10 @@ import { VideoConfig } from '../value-objects/video-config.vo';
 import { VideoStatus } from '../enums/video-status.enum';
 import { VideoProcessCompletedProps } from '../events/video-process-completed.event';
 
-export type VideoProcessingMetadata = Omit<VideoProcessCompletedProps, 'videoId' | 'authorId' | 'videoKey'> & { processedEventId: string };
+export type VideoProcessingMetadata = Omit<
+  VideoProcessCompletedProps,
+  'videoId' | 'authorId' | 'videoKey'
+> & { processedEventId: string };
 
 @Entity('videos')
 export class Video {

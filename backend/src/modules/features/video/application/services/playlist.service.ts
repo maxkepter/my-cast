@@ -40,18 +40,9 @@ export class PlaylistService
     private readonly eventStreamService: EventStreamServiceContract,
   ) {}
 
-  execute(
-    authorId: string,
-    req: CreatePlaylistReq,
-  ): Promise<PlaylistRes>;
-  execute(
-    authorId: string,
-    req: AddVideoToPlaylistReq,
-  ): Promise<PlaylistRes>;
-  execute(
-    playlistId: string,
-    userId?: string | null,
-  ): Promise<PlaylistRes>;
+  execute(authorId: string, req: CreatePlaylistReq): Promise<PlaylistRes>;
+  execute(authorId: string, req: AddVideoToPlaylistReq): Promise<PlaylistRes>;
+  execute(playlistId: string, userId?: string | null): Promise<PlaylistRes>;
   execute(
     playlistId: string,
     userId: string | null | undefined,
@@ -72,7 +63,15 @@ export class PlaylistService
     }
 
     const userId = typeof arg2 === 'string' || arg2 === null ? arg2 : undefined;
-    const pageReq = arg3 ?? (arg2 instanceof PageReq || (typeof arg2 === 'object' && arg2 !== null && 'page' in arg2 && 'size' in arg2) ? (arg2 as PageReq) : undefined);
+    const pageReq =
+      arg3 ??
+      (arg2 instanceof PageReq ||
+      (typeof arg2 === 'object' &&
+        arg2 !== null &&
+        'page' in arg2 &&
+        'size' in arg2)
+        ? (arg2 as PageReq)
+        : undefined);
 
     return this.watchPlaylist(arg1, userId, pageReq);
   }
