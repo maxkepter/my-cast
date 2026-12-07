@@ -46,6 +46,8 @@ export class InboxRes {
   source!: string;
   status!: InboxStatus;
   retryCount!: number;
+  attemptId?: string | null;
+  lockedUntil?: Date | null;
   lastError?: string | null;
   processedAt?: Date | null;
   createdAt!: Date;
@@ -62,6 +64,8 @@ export class InboxRes {
       source: entity.source,
       status: entity.status,
       retryCount: entity.retryCount,
+      attemptId: entity.attemptId ?? null,
+      lockedUntil: entity.lockedUntil ?? null,
       lastError: entity.lastError ?? null,
       processedAt: entity.processedAt ?? null,
       createdAt: entity.createdAt,

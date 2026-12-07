@@ -111,7 +111,7 @@ describe('TypeOrmInboxRepository', () => {
           { maxRetries: 3 },
         );
         expect(update.andWhere).toHaveBeenCalledWith(
-          expect.stringContaining('"updatedAt" <= now()'),
+          expect.stringContaining('"lockedUntil" IS NULL'),
           {
             failed: InboxStatus.FAILED,
             pending: InboxStatus.PENDING,
@@ -348,6 +348,8 @@ describe('TypeOrmInboxRepository', () => {
         source: entity.source,
         status: InboxStatus.PENDING,
         retryCount: 0,
+        attemptId: null,
+        lockedUntil: null,
         lastError: null,
         processedAt: null,
         createdAt: entity.createdAt,
@@ -488,5 +490,173 @@ describe('TypeOrmInboxRepository', () => {
       const count = await sut.deleteProcessedBefore(new Date());
       expect(count).toBe(0);
     });
+  });
+});
+
+describe('lease claim branches', () => {
+  const req = {
+    eventId: '11111111-1111-4111-8111-111111111111',
+    consumer: 'c',
+    eventType: 't',
+    payload: '{}',
+    transport: TransportType.RABBITMQ,
+    source: 's',
+  };
+  const options = { leaseTtlSeconds: 120, maxRetries: 7 };
+  function setup(
+    initial: any,
+    current: any,
+    insert: any[] = [],
+    reclaim: any[] = [],
+  ) {
+    const where: string[] = [];
+    const results = [{ raw: insert }, { raw: reclaim }, { affected: 0 }];
+    const qb: any = {
+      insert: () => qb,
+      into: () => qb,
+      values: () => qb,
+      orIgnore: () => qb,
+      returning: () => qb,
+      update: () => qb,
+      set: () => qb,
+      where: (sql: string) => {
+        where.push(sql);
+        return qb;
+      },
+      execute: vi.fn(async () => results.shift() ?? { affected: 0 }),
+    };
+    const repo: any = {
+      createQueryBuilder: () => qb,
+      findOne: vi
+        .fn()
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValue(current),
+    };
+    return { sut: new TypeOrmInboxRepository(repo), where, qb };
+  }
+  it('claims new row', async () => {
+    const s = setup(null, null, [{ id: 'new' }]);
+    expect((await s.sut.claimWithLease(req, options)).status).toBe(
+      'CLAIMED_NEW',
+    );
+  });
+  it('skips processed', async () => {
+    const s = setup(
+      { id: 'i', status: InboxStatus.PROCESSED, retryCount: 0 },
+      null,
+    );
+    expect((await s.sut.claimWithLease(req, options)).status).toBe('PROCESSED');
+  });
+  it('claims expired retry', async () => {
+    const s = setup(
+      { id: 'i', status: InboxStatus.PENDING, retryCount: 0 },
+      null,
+      [],
+      [{ retryCount: 1 }],
+    );
+    expect((await s.sut.claimWithLease(req, options)).status).toBe(
+      'CLAIMED_RETRY',
+    );
+    expect(s.where[0]).toContain('"lockedUntil" <= now()');
+  });
+  it('reports busy after losing reclaim race', async () => {
+    const row = {
+      id: 'i',
+      status: InboxStatus.PENDING,
+      retryCount: 1,
+      lockedUntil: new Date(),
+    };
+    const s = setup(row, row);
+    expect((await s.sut.claimWithLease(req, options)).status).toBe(
+      'BUSY_ACTIVE_LEASE',
+    );
+  });
+  it('exhausts only eligible failed row', async () => {
+    const row = { id: 'i', status: InboxStatus.FAILED, retryCount: 7 };
+    const s = setup(row, row);
+    expect((await s.sut.claimWithLease(req, options)).status).toBe('EXHAUSTED');
+    expect(s.where[0]).toContain('"lockedUntil" <= now()');
+  });
+  it('classifies concurrent active owner as busy even at retry cap', async () => {
+    const old = { id: 'i', status: InboxStatus.FAILED, retryCount: 7 };
+    const active = {
+      id: 'i',
+      status: InboxStatus.PENDING,
+      retryCount: 7,
+      lockedUntil: new Date(),
+    };
+    const s = setup(old, active);
+    expect((await s.sut.claimWithLease(req, options)).status).toBe(
+      'BUSY_ACTIVE_LEASE',
+    );
+  });
+});
+
+describe('lease fencing predicates', () => {
+  it('requires unexpired lease for renew and verify', async () => {
+    const calls: string[] = [];
+    const qb: any = {
+      update: () => qb,
+      set: () => qb,
+      where: (s: string) => {
+        calls.push(s);
+        return qb;
+      },
+      execute: async () => ({ affected: 1 }),
+      select: () => qb,
+      getRawOne: async () => ({ ok: 1 }),
+    };
+    const sut = new TypeOrmInboxRepository({
+      createQueryBuilder: () => qb,
+    } as never);
+    await sut.renewLease('e', 'c', 'a', 120);
+    await sut.verifyAttempt('e', 'c', 'a');
+    expect(calls).toHaveLength(2);
+    expect(calls.every((sql) => sql.includes('"lockedUntil" > now()'))).toBe(
+      true,
+    );
+  });
+
+  it('fences markFailedReleaseLease and markExhausted by attemptId and PENDING status even after TTL', async () => {
+    const whereCalls: string[] = [];
+    const andWhereCalls: string[] = [];
+    const setCalls: Record<string, unknown>[] = [];
+    const qb: any = {
+      update: () => qb,
+      set: (payload: Record<string, unknown>) => {
+        setCalls.push(payload);
+        return qb;
+      },
+      where: (s: string) => {
+        whereCalls.push(s);
+        return qb;
+      },
+      andWhere: (s: string) => {
+        andWhereCalls.push(s);
+        return qb;
+      },
+      execute: async () => ({ affected: 1 }),
+    };
+    const sut = new TypeOrmInboxRepository({
+      createQueryBuilder: () => qb,
+    } as never);
+
+    expect(await sut.markFailedReleaseLease('e', 'c', 'att-1', 'stalled')).toBe(
+      true,
+    );
+    expect(whereCalls[0]).toContain('"attemptId" = :attemptId');
+    expect(whereCalls[0]).toContain('status = :status');
+    expect(whereCalls[0]).not.toContain('"lockedUntil" > now()');
+    expect(setCalls[0]).toMatchObject({
+      status: InboxStatus.FAILED,
+      lastError: 'stalled',
+      lockedUntil: null,
+      attemptId: null,
+    });
+
+    expect(await sut.markExhausted('e', 'c', 'exhausted', 'att-1')).toBe(true);
+    expect(andWhereCalls[0]).toContain('"attemptId" = :attemptId');
+    expect(andWhereCalls[0]).toContain('status = :pending');
+    expect(andWhereCalls[0]).not.toContain('"lockedUntil" > now()');
   });
 });

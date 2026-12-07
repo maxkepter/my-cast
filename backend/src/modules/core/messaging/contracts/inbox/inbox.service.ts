@@ -1,19 +1,27 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DataSource } from 'typeorm';
+import { Handler } from '../../../../../common/application/handler';
 import {
   InboxBusyException,
+  InboxLeaseLostException,
   InboxMaxRetriesExceededException,
   InboxOwnershipLostException,
 } from '../../domain/exceptions/inbox.exception';
-import type { InboxClaimOptions } from '../../domain/repositories/inbox.repository.interface';
-import { Handler } from '../../../../../common/application/handler';
 import {
   INBOX_REPOSITORY,
+  InboxClaimOptions,
+  InboxLeaseClaimOptions,
   InboxRepository,
 } from '../../domain/repositories/inbox.repository.interface';
 import { InboxCreateReq } from '../../dtos/req.dto';
 import { InboxRes } from '../../dtos/res.dto';
-import { InboxServiceContract } from './inbox';
+import { OUTBOX_SERVICE, OutboxServiceContract } from '../outbox/outbox';
+import {
+  AtomicInboxOutboxCompleteParams,
+  AtomicInboxOutboxFailParams,
+  InboxServiceContract,
+} from './inbox';
 
 /** Public facade for idempotent inbox deduplication and single-execution handling. */
 @Injectable()
@@ -22,6 +30,10 @@ export class InboxService implements InboxServiceContract {
     @Inject(INBOX_REPOSITORY)
     private readonly inboxRepository: InboxRepository,
     @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly dataSource?: DataSource,
+    @Optional()
+    @Inject(OUTBOX_SERVICE)
+    private readonly outbox?: OutboxServiceContract,
   ) {}
 
   claimForExecution(
@@ -128,5 +140,111 @@ export class InboxService implements InboxServiceContract {
       throw new InboxOwnershipLostException(req.eventId, req.consumer);
     }
     return true;
+  }
+
+  claimWithLease(req: InboxCreateReq, options: InboxLeaseClaimOptions = {}) {
+    return this.inboxRepository.claimWithLease(req, {
+      leaseTtlSeconds: options.leaseTtlSeconds ?? 120,
+      maxRetries: options.maxRetries ?? 7,
+    });
+  }
+
+  renewLease(
+    eventId: string,
+    consumer: string,
+    attemptId: string,
+    ttlSeconds = 120,
+  ) {
+    return this.inboxRepository.renewLease(
+      eventId,
+      consumer,
+      attemptId,
+      ttlSeconds,
+    );
+  }
+
+  verifyAttempt(eventId: string, consumer: string, attemptId: string) {
+    return this.inboxRepository.verifyAttempt(eventId, consumer, attemptId);
+  }
+
+  markFailedReleaseLease(
+    eventId: string,
+    consumer: string,
+    attemptId: string,
+    error: string,
+  ) {
+    return this.inboxRepository.markFailedReleaseLease(
+      eventId,
+      consumer,
+      attemptId,
+      error,
+    );
+  }
+
+  markExhausted(
+    eventId: string,
+    consumer: string,
+    error: string,
+    attemptId?: string,
+  ) {
+    return this.inboxRepository.markExhausted(
+      eventId,
+      consumer,
+      error,
+      attemptId,
+    );
+  }
+
+  private async fencedOutbox(
+    params: AtomicInboxOutboxCompleteParams | AtomicInboxOutboxFailParams,
+    failed: boolean,
+  ) {
+    if (!this.dataSource || !this.outbox)
+      throw new Error('Lease outbox dependencies unavailable');
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const result = await manager
+          .createQueryBuilder()
+          .update('inbox_messages')
+          .set(
+            failed
+              ? {
+                  status: 'FAILED',
+                  lastError: (params as AtomicInboxOutboxFailParams).error,
+                  lockedUntil: null,
+                }
+              : {
+                  status: 'PROCESSED',
+                  processedAt: () => 'now()',
+                  lockedUntil: null,
+                },
+          )
+          .where(
+            '"eventId" = :eventId AND consumer = :consumer AND "attemptId" = :attemptId AND status = :pending AND "lockedUntil" > now()',
+            {
+              eventId: params.eventId,
+              consumer: params.consumer,
+              attemptId: params.attemptId,
+              pending: 'PENDING',
+            },
+          )
+          .execute();
+        if (result.affected !== 1)
+          throw new InboxLeaseLostException(params.eventId, params.consumer);
+        await this.outbox!.publishMany(params.events, manager);
+        return true;
+      });
+    } catch (error) {
+      if (error instanceof InboxLeaseLostException) return false;
+      throw error;
+    }
+  }
+
+  completeWithOutbox(params: AtomicInboxOutboxCompleteParams) {
+    return this.fencedOutbox(params, false);
+  }
+
+  failTerminalWithOutbox(params: AtomicInboxOutboxFailParams) {
+    return this.fencedOutbox(params, true);
   }
 }

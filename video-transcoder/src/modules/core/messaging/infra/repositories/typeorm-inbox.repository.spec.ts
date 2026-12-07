@@ -46,6 +46,202 @@ describe('TypeOrmInboxRepository', () => {
     );
   });
 
+  describe('claimForExecution', () => {
+    const options = { maxRetries: 3, stalePendingSeconds: 120 };
+
+    function mockConflict(updateRows: InboxEntity[] = []) {
+      const insert = {
+        insert: vi.fn().mockReturnThis(),
+        into: vi.fn().mockReturnThis(),
+        values: vi.fn().mockReturnThis(),
+        orIgnore: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ raw: [] }),
+      };
+      const update = {
+        update: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ raw: updateRows }),
+      };
+      const select = {
+        addSelect: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        getRawAndEntities: vi.fn().mockImplementation(async () => {
+          const row = await repo.findOne();
+          return {
+            entities: row ? [row] : [],
+            raw: row ? [{ active: row.active ?? false }] : [],
+          };
+        }),
+      };
+      repo.createQueryBuilder
+        .mockReturnValueOnce(insert)
+        .mockReturnValueOnce(update)
+        .mockReturnValueOnce(select);
+      return { insert, update, select };
+    }
+
+    it.each([
+      ['stale PENDING', 2, 3],
+      ['FAILED', 1, 1],
+    ])(
+      'claims %s using conditional update with expected retry count',
+      async (_, initialRetryCount, returnedRetryCount) => {
+        const entity = createEntity({
+          status: InboxStatus.PENDING,
+          retryCount: returnedRetryCount,
+        });
+        const { update } = mockConflict([entity]);
+        const result = await sut.claimForExecution(createReq(), options);
+        expect(result.status).toBe('CLAIMED');
+        expect(result.record?.retryCount).toBe(returnedRetryCount);
+        if (result.status === 'CLAIMED') {
+          expect(result.claimToken).toBe(returnedRetryCount);
+        }
+        expect(initialRetryCount).toBeLessThan(options.maxRetries);
+        expect(update.where).toHaveBeenCalledWith(
+          '"eventId" = :eventId AND consumer = :consumer',
+          { eventId: entity.eventId, consumer: entity.consumer },
+        );
+        expect(update.andWhere).toHaveBeenCalledWith(
+          '"retryCount" < :maxRetries',
+          { maxRetries: 3 },
+        );
+        expect(update.andWhere).toHaveBeenCalledWith(
+          expect.stringContaining('"lockedUntil" IS NULL'),
+          {
+            failed: InboxStatus.FAILED,
+            pending: InboxStatus.PENDING,
+            stalePendingSeconds: 120,
+          },
+        );
+        const values = update.set.mock.calls[0][0];
+        expect(values.retryCount()).toBe(
+          `CASE WHEN status = '${InboxStatus.PENDING}' THEN "retryCount" + 1 ELSE "retryCount" END`,
+        );
+        expect(values.status).toBe(InboxStatus.PENDING);
+        expect(update.returning).toHaveBeenCalledWith('*');
+        expect(repo.findOne).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'active PENDING',
+        Object.assign(
+          createEntity({ status: InboxStatus.PENDING, retryCount: 1 }),
+          { active: true },
+        ),
+        'BUSY',
+      ],
+      [
+        'active PENDING at cap',
+        Object.assign(
+          createEntity({ status: InboxStatus.PENDING, retryCount: 3 }),
+          { active: true },
+        ),
+        'BUSY',
+      ],
+      [
+        'exhausted FAILED',
+        createEntity({ status: InboxStatus.FAILED, retryCount: 3 }),
+        'EXHAUSTED',
+      ],
+      [
+        'exhausted PENDING',
+        createEntity({ status: InboxStatus.PENDING, retryCount: 4 }),
+        'EXHAUSTED',
+      ],
+      [
+        'PROCESSED at retry limit',
+        createEntity({ status: InboxStatus.PROCESSED, retryCount: 3 }),
+        'PROCESSED',
+      ],
+      ['missing row after conflict', null, 'BUSY'],
+    ])(
+      'returns %s outcome when conditional update affects zero rows',
+      async (_, current, status) => {
+        mockConflict();
+        repo.findOne.mockResolvedValue(current);
+        const result = await sut.claimForExecution(createReq(), options);
+        expect(result.status).toBe(status);
+        expect(repo.findOne).toHaveBeenCalled();
+        if (status === 'EXHAUSTED')
+          expect(result.record?.retryCount).toBe(current?.retryCount);
+      },
+    );
+
+    it('handles concurrent conditional update winner and zero-row loser', async () => {
+      const winner = Object.assign(createEntity({ retryCount: 2 }), {
+        active: true,
+      });
+      const insert = {
+        insert: vi.fn().mockReturnThis(),
+        into: vi.fn().mockReturnThis(),
+        values: vi.fn().mockReturnThis(),
+        orIgnore: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ raw: [] }),
+      };
+      const update = {
+        update: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockReturnThis(),
+        execute: vi
+          .fn()
+          .mockResolvedValueOnce({ raw: [winner] })
+          .mockResolvedValueOnce({ raw: [] }),
+      };
+      const select = {
+        addSelect: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        getRawAndEntities: vi
+          .fn()
+          .mockResolvedValue({ entities: [winner], raw: [{ active: true }] }),
+      };
+      repo.createQueryBuilder
+        .mockReturnValueOnce(insert)
+        .mockReturnValueOnce(insert)
+        .mockReturnValueOnce(update)
+        .mockReturnValueOnce(update)
+        .mockReturnValueOnce(select);
+      const results = await Promise.all([
+        sut.claimForExecution(createReq(), options),
+        sut.claimForExecution(createReq(), options),
+      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([
+        'BUSY',
+        'CLAIMED',
+      ]);
+      expect(update.execute).toHaveBeenCalledTimes(2);
+    });
+
+    it('atomically inserts and claims new event', async () => {
+      const entity = createEntity();
+      const qb = {
+        insert: vi.fn().mockReturnThis(),
+        into: vi.fn().mockReturnThis(),
+        values: vi.fn().mockReturnThis(),
+        orIgnore: vi.fn().mockReturnThis(),
+        returning: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue({ raw: [entity] }),
+      };
+      repo.createQueryBuilder.mockReturnValue(qb);
+      const result = await sut.claimForExecution(createReq(), {
+        maxRetries: 3,
+        stalePendingSeconds: 120,
+      });
+      expect(result.status).toBe('CLAIMED');
+      expect(qb.orIgnore).toHaveBeenCalled();
+      expect(qb.returning).toHaveBeenCalledWith('*');
+    });
+  });
+
   describe('tryInsert', () => {
     it('returns true when insert orIgnore creates a new row', async () => {
       const qb = {
@@ -163,139 +359,96 @@ describe('TypeOrmInboxRepository', () => {
   });
 
   describe('markAsProcessed', () => {
-    it('fences legacy mutation to rows without lease or retry history', async () => {
+    it('returns false when zero rows match id, PENDING status, and claimToken', async () => {
       const qb = {
         update: vi.fn().mockReturnThis(),
         set: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         execute: vi.fn().mockResolvedValue({ affected: 0 }),
       };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
-      await sut.markAsProcessed('id');
+      repo.createQueryBuilder.mockReturnValue(qb);
+
+      const updated = await sut.markAsProcessed('missing-id', 0);
+
+      expect(updated).toBe(false);
       expect(qb.where).toHaveBeenCalledWith(
-        expect.stringContaining('"attemptId" IS NULL'),
-        expect.any(Object),
+        'id = :id AND status = :status AND "retryCount" = :claimToken',
+        { id: 'missing-id', status: InboxStatus.PENDING, claimToken: 0 },
       );
-      expect(repo.save).not.toHaveBeenCalled();
     });
 
-    it('uses transaction repository and fences processed update by active attempt', async () => {
+    it('marks entity processed conditionally and propagates tx repository when provided', async () => {
+      const entity = createEntity({ retryCount: 2, lastError: 'transient' });
       const qb = {
         update: vi.fn().mockReturnThis(),
         set: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         execute: vi.fn().mockResolvedValue({ affected: 1 }),
       };
-      const txRepo = { createQueryBuilder: vi.fn().mockReturnValue(qb) };
+      const txRepo = {
+        createQueryBuilder: vi.fn().mockReturnValue(qb),
+      };
       const tx = { getRepository: vi.fn().mockReturnValue(txRepo) };
 
-      await sut.markAsProcessed('id', tx, 'attempt');
+      const updated = await sut.markAsProcessed(entity.id, 2, tx);
 
+      expect(updated).toBe(true);
       expect(tx.getRepository).toHaveBeenCalledWith(InboxEntity);
       expect(qb.update).toHaveBeenCalledWith(InboxEntity);
       expect(qb.set).toHaveBeenCalledWith({
         status: InboxStatus.PROCESSED,
         processedAt: expect.any(Function),
         lastError: null,
-        lockedUntil: null,
+        updatedAt: expect.any(Function),
       });
-      expect(qb.set.mock.calls[0][0].processedAt()).toBe('now()');
       expect(qb.where).toHaveBeenCalledWith(
-        'id = :id AND status = :status AND "attemptId" = :attemptId AND "lockedUntil" > now()',
-        { id: 'id', status: InboxStatus.PENDING, attemptId: 'attempt' },
+        'id = :id AND status = :status AND "retryCount" = :claimToken',
+        { id: entity.id, status: InboxStatus.PENDING, claimToken: 2 },
       );
-      expect(qb.execute).toHaveBeenCalledOnce();
-      expect(repo.createQueryBuilder).not.toHaveBeenCalled();
-    });
-    it('throws lease-lost when attempt-owned processed update affects no row', async () => {
-      const qb = {
-        update: vi.fn().mockReturnThis(),
-        set: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        execute: vi.fn().mockResolvedValue({ affected: 0 }),
-      };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
-      await expect(
-        sut.markAsProcessed('id', undefined, 'stale'),
-      ).rejects.toMatchObject({ code: 'INBOX_LEASE_LOST' });
     });
   });
 
   describe('markAsFailed', () => {
-    it('fences legacy failure mutation to rows without lease or retry history', async () => {
+    it('returns false when zero rows match id, PENDING status, and claimToken', async () => {
       const qb = {
         update: vi.fn().mockReturnThis(),
         set: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         execute: vi.fn().mockResolvedValue({ affected: 0 }),
       };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
-      await sut.markAsFailed('id', 'boom');
+      repo.createQueryBuilder.mockReturnValue(qb);
+
+      const updated = await sut.markAsFailed('missing-id', 1, 'boom');
+
+      expect(updated).toBe(false);
       expect(qb.where).toHaveBeenCalledWith(
-        expect.stringContaining('"attemptId" IS NULL'),
-        expect.any(Object),
+        'id = :id AND status = :status AND "retryCount" = :claimToken',
+        { id: 'missing-id', status: InboxStatus.PENDING, claimToken: 1 },
       );
-      expect(repo.save).not.toHaveBeenCalled();
     });
 
-    it('does not increment retry count when releasing a failed active lease', async () => {
+    it('marks entity failed, increments retryCount, and returns true when fenced token matches', async () => {
+      const entity = createEntity({ retryCount: 0 });
       const qb = {
         update: vi.fn().mockReturnThis(),
         set: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         execute: vi.fn().mockResolvedValue({ affected: 1 }),
       };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
-      await sut.markFailedReleaseLease(
-        'event',
-        'consumer',
-        'attempt',
-        'failed',
-      );
-      expect(qb.set).toHaveBeenCalledWith({
-        status: InboxStatus.FAILED,
-        lastError: 'failed',
-        lockedUntil: null,
-        attemptId: null,
-      });
-    });
-    it('increments retry count atomically and fences failure by active attempt', async () => {
-      const qb = {
-        update: vi.fn().mockReturnThis(),
-        set: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        execute: vi.fn().mockResolvedValue({ affected: 1 }),
-      };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
+      repo.createQueryBuilder.mockReturnValue(qb);
 
-      await sut.markAsFailed('id', 'handler failed', 'attempt');
+      const updated = await sut.markAsFailed(entity.id, 0, 'handler failed');
 
+      expect(updated).toBe(true);
       expect(qb.update).toHaveBeenCalledWith(InboxEntity);
-      expect(qb.set).toHaveBeenCalledWith({
-        status: InboxStatus.FAILED,
-        lastError: 'handler failed',
-        lockedUntil: null,
-        retryCount: expect.any(Function),
-      });
-      expect(qb.set.mock.calls[0][0].retryCount()).toBe('"retryCount" + 1');
+      const setPayload = qb.set.mock.calls[0][0];
+      expect(setPayload.status).toBe(InboxStatus.FAILED);
+      expect(setPayload.retryCount()).toBe('"retryCount" + 1');
+      expect(setPayload.lastError).toBe('handler failed');
       expect(qb.where).toHaveBeenCalledWith(
-        'id = :id AND status = :status AND "attemptId" = :attemptId AND "lockedUntil" > now()',
-        { id: 'id', status: InboxStatus.PENDING, attemptId: 'attempt' },
+        'id = :id AND status = :status AND "retryCount" = :claimToken',
+        { id: entity.id, status: InboxStatus.PENDING, claimToken: 0 },
       );
-      expect(qb.execute).toHaveBeenCalledOnce();
-      expect(repo.save).not.toHaveBeenCalled();
-    });
-    it('throws lease-lost when attempt-owned failure update affects no row', async () => {
-      const qb = {
-        update: vi.fn().mockReturnThis(),
-        set: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        execute: vi.fn().mockResolvedValue({ affected: 0 }),
-      };
-      repo.createQueryBuilder.mockReturnValue(qb as never);
-      await expect(
-        sut.markAsFailed('id', 'boom', 'stale'),
-      ).rejects.toMatchObject({ code: 'INBOX_LEASE_LOST' });
     });
   });
 
@@ -440,7 +593,7 @@ describe('lease claim branches', () => {
 });
 
 describe('lease fencing predicates', () => {
-  it('requires unexpired lease for renew, verify and failure release', async () => {
+  it('requires unexpired lease for renew and verify', async () => {
     const calls: string[] = [];
     const qb: any = {
       update: () => qb,
@@ -458,10 +611,52 @@ describe('lease fencing predicates', () => {
     } as never);
     await sut.renewLease('e', 'c', 'a', 120);
     await sut.verifyAttempt('e', 'c', 'a');
-    await sut.markFailedReleaseLease('e', 'c', 'a', 'err');
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(2);
     expect(calls.every((sql) => sql.includes('"lockedUntil" > now()'))).toBe(
       true,
     );
+  });
+
+  it('fences markFailedReleaseLease and markExhausted by attemptId and PENDING status even after TTL', async () => {
+    const whereCalls: string[] = [];
+    const andWhereCalls: string[] = [];
+    const setCalls: Record<string, unknown>[] = [];
+    const qb: any = {
+      update: () => qb,
+      set: (payload: Record<string, unknown>) => {
+        setCalls.push(payload);
+        return qb;
+      },
+      where: (s: string) => {
+        whereCalls.push(s);
+        return qb;
+      },
+      andWhere: (s: string) => {
+        andWhereCalls.push(s);
+        return qb;
+      },
+      execute: async () => ({ affected: 1 }),
+    };
+    const sut = new TypeOrmInboxRepository({
+      createQueryBuilder: () => qb,
+    } as never);
+
+    expect(await sut.markFailedReleaseLease('e', 'c', 'att-1', 'stalled')).toBe(
+      true,
+    );
+    expect(whereCalls[0]).toContain('"attemptId" = :attemptId');
+    expect(whereCalls[0]).toContain('status = :status');
+    expect(whereCalls[0]).not.toContain('"lockedUntil" > now()');
+    expect(setCalls[0]).toMatchObject({
+      status: InboxStatus.FAILED,
+      lastError: 'stalled',
+      lockedUntil: null,
+      attemptId: null,
+    });
+
+    expect(await sut.markExhausted('e', 'c', 'exhausted', 'att-1')).toBe(true);
+    expect(andWhereCalls[0]).toContain('"attemptId" = :attemptId');
+    expect(andWhereCalls[0]).toContain('status = :pending');
+    expect(andWhereCalls[0]).not.toContain('"lockedUntil" > now()');
   });
 });

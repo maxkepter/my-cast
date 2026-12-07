@@ -94,6 +94,10 @@ describe('InboxEntity', () => {
           unique: true,
         }),
         expect.objectContaining({
+          name: 'IDX_inbox_status_locked_until',
+          columns: ['status', 'lockedUntil'],
+        }),
+        expect.objectContaining({
           name: 'IDX_inbox_status_created_at',
           columns: ['status', 'createdAt'],
         }),
@@ -112,6 +116,11 @@ describe('InboxEntity', () => {
     expect(colByName.source.type).toBe('varchar');
     expect(colByName.status.type).toBe('enum');
     expect(colByName.retryCount.type).toBe('int');
+    expect(colByName.attemptId).toMatchObject({ type: 'uuid', nullable: true });
+    expect(colByName.lockedUntil).toMatchObject({
+      type: 'timestamptz',
+      nullable: true,
+    });
     expect(colByName.lastError.type).toBe('text');
     expect(colByName.processedAt.type).toBe('timestamptz');
     expect(colByName.createdAt.type).toBe('timestamptz');

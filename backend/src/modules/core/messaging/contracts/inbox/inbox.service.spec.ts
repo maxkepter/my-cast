@@ -30,6 +30,8 @@ describe('InboxService', () => {
     source: req.source,
     status: InboxStatus.PENDING,
     retryCount: 0,
+    attemptId: null,
+    lockedUntil: null,
     lastError: null,
     processedAt: null,
     createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -44,11 +46,16 @@ describe('InboxService', () => {
       markAsProcessed: vi.fn().mockResolvedValue(true),
       markAsFailed: vi.fn().mockResolvedValue(true),
       deleteProcessedBefore: vi.fn(),
+      claimWithLease: vi.fn(),
+      renewLease: vi.fn(),
+      verifyAttempt: vi.fn(),
+      markFailedReleaseLease: vi.fn(),
+      markExhausted: vi.fn(),
     };
     service = new InboxService(inboxRepository);
   });
 
-  it('delegates CRUD/idempotency methods to inboxRepository', async () => {
+  it('delegates CRUD/idempotency and lease methods to inboxRepository', async () => {
     const tx = { id: 'tx-1' };
     const before = new Date('2026-01-02T00:00:00Z');
 
@@ -62,6 +69,17 @@ describe('InboxService', () => {
     vi.mocked(inboxRepository.markAsProcessed).mockResolvedValue(true);
     vi.mocked(inboxRepository.markAsFailed).mockResolvedValue(true);
     vi.mocked(inboxRepository.deleteProcessedBefore).mockResolvedValue(3);
+    vi.mocked(inboxRepository.claimWithLease).mockResolvedValue({
+      status: 'CLAIMED_NEW',
+      inboxId: record.id,
+      attemptId: 'att-1',
+      retryCount: 0,
+      lockedUntil: new Date('2026-01-01T00:02:00Z'),
+    });
+    vi.mocked(inboxRepository.renewLease).mockResolvedValue(true);
+    vi.mocked(inboxRepository.verifyAttempt).mockResolvedValue(true);
+    vi.mocked(inboxRepository.markFailedReleaseLease).mockResolvedValue(true);
+    vi.mocked(inboxRepository.markExhausted).mockResolvedValue(true);
 
     expect(await service.tryInsert(req, tx)).toBe(true);
     expect(inboxRepository.tryInsert).toHaveBeenCalledWith(req, tx);
@@ -74,14 +92,14 @@ describe('InboxService', () => {
       req.consumer,
     );
 
-    await service.markAsProcessed(record.id, 0, tx);
+    expect(await service.markAsProcessed(record.id, 0, tx)).toBe(true);
     expect(inboxRepository.markAsProcessed).toHaveBeenCalledWith(
       record.id,
       0,
       tx,
     );
 
-    await service.markAsFailed(record.id, 0, 'err');
+    expect(await service.markAsFailed(record.id, 0, 'err')).toBe(true);
     expect(inboxRepository.markAsFailed).toHaveBeenCalledWith(
       record.id,
       0,
@@ -91,6 +109,56 @@ describe('InboxService', () => {
 
     expect(await service.deleteProcessedBefore(before)).toBe(3);
     expect(inboxRepository.deleteProcessedBefore).toHaveBeenCalledWith(before);
+
+    expect((await service.claimWithLease(req)).status).toBe('CLAIMED_NEW');
+    expect(inboxRepository.claimWithLease).toHaveBeenCalledWith(req, {
+      leaseTtlSeconds: 120,
+      maxRetries: 7,
+    });
+
+    expect(await service.renewLease(req.eventId, req.consumer, 'att-1')).toBe(
+      true,
+    );
+    expect(inboxRepository.renewLease).toHaveBeenCalledWith(
+      req.eventId,
+      req.consumer,
+      'att-1',
+      120,
+    );
+
+    expect(
+      await service.verifyAttempt(req.eventId, req.consumer, 'att-1'),
+    ).toBe(true);
+    expect(inboxRepository.verifyAttempt).toHaveBeenCalledWith(
+      req.eventId,
+      req.consumer,
+      'att-1',
+    );
+
+    expect(
+      await service.markFailedReleaseLease(
+        req.eventId,
+        req.consumer,
+        'att-1',
+        'err',
+      ),
+    ).toBe(true);
+    expect(inboxRepository.markFailedReleaseLease).toHaveBeenCalledWith(
+      req.eventId,
+      req.consumer,
+      'att-1',
+      'err',
+    );
+
+    expect(
+      await service.markExhausted(req.eventId, req.consumer, 'err', 'att-1'),
+    ).toBe(true);
+    expect(inboxRepository.markExhausted).toHaveBeenCalledWith(
+      req.eventId,
+      req.consumer,
+      'err',
+      'att-1',
+    );
   });
 
   it('executeOnce runs handler, marks processed, and returns true on first insert', async () => {
@@ -220,5 +288,70 @@ describe('InboxService', () => {
       'transcode failed',
       undefined,
     );
+  });
+});
+
+describe('fenced outbox transaction', () => {
+  const params = { eventId: 'e', consumer: 'c', attemptId: 'a', events: [] };
+  function setup(affected: number, fail = false) {
+    let rolledBack = false;
+    let predicate = '';
+    const qb: any = {
+      update: () => qb,
+      set: () => qb,
+      where: (sql: string) => {
+        predicate = sql;
+        return qb;
+      },
+      execute: async () => ({ affected }),
+    };
+    const manager = { createQueryBuilder: () => qb };
+    const transaction = vi.fn(
+      async (fn: (m: typeof manager) => Promise<boolean>) => {
+        try {
+          return await fn(manager);
+        } catch (error) {
+          rolledBack = true;
+          throw error;
+        }
+      },
+    );
+    const publishMany = vi.fn(async () => {
+      if (fail) throw new Error('outbox failure');
+      return [];
+    });
+    const service = new InboxService(
+      {} as never,
+      undefined,
+      { transaction } as never,
+      { publishMany } as never,
+    );
+    return {
+      service,
+      publishMany,
+      manager,
+      rolledBack: () => rolledBack,
+      predicate: () => predicate,
+    };
+  }
+  it.each(['completeWithOutbox', 'failTerminalWithOutbox'] as const)(
+    '%s rolls back expired owner before outbox',
+    async (method) => {
+      const s = setup(0);
+      expect(await s.service[method]({ ...params, error: 'err' })).toBe(false);
+      expect(s.rolledBack()).toBe(true);
+      expect(s.publishMany).not.toHaveBeenCalled();
+      expect(s.predicate()).toContain('"lockedUntil" > now()');
+    },
+  );
+  it('publishes within transaction and rolls back outbox errors', async () => {
+    const ok = setup(1);
+    expect(await ok.service.completeWithOutbox(params)).toBe(true);
+    expect(ok.publishMany).toHaveBeenCalledWith([], ok.manager);
+    const failed = setup(1, true);
+    await expect(failed.service.completeWithOutbox(params)).rejects.toThrow(
+      'outbox failure',
+    );
+    expect(failed.rolledBack()).toBe(true);
   });
 });

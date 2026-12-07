@@ -6,13 +6,13 @@ export * from './contracts/outbox/outbox.service';
 export * from './contracts/inbox/inbox';
 export * from './contracts/watchdog/job-watchdog';
 export * from './contracts/inbox/inbox.service';
+export * from './domain/exceptions/inbox.exception';
 export * from './contracts/queue/queue';
 export * from './contracts/queue/queue.service';
 export * from './contracts/event-stream/event-stream';
 export * from './contracts/event-stream/event-stream.service';
 export * from './domain/enums/outbox-status.enum';
 export * from './domain/enums/inbox-status.enum';
-export * from './domain/exceptions/inbox-lease.exception';
 export * from './dtos/req.dto';
 export * from './dtos/res.dto';
 export {

@@ -4,13 +4,9 @@ export * from './contracts/topology-registry/topology-registry.service';
 export * from './contracts/outbox/outbox';
 export * from './contracts/outbox/outbox.service';
 export * from './contracts/inbox/inbox';
-export * from './domain/exceptions/inbox.exception';
-export type {
-  InboxClaimStatus,
-  InboxClaimOptions,
-  InboxClaimResult,
-} from './domain/repositories/inbox.repository.interface';
+export * from './contracts/watchdog/job-watchdog';
 export * from './contracts/inbox/inbox.service';
+export * from './domain/exceptions/inbox.exception';
 export * from './contracts/queue/queue';
 export * from './contracts/queue/queue.service';
 export * from './contracts/event-stream/event-stream';
