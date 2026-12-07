@@ -3,8 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { VideoTranscodeException } from '../domain/exceptions/video-transcode.exception';
-import { FfmpegVideoTranscodeService } from './ffmpeg-video-transcode.service';
+import { VideoTranscodeException } from '../../../domain/exceptions/video-transcode.exception';
+import { FfmpegService } from './ffmpeg.service';
 
 const { mockFfprobe, mockFfmpegCommand, mockFfmpeg, probeKill } = vi.hoisted(
   () => {
@@ -78,13 +78,13 @@ vi.mock('fluent-ffmpeg', () => ({
   default: mockFfmpeg,
 }));
 
-describe('FfmpegVideoTranscodeService', () => {
-  let service: FfmpegVideoTranscodeService;
+describe('FfmpegService', () => {
+  let service: FfmpegService;
   let tempDir: string;
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    service = new FfmpegVideoTranscodeService();
+    service = new FfmpegService();
     tempDir = path.join(
       os.tmpdir(),
       `test-transcode-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,

@@ -7,6 +7,7 @@ export type WatchdogAbortReason =
   | 'MAX_DURATION_EXCEEDED'
   | 'AMQP_DISCONNECTED'
   | 'MANUAL_STOP';
+
 export interface JobWatchdogSessionOptions {
   eventId: string;
   consumer: string;
