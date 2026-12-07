@@ -4,6 +4,9 @@ export interface RequestConfig {
   headers?: Record<string, string>;
   params?: Record<string, any>;
   timeout?: number;
+  responseType?:
+    'arraybuffer' | 'blob' | 'document' | 'json' | 'text' | 'stream';
+  signal?: AbortSignal;
 }
 
 export interface ClientService {

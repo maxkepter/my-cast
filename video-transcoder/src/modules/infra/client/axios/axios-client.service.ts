@@ -11,32 +11,12 @@ import {
 export class AxiosClientService implements ClientService {
   private readonly logger = new Logger(AxiosClientService.name);
   private readonly client: AxiosInstance;
-  private readonly baseURL: string;
-  private readonly storagePaths: string[];
 
   constructor(private readonly config: ConfigService) {
-    this.baseURL = this.config.get<string>(
-      'BACKEND_URL',
-      'http://localhost:3000',
-    );
-    const prefix = this.config.get<string>(
-      'BACKEND_STORAGE_PREFIX',
-      '/api/v1/storage',
-    );
-    if (
-      !prefix.startsWith('/') ||
-      prefix.startsWith('//') ||
-      /^\/+$/.test(prefix) ||
-      /[?#\\]/.test(prefix)
-    ) {
-      throw new Error('Invalid BACKEND_STORAGE_PREFIX');
-    }
-    this.storagePaths = ['/api/v1/storage', prefix].map((path) =>
-      new URL(this.resolveUrl(path)).pathname.replace(/\/+$/, ''),
-    );
+    const baseURL = this.config.get<string>('BACKEND_URL');
     const timeout = this.config.get<number>('BACKEND_TIMEOUT', 30000);
     this.client = axios.create({
-      baseURL: this.baseURL,
+      ...(baseURL ? { baseURL } : {}),
       timeout,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -44,38 +24,19 @@ export class AxiosClientService implements ClientService {
     this.client.interceptors.response.use(
       (res) => res,
       (err) => {
-        this.logger.error('Backend call failed');
+        this.logger.error('HTTP request failed');
         return Promise.reject(err);
       },
     );
   }
 
-  private resolveUrl(url: string): string {
-    return /^([a-z][a-z\d+.-]*:)?\/\//i.test(url)
-      ? url.startsWith('//')
-        ? `${new URL(this.baseURL).protocol}${url}`
-        : url
-      : `${this.baseURL.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
-  }
-
-  private requestConfig(
-    url: string,
+  private buildRequestConfig(
     config?: RequestConfig,
     data?: unknown,
   ): AxiosRequestConfig | undefined {
-    const target = new URL(this.resolveUrl(url));
-    const backend = new URL(this.baseURL);
-    const internal =
-      target.origin === backend.origin &&
-      this.storagePaths.some(
-        (path) =>
-          target.pathname === path || target.pathname.startsWith(`${path}/`),
-      );
-    const headers = { ...config?.headers };
-    for (const name of Object.keys(headers)) {
-      if (name.toLowerCase() === 'x-internal-service-key') delete headers[name];
-    }
+    const headers = config?.headers ? { ...config.headers } : {};
     let fallbackContentType = false;
+
     if (
       (Buffer.isBuffer(data) ||
         data instanceof Readable ||
@@ -89,24 +50,15 @@ export class AxiosClientService implements ClientService {
       headers['content-type'] = 'application/octet-stream';
       fallbackContentType = true;
     }
-    if (internal) {
-      const secret = this.config.get<string>('INTERNAL_STORAGE_SHARED_SECRET');
-      if (
-        typeof secret !== 'string' ||
-        !secret.trim() ||
-        secret !== secret.trim() ||
-        /[^\x21-\x7e]/.test(secret)
-      ) {
-        throw new Error('Invalid INTERNAL_STORAGE_SHARED_SECRET');
-      }
-      headers['x-internal-service-key'] = secret;
+
+    if (!config?.headers && !fallbackContentType) {
+      return config;
     }
-    if (!internal && !config?.headers && !fallbackContentType) return config;
-    return { ...config, headers, ...(internal ? { maxRedirects: 0 } : {}) };
+    return { ...config, headers };
   }
 
   async get<T = any>(url: string, config?: RequestConfig): Promise<T> {
-    const res = await this.client.get<T>(url, this.requestConfig(url, config));
+    const res = await this.client.get<T>(url, this.buildRequestConfig(config));
     return res.data;
   }
 
@@ -118,7 +70,7 @@ export class AxiosClientService implements ClientService {
     const res = await this.client.post<T>(
       url,
       data,
-      this.requestConfig(url, config, data),
+      this.buildRequestConfig(config, data),
     );
     return res.data;
   }
@@ -131,7 +83,7 @@ export class AxiosClientService implements ClientService {
     const res = await this.client.put<T>(
       url,
       data,
-      this.requestConfig(url, config, data),
+      this.buildRequestConfig(config, data),
     );
     return res.data;
   }
@@ -144,7 +96,7 @@ export class AxiosClientService implements ClientService {
     const res = await this.client.patch<T>(
       url,
       data,
-      this.requestConfig(url, config, data),
+      this.buildRequestConfig(config, data),
     );
     return res.data;
   }
@@ -152,7 +104,7 @@ export class AxiosClientService implements ClientService {
   async delete<T = any>(url: string, config?: RequestConfig): Promise<T> {
     const res = await this.client.delete<T>(
       url,
-      this.requestConfig(url, config),
+      this.buildRequestConfig(config),
     );
     return res.data;
   }
