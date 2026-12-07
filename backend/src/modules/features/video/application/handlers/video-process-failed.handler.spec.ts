@@ -13,6 +13,7 @@ import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoProcessFailedConsumer } from '../../infra/listeners/video-process-failed.consumer';
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 import { VideoProcessFailedHandler } from './video-process-failed.handler';
@@ -183,7 +184,7 @@ describe('VideoProcessFailedHandler & VideoProcessFailedConsumer', () => {
         );
         expect(queueService.publish).toHaveBeenCalledWith(
           expect.objectContaining({
-            storageIds: [`videos/${video.videoId}/`],
+            storageIds: [VideoStorageKeys.for(video.videoId).folderKey],
           }),
           undefined,
           mockEm,

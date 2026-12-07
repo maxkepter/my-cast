@@ -10,6 +10,7 @@ import { DeleteStorageEvent } from '../../../../core/storage';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 
 @Injectable()
@@ -57,6 +58,7 @@ export class VideoProcessFailedHandler implements Handler<VideoProcessFailedEven
     }
 
     const reason = event.reason?.trim() || 'Video processing failed';
+    const videoKeys = VideoStorageKeys.for(video.videoId);
 
     const updated = await this.dataSource.transaction(async (em) => {
       const result = await em
@@ -80,7 +82,7 @@ export class VideoProcessFailedHandler implements Handler<VideoProcessFailedEven
       }
 
       await this.queueService.publish(
-        new DeleteStorageEvent([`videos/${video.videoId}/`]),
+        new DeleteStorageEvent([videoKeys.folderKey]),
         undefined,
         em,
       );

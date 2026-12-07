@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
 import { VideoWebhookController } from './video-webhook.controller';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import type {
   OutboxRes,
   QueueServiceContract,
@@ -26,15 +27,13 @@ describe('VideoWebhookController', () => {
       findOne: vi.fn(),
       save: vi.fn().mockImplementation((v) => Promise.resolve(v)),
     };
-    mockQueuePublish = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          id: 'outbox-1',
-          eventId: 'evt-1',
-          eventType: 'video.upload',
-        } as OutboxRes,
-      ]);
+    mockQueuePublish = vi.fn().mockResolvedValue([
+      {
+        id: 'outbox-1',
+        eventId: 'evt-1',
+        eventType: 'video.upload',
+      } as OutboxRes,
+    ]);
     mockQueueService = {
       publish: mockQueuePublish,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -72,8 +71,10 @@ describe('VideoWebhookController', () => {
 
   // 1. Direct Payload Success (với nodeId)
   it('1. Direct Payload Success (with nodeId): confirms folder, propagates pinned nodeId, and publishes event', async () => {
+    const videoId = '11111111-1111-4111-8111-111111111101';
+    const expectedFolderKey = VideoStorageKeys.for(videoId).folderKey;
     const video = {
-      videoId: 'vid-101',
+      videoId,
       authorId: 'user-001',
       videoFile: 'raw/videos/user-1/vid-101.mp4',
       videoStatus: VideoStatus.UPLOADING,
@@ -81,7 +82,7 @@ describe('VideoWebhookController', () => {
     };
     mockVideoRepo.findOne.mockResolvedValue(video);
     vi.mocked(mockStorageContract.confirmFolderUpload).mockResolvedValueOnce({
-      folderKey: 'videos/vid-101/',
+      folderKey: expectedFolderKey,
       nodeId: 'pinned-node-01',
       etag: 'etag-101',
       totalBytes: 2048,
@@ -106,13 +107,13 @@ describe('VideoWebhookController', () => {
 
     expect(res).toEqual({ processed: 1, ignored: 0 });
     expect(mockStorageContract.confirmFolderUpload).toHaveBeenCalledWith({
-      folderKey: 'videos/vid-101/',
+      folderKey: expectedFolderKey,
       requiredKeys: ['raw/videos/user-1/vid-101.mp4', 'thumb.jpg'],
     });
     expect(video.videoStatus).toBe(VideoStatus.UPLOADED);
     expect(mockQueuePublish).toHaveBeenCalledWith(
       expect.objectContaining({
-        videoId: 'vid-101',
+        videoId,
         authorId: 'user-001',
         videoKey: 'raw/videos/user-1/vid-101.mp4',
         isSuccess: true,
@@ -126,8 +127,9 @@ describe('VideoWebhookController', () => {
 
   // 2. AWS SNS Wrapper Success (JSON Message)
   it('2. AWS SNS Wrapper Success: unescapes stringified Message and processes records', async () => {
+    const videoId = '11111111-1111-4111-8111-111111111102';
     const video = {
-      videoId: 'vid-102',
+      videoId,
       authorId: 'user-002',
       videoFile: 'raw/videos/test.mp4',
       videoStatus: VideoStatus.UPLOADING,
@@ -163,7 +165,7 @@ describe('VideoWebhookController', () => {
     expect(video.videoStatus).toBe(VideoStatus.UPLOADED);
     expect(mockQueuePublish).toHaveBeenCalledWith(
       expect.objectContaining({
-        videoId: 'vid-102',
+        videoId,
         nodeId: 'mock-node-1',
       }),
       undefined,
@@ -321,9 +323,10 @@ describe('VideoWebhookController', () => {
   it('10. URL Encoded Key Handling: properly decodes plus signs and percent encodings', async () => {
     const rawKey = 'raw/videos/test+video%20name.mp4';
     const decodedKey = 'raw/videos/test video name.mp4';
+    const videoId = '11111111-1111-4111-8111-111111111103';
 
     const video = {
-      videoId: 'vid-103',
+      videoId,
       authorId: 'user-003',
       videoFile: decodedKey,
       videoStatus: VideoStatus.UPLOADING,
@@ -351,7 +354,7 @@ describe('VideoWebhookController', () => {
     });
     expect(mockQueuePublish).toHaveBeenCalledWith(
       expect.objectContaining({
-        videoId: 'vid-103',
+        videoId,
         videoKey: decodedKey,
         nodeId: 'mock-node-1',
       }),
@@ -362,10 +365,12 @@ describe('VideoWebhookController', () => {
 
   // 11. Idempotent Concurrent Webhook
   it('11. Idempotent Concurrent Webhook: ignores record when atomic UPLOADING -> UPLOADED affects 0 rows', async () => {
+    const videoId = '11111111-1111-4111-8111-111111111104';
+    const videoKey = VideoStorageKeys.for(videoId).sourceVideoKey('.mp4');
     const video = {
-      videoId: 'vid-104',
+      videoId,
       authorId: 'user-004',
-      videoFile: 'videos/vid-104/video.mp4',
+      videoFile: videoKey,
       videoStatus: VideoStatus.UPLOADING,
       thumbnail: null,
     };
@@ -376,7 +381,7 @@ describe('VideoWebhookController', () => {
       Records: [
         {
           eventName: 's3:ObjectCreated:Put',
-          s3: { object: { key: 'videos/vid-104/video.mp4' } },
+          s3: { object: { key: videoKey } },
         },
       ],
     };

@@ -13,6 +13,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import {
   QUEUE_SERVICE,
   QueueServiceContract,
@@ -137,8 +138,9 @@ export class VideoWebhookController {
         continue;
       }
 
+      const videoKeys = VideoStorageKeys.for(video.videoId);
       const confirmResult = await this.storageContract.confirmFolderUpload({
-        folderKey: `videos/${video.videoId}/`,
+        folderKey: videoKeys.folderKey,
         requiredKeys: [
           video.videoFile,
           ...(video.thumbnail ? [video.thumbnail] : []),

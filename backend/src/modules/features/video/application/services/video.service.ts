@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoUpdatedEvent } from '../../domain/events/video-updated.event';
 import { VideoDeletedEvent } from '../../domain/events/video-deleted.event';
@@ -141,10 +142,11 @@ export class VideoService
       throw new ForbiddenException('You are not the owner of this video');
     }
 
+    const videoKeys = VideoStorageKeys.for(videoId);
     await this.dataSource.transaction(async (em) => {
       await em.getRepository(Video).remove(video);
       await this.queueService.publish(
-        new DeleteStorageEvent([`videos/${videoId}/`]),
+        new DeleteStorageEvent([videoKeys.folderKey]),
         undefined,
         em,
       );

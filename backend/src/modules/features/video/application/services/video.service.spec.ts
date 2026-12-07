@@ -8,6 +8,7 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { VideoService } from './video.service';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoUpdatedEvent } from '../../domain/events/video-updated.event';
 import { VideoDeletedEvent } from '../../domain/events/video-deleted.event';
@@ -29,9 +30,11 @@ describe('VideoService', () => {
   let mockEm: EntityManager;
   let dataSource: DataSource;
 
+  const VIDEO_ID = '11111111-1111-4111-8111-111111111101';
+
   const mockVideo = () =>
     Video.create(
-      'v-101',
+      VIDEO_ID,
       'u-creator-1',
       'Initial Description',
       'Initial Title',
@@ -50,29 +53,25 @@ describe('VideoService', () => {
       remove: vi.fn().mockResolvedValue(undefined),
     };
 
-    publishMock = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          id: 'outbox-1',
-          eventId: 'evt-1',
-          eventType: 'video.updated',
-        } as OutboxRes,
-      ]);
+    publishMock = vi.fn().mockResolvedValue([
+      {
+        id: 'outbox-1',
+        eventId: 'evt-1',
+        eventType: 'video.updated',
+      } as OutboxRes,
+    ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
     };
 
-    queuePublishMock = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          id: 'outbox-2',
-          eventId: 'evt-2',
-          eventType: DeleteStorageEvent.EVENT_NAME,
-        } as OutboxRes,
-      ]);
+    queuePublishMock = vi.fn().mockResolvedValue([
+      {
+        id: 'outbox-2',
+        eventId: 'evt-2',
+        eventType: DeleteStorageEvent.EVENT_NAME,
+      } as OutboxRes,
+    ]);
     queueService = {
       publish: queuePublishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -189,13 +188,13 @@ describe('VideoService', () => {
       const existing = mockVideo();
       videoRepo.findOne.mockResolvedValue(existing);
 
-      await service.deleteVideo('u-creator-1', 'v-101');
+      await service.deleteVideo('u-creator-1', VIDEO_ID);
 
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
       expect(txRemoveMock).toHaveBeenCalledWith(existing);
       expect(queuePublishMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          storageIds: ['videos/v-101/'],
+          storageIds: [VideoStorageKeys.for(VIDEO_ID).folderKey],
         }),
         undefined,
         mockEm,
@@ -207,11 +206,11 @@ describe('VideoService', () => {
       const existing = mockVideo();
       videoRepo.findOne.mockResolvedValue(existing);
 
-      await service.execute('u-creator-1', 'v-101');
+      await service.execute('u-creator-1', VIDEO_ID);
       expect(txRemoveMock).toHaveBeenCalledWith(existing);
       expect(queuePublishMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          storageIds: ['videos/v-101/'],
+          storageIds: [VideoStorageKeys.for(VIDEO_ID).folderKey],
         }),
         undefined,
         mockEm,
@@ -228,9 +227,9 @@ describe('VideoService', () => {
 
     it('getVideoBasicInfo returns basic info for existing video', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
-      const info = await service.getVideoBasicInfo('v-101');
+      const info = await service.getVideoBasicInfo(VIDEO_ID);
       expect(info).toEqual({
-        videoId: 'v-101',
+        videoId: VIDEO_ID,
         authorId: 'u-creator-1',
         isCommentsAllowed: true,
         isActive: true,
@@ -239,8 +238,8 @@ describe('VideoService', () => {
 
     it('isAuthorOfVideo checks owner correctly', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
-      expect(await service.isAuthorOfVideo('v-101', 'u-creator-1')).toBe(true);
-      expect(await service.isAuthorOfVideo('v-101', 'u-other')).toBe(false);
+      expect(await service.isAuthorOfVideo(VIDEO_ID, 'u-creator-1')).toBe(true);
+      expect(await service.isAuthorOfVideo(VIDEO_ID, 'u-other')).toBe(false);
     });
   });
 });

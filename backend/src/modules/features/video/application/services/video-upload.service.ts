@@ -19,6 +19,7 @@ import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
 import { VideoUploadPolicy } from '../../domain/policies/video-upload.policy';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import {
   CompleteVideoUploadReq,
   InitiateVideoUploadReq,
@@ -77,10 +78,11 @@ export class VideoUploadService
     this.videoUploadPolicy.validateInitiateRequest(req);
 
     const videoId = randomUUID();
-    const storageKey = `videos/${videoId}`;
-    const folderKey = `${storageKey}/`;
+    const videoKeys = VideoStorageKeys.for(videoId);
+    const storageKey = videoKeys.storagePrefix;
+    const folderKey = videoKeys.folderKey;
     const videoExt = this.videoUploadPolicy.extractExtension(req.fileName);
-    const videoKey = `${storageKey}/video${videoExt}`;
+    const videoKey = videoKeys.sourceVideoKey(videoExt);
 
     const hasThumbnail = Boolean(
       req.thumbnailFileName ||
@@ -94,7 +96,7 @@ export class VideoUploadService
         )
       : '';
     const thumbnailKey = hasThumbnail
-      ? `${storageKey}/thumbnail${thumbnailExt}`
+      ? videoKeys.userThumbnailKey(thumbnailExt)
       : undefined;
 
     const videoPresign = await this.storageContract.getPresignedUploadUrl(
@@ -172,7 +174,8 @@ export class VideoUploadService
       throw new ForbiddenException('You are not the owner of this video');
     }
 
-    const storageKey = this.extractStorageFolder(video);
+    const videoKeys = VideoStorageKeys.for(video.videoId);
+    const storageKey = this.extractStorageFolder(video, videoKeys);
 
     if (video.videoStatus === VideoStatus.FAILED) {
       throw new ConflictException(
@@ -193,7 +196,7 @@ export class VideoUploadService
       });
     }
 
-    const folderKey = `${storageKey}/`;
+    const folderKey = videoKeys.folderKey;
     const requiredKeys = [
       video.videoFile,
       ...(video.thumbnail ? [video.thumbnail] : []),
@@ -284,13 +287,16 @@ export class VideoUploadService
     };
   }
 
-  private extractStorageFolder(video: Video): string {
+  private extractStorageFolder(
+    video: Video,
+    videoKeys: VideoStorageKeys,
+  ): string {
     if (!video.videoFile) {
-      return `videos/${video.videoId}`;
+      return videoKeys.storagePrefix;
     }
     const lastSlash = video.videoFile.lastIndexOf('/');
     return lastSlash > 0
       ? video.videoFile.slice(0, lastSlash)
-      : `videos/${video.videoId}`;
+      : videoKeys.storagePrefix;
   }
 }

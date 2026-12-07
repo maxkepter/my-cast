@@ -28,6 +28,7 @@ import {
   VideoUploadPolicy,
 } from '../../domain/policies/video-upload.policy';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoStatusStreamService } from './video-status-stream.service';
 import { VideoUploadService } from './video-upload.service';
 
@@ -118,9 +119,10 @@ describe('VideoUploadService', () => {
         },
       });
 
+      const expectedKeys = VideoStorageKeys.for(res.videoId);
       expect(res.videoId).toBeTruthy();
-      expect(res.storageKey).toBe(`videos/${res.videoId}`);
-      expect(res.videoKey).toBe(`videos/${res.videoId}/video.mp4`);
+      expect(res.storageKey).toBe(expectedKeys.storagePrefix);
+      expect(res.videoKey).toBe(expectedKeys.sourceVideoKey('.mp4'));
       expect(res.uploadUrl).toContain(res.videoKey);
       expect(res.status).toBe(VideoStatus.UPLOADING);
       expect(res.thumbnailUploadUrl).toBeUndefined();
@@ -132,7 +134,7 @@ describe('VideoUploadService', () => {
           contentType: 'video/mp4',
           originalName: 'demo.mp4',
           contentLength: 1024 * 1024,
-          folderKey: `videos/${res.videoId}/`,
+          folderKey: expectedKeys.folderKey,
         }),
       );
       expect(videoRepo.save).toHaveBeenCalledWith(
@@ -166,14 +168,15 @@ describe('VideoUploadService', () => {
         },
       });
 
-      expect(res.thumbnailKey).toBe(`videos/${res.videoId}/thumbnail.png`);
+      const expectedKeys = VideoStorageKeys.for(res.videoId);
+      expect(res.thumbnailKey).toBe(expectedKeys.userThumbnailKey('.png'));
       expect(res.thumbnailUploadUrl).toContain(res.thumbnailKey);
       expect(storageContract.getPresignedUploadUrl).toHaveBeenCalledTimes(2);
       expect(storageContract.getPresignedUploadUrl).toHaveBeenNthCalledWith(
         2,
         res.thumbnailKey,
         expect.objectContaining({
-          folderKey: `videos/${res.videoId}/`,
+          folderKey: expectedKeys.folderKey,
           nodeId: 'pinned-node-42',
         }),
       );
@@ -386,8 +389,9 @@ describe('VideoUploadService', () => {
         videoId: video.videoId,
       });
 
+      const expectedKeys = VideoStorageKeys.for(video.videoId);
       expect(storageContract.confirmFolderUpload).toHaveBeenCalledWith({
-        folderKey: `videos/${video.videoId}/`,
+        folderKey: expectedKeys.folderKey,
         requiredKeys: [video.videoFile, video.thumbnail],
       });
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
