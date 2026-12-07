@@ -211,35 +211,29 @@ describe('S3StorageService', () => {
       });
     const makePool = (client: S3Client) =>
       ({
-        selectNode: vi
-          .fn()
-          .mockReturnValue({
-            nodeId: 'node-1',
-            bucket: 'bucket',
-            quotaBytes: '100000',
-            usedBytes: '0',
-          }),
-        selectNodeForSize: vi
-          .fn()
-          .mockReturnValue({
-            nodeId: 'node-1',
-            bucket: 'bucket',
-            quotaBytes: '100000',
-            usedBytes: '0',
-          }),
+        selectNode: vi.fn().mockReturnValue({
+          nodeId: 'node-1',
+          bucket: 'bucket',
+          quotaBytes: '100000',
+          usedBytes: '0',
+        }),
+        selectNodeForSize: vi.fn().mockReturnValue({
+          nodeId: 'node-1',
+          bucket: 'bucket',
+          quotaBytes: '100000',
+          usedBytes: '0',
+        }),
         getNodeConfig: vi
           .fn()
           .mockReturnValue({ nodeId: 'node-1', bucket: 'bucket' }),
         getClientForNode: vi.fn().mockReturnValue(client),
-        getHealthyClients: vi
-          .fn()
-          .mockReturnValue([
-            {
-              nodeId: 'node-1',
-              client,
-              config: { nodeId: 'node-1', bucket: 'bucket' },
-            },
-          ]),
+        getHealthyClients: vi.fn().mockReturnValue([
+          {
+            nodeId: 'node-1',
+            client,
+            config: { nodeId: 'node-1', bucket: 'bucket' },
+          },
+        ]),
         updateCachedUsedBytes: vi.fn(),
       }) as unknown as StoragePoolManagerPort;
 
@@ -378,12 +372,10 @@ describe('S3StorageService', () => {
 
     it('rejects a required upload key missing from the pinned node', async () => {
       const client = {
-        send: vi
-          .fn()
-          .mockResolvedValue({
-            Contents: [{ Key: `${folder}other.mp4`, Size: 20 }],
-            IsTruncated: false,
-          }),
+        send: vi.fn().mockResolvedValue({
+          Contents: [{ Key: `${folder}other.mp4`, Size: 20 }],
+          IsTruncated: false,
+        }),
       } as unknown as S3Client;
       const repo = {
         findOne: vi.fn().mockResolvedValue(makeRow()),
@@ -517,7 +509,7 @@ describe('S3StorageService', () => {
       expect(nodes.syncUsedBytes).toHaveBeenCalledWith('node-1');
     });
 
-    it.each(['/', 'videos/', `${folder}hls/`, `${folder}other/`])(
+    it.each(['/', 'media/', '../bad/', 'single/'])(
       'rejects dangerous folder prefix %s before querying storage',
       async (prefix) => {
         const repo = { find: vi.fn() } as unknown as Repository<StorageObject>;
@@ -773,9 +765,8 @@ describe('S3StorageService', () => {
     });
   });
 
-  describe('internal batch operations', () => {
-    const videoId = '123e4567-e89b-42d3-a456-426614174000';
-    const folderKey = `videos/${videoId}/`;
+  describe('internal batch operations & longest ancestor resolution', () => {
+    const folderKey = 'media/item-1/';
 
     const makePool = (
       client: S3Client,
@@ -800,6 +791,57 @@ describe('S3StorageService', () => {
       } as unknown as StoragePoolManagerPort;
     };
 
+    it('resolveStorageNode uses longest ancestor folder prefix match for any domain', async () => {
+      const client1 = { send: vi.fn() } as unknown as S3Client;
+      const client2 = { send: vi.fn() } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi.fn((nodeId: string) => ({
+          nodeId,
+          bucket: `bucket-${nodeId}`,
+        })),
+        getClientForNode: vi.fn((nodeId: string) =>
+          nodeId === 'node-2' ? client2 : client1,
+        ),
+        getHealthyClients: vi.fn().mockReturnValue([]),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(null),
+        find: vi.fn().mockResolvedValue([
+          StorageObject.create({
+            storageKey: 'podcasts/pod-1/',
+            bucket: 'bucket-node-1',
+            storageNodeId: 'node-1',
+          }),
+          StorageObject.create({
+            storageKey: 'podcasts/pod-1/episodes/ep-1/',
+            bucket: 'bucket-node-2',
+            storageNodeId: 'node-2',
+          }),
+        ]),
+      } as unknown as Repository<StorageObject>;
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+      );
+
+      await service.getPresignedDownloadUrl(
+        'podcasts/pod-1/episodes/ep-1/segments/001.bin',
+        300,
+      );
+
+      expect(storageRepo.find).toHaveBeenCalledWith({
+        where: [
+          { storageKey: 'podcasts/pod-1/episodes/ep-1/segments/' },
+          { storageKey: 'podcasts/pod-1/episodes/ep-1/' },
+          { storageKey: 'podcasts/pod-1/episodes/' },
+          { storageKey: 'podcasts/pod-1/' },
+        ],
+      });
+      expect(pool.getClientForNode).toHaveBeenCalledWith('node-2');
+    });
+
     it('batchPresignUpload signs PutObjectCommand without ContentType using 900s default TTL', async () => {
       const client = { send: vi.fn() } as unknown as S3Client;
       const pool = makePool(client);
@@ -821,15 +863,15 @@ describe('S3StorageService', () => {
       );
 
       const res = await service.batchPresignUpload({
-        videoId,
+        folderKey,
         nodeId: 'node-1',
         items: [
-          { key: `${folderKey}hls/master.m3u8`, size: 120 },
-          { key: `${folderKey}hls/720p/seg_001.ts`, size: 4096 },
+          { key: `${folderKey}renditions/master.m3u8`, size: 120 },
+          { key: `${folderKey}renditions/720p/seg_001.ts`, size: 4096 },
         ],
       });
 
-      expect(res.videoId).toBe(videoId);
+      expect(res.folderKey).toBe(folderKey);
       expect(res.nodeId).toBe('node-1');
       expect(res.urls).toHaveLength(2);
       expect(getSignedUrl).toHaveBeenCalledTimes(2);
@@ -856,12 +898,12 @@ describe('S3StorageService', () => {
 
       // > 1000 items -> 400
       const tooMany = Array.from({ length: 1001 }, (_, i) => ({
-        key: `${folderKey}hls/seg_${i}.ts`,
+        key: `${folderKey}renditions/seg_${i}.ts`,
         size: 10,
       }));
       await expect(
         service.batchPresignUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
           items: tooMany,
         }),
@@ -870,18 +912,18 @@ describe('S3StorageService', () => {
       // > 104_857_600 bytes -> 413 PayloadTooLargeException
       await expect(
         service.batchPresignUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
-          items: [{ key: `${folderKey}hls/huge.ts`, size: 104_857_601 }],
+          items: [{ key: `${folderKey}renditions/huge.ts`, size: 104_857_601 }],
         }),
       ).rejects.toThrow(PayloadTooLargeException);
 
       // Quota exceeded -> 507
       await expect(
         service.batchPresignUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
-          items: [{ key: `${folderKey}hls/seg_1.ts`, size: 100 }],
+          items: [{ key: `${folderKey}renditions/seg_1.ts`, size: 100 }],
         }),
       ).rejects.toThrow(StorageNodeQuotaExceededException);
 
@@ -895,9 +937,9 @@ describe('S3StorageService', () => {
       );
       await expect(
         service.batchPresignUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
-          items: [{ key: `${folderKey}hls/seg_1.ts`, size: 10 }],
+          items: [{ key: `${folderKey}renditions/seg_1.ts`, size: 10 }],
         }),
       ).rejects.toThrow(StorageNodePinConflictException);
 
@@ -908,9 +950,9 @@ describe('S3StorageService', () => {
       });
       await expect(
         service.batchPresignUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
-          items: [{ key: `${folderKey}hls/seg_1.ts`, size: 10 }],
+          items: [{ key: `${folderKey}renditions/seg_1.ts`, size: 10 }],
         }),
       ).rejects.toThrow(StorageNodeUnreachableException);
     });
@@ -938,7 +980,7 @@ describe('S3StorageService', () => {
       // Missing key case
       const clientMissing = {
         send: vi.fn().mockResolvedValue({
-          Contents: [{ Key: `${folderKey}hls/master.m3u8`, Size: 100 }],
+          Contents: [{ Key: `${folderKey}renditions/master.m3u8`, Size: 100 }],
           IsTruncated: false,
         }),
       } as unknown as S3Client;
@@ -950,15 +992,20 @@ describe('S3StorageService', () => {
         nodes,
       );
       const missingRes = await serviceMissing.batchConfirmUpload({
-        videoId,
+        folderKey,
         nodeId: 'node-1',
-        keys: [`${folderKey}hls/master.m3u8`, `${folderKey}hls/seg_001.ts`],
+        keys: [
+          `${folderKey}renditions/master.m3u8`,
+          `${folderKey}renditions/seg_001.ts`,
+        ],
       });
       expect(missingRes).toEqual({
+        folderKey,
+        nodeId: 'node-1',
         confirmed: false,
         confirmedCount: 1,
         totalFolderBytes: 100,
-        missingKeys: [`${folderKey}hls/seg_001.ts`],
+        missingKeys: [`${folderKey}renditions/seg_001.ts`],
       });
       expect(builder.execute).not.toHaveBeenCalled();
 
@@ -967,12 +1014,16 @@ describe('S3StorageService', () => {
         send: vi
           .fn()
           .mockResolvedValueOnce({
-            Contents: [{ Key: `${folderKey}hls/master.m3u8`, Size: 100 }],
+            Contents: [
+              { Key: `${folderKey}renditions/master.m3u8`, Size: 100 },
+            ],
             IsTruncated: true,
             NextContinuationToken: 'page-2',
           })
           .mockResolvedValueOnce({
-            Contents: [{ Key: `${folderKey}hls/seg_001.ts`, Size: 1400 }],
+            Contents: [
+              { Key: `${folderKey}renditions/seg_001.ts`, Size: 1400 },
+            ],
             IsTruncated: false,
           }),
       } as unknown as S3Client;
@@ -985,11 +1036,16 @@ describe('S3StorageService', () => {
         nodes,
       );
       const completeRes = await serviceComplete.batchConfirmUpload({
-        videoId,
+        folderKey,
         nodeId: 'node-1',
-        keys: [`${folderKey}hls/master.m3u8`, `${folderKey}hls/seg_001.ts`],
+        keys: [
+          `${folderKey}renditions/master.m3u8`,
+          `${folderKey}renditions/seg_001.ts`,
+        ],
       });
       expect(completeRes).toEqual({
+        folderKey,
+        nodeId: 'node-1',
         confirmed: true,
         confirmedCount: 2,
         totalFolderBytes: 1500,
@@ -1009,7 +1065,9 @@ describe('S3StorageService', () => {
       // > 100MB object in S3 -> 413
       const clientHuge = {
         send: vi.fn().mockResolvedValue({
-          Contents: [{ Key: `${folderKey}hls/huge.ts`, Size: 104_857_601 }],
+          Contents: [
+            { Key: `${folderKey}renditions/huge.ts`, Size: 104_857_601 },
+          ],
           IsTruncated: false,
         }),
       } as unknown as S3Client;
@@ -1022,14 +1080,14 @@ describe('S3StorageService', () => {
       );
       await expect(
         serviceHuge.batchConfirmUpload({
-          videoId,
+          folderKey,
           nodeId: 'node-1',
-          keys: [`${folderKey}hls/huge.ts`],
+          keys: [`${folderKey}renditions/huge.ts`],
         }),
       ).rejects.toThrow(PayloadTooLargeException);
     });
 
-    it('cleanupArtifacts deletes ONLY generated sub-prefixes and preserves root video.mp4, thumbnail.png, and folder row', async () => {
+    it('deleteFolderSubPrefixes deletes ONLY specified sub-prefixes and preserves root files and folder row', async () => {
       const folderRow = StorageObject.create({
         storageKey: folderKey,
         bucket: 'mycast-bucket',
@@ -1049,28 +1107,26 @@ describe('S3StorageService', () => {
         send: vi.fn().mockImplementation(async (cmd) => {
           if (cmd instanceof ListObjectsV2Command) {
             const prefix = cmd.input.Prefix ?? '';
-            if (prefix === `${folderKey}hls/`) {
+            if (prefix === `${folderKey}renditions/`) {
               return {
                 Contents: [
-                  { Key: `${folderKey}hls/master.m3u8`, Size: 200 },
-                  { Key: `${folderKey}hls/seg_001.ts`, Size: 2000 },
+                  { Key: `${folderKey}renditions/master.m3u8`, Size: 200 },
+                  { Key: `${folderKey}renditions/seg_001.ts`, Size: 2000 },
                 ],
                 IsTruncated: false,
               };
             }
-            if (prefix === `${folderKey}thumbnails/`) {
+            if (prefix === `${folderKey}sprites/`) {
               return {
-                Contents: [
-                  { Key: `${folderKey}thumbnails/thumbnail.jpg`, Size: 300 },
-                ],
+                Contents: [{ Key: `${folderKey}sprites/sheet.jpg`, Size: 300 }],
                 IsTruncated: false,
               };
             }
             if (prefix === folderKey) {
               return {
                 Contents: [
-                  { Key: `${folderKey}video.mp4`, Size: 1000 },
-                  { Key: `${folderKey}thumbnail.png`, Size: 200 },
+                  { Key: `${folderKey}source.bin`, Size: 1000 },
+                  { Key: `${folderKey}cover.png`, Size: 200 },
                 ],
                 IsTruncated: false,
               };
@@ -1095,21 +1151,25 @@ describe('S3StorageService', () => {
         nodes,
       );
 
-      const res = await service.cleanupArtifacts({ videoId, nodeId: 'node-1' });
+      const res = await service.deleteFolderSubPrefixes({
+        folderKey,
+        nodeId: 'node-1',
+        subPrefixes: ['renditions', 'sprites/', 'renditions/'],
+      });
 
       expect(res).toEqual({
-        videoId,
+        folderKey,
         nodeId: 'node-1',
         deletedCount: 3,
         remainingFolderBytes: 1200,
       });
       expect(deletedKeys).toEqual([
-        `${folderKey}hls/master.m3u8`,
-        `${folderKey}hls/seg_001.ts`,
-        `${folderKey}thumbnails/thumbnail.jpg`,
+        `${folderKey}renditions/master.m3u8`,
+        `${folderKey}renditions/seg_001.ts`,
+        `${folderKey}sprites/sheet.jpg`,
       ]);
-      expect(deletedKeys).not.toContain(`${folderKey}video.mp4`);
-      expect(deletedKeys).not.toContain(`${folderKey}thumbnail.png`);
+      expect(deletedKeys).not.toContain(`${folderKey}source.bin`);
+      expect(deletedKeys).not.toContain(`${folderKey}cover.png`);
       expect(storageRepo.delete).not.toHaveBeenCalled();
       expect(folderRow.size).toBe('1200');
       expect(storageRepo.save).toHaveBeenCalledWith(folderRow);

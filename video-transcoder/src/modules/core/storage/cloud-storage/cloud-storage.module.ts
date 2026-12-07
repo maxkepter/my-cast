@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { InternalComModule } from '../../internal-com/internal-com.module';
 import { ClientModule } from '../../../infra/client/client.module';
 import {
   CLOUD_STORAGE_SERVICE,
@@ -8,7 +9,7 @@ import {
 import { HttpCloudStorageService } from './services/http-cloud-storage.service';
 
 @Module({
-  imports: [ConfigModule, ClientModule],
+  imports: [ConfigModule, InternalComModule, ClientModule],
   controllers: [],
   providers: [
     HttpCloudStorageService,

@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Module } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import {
+  INTERNAL_HTTP_CLIENT,
+  InternalHttpClientContract,
+} from '../internal-com/contracts/internal-com.contract';
 import { StorageModule } from './storage.module';
 import {
   LOCAL_STORAGE_SERVICE,
@@ -61,7 +65,7 @@ describe('StorageModule Integration', () => {
       expect(storageContract).toBe(cloudStorageService);
     });
 
-    it('should resolve exported storage tokens in an importing downstream module', () => {
+    it('should resolve exported storage tokens and InternalComModule HTTP client in an importing downstream module', () => {
       const consumerLocalStorage = consumerModuleRef.get<LocalStorageService>(
         LOCAL_STORAGE_SERVICE,
       );
@@ -70,6 +74,8 @@ describe('StorageModule Integration', () => {
       const consumerCloudStorage = consumerModuleRef.get<StorageContract>(
         CLOUD_STORAGE_SERVICE,
       );
+      const consumerInternalHttpClient =
+        consumerModuleRef.get<InternalHttpClientContract>(INTERNAL_HTTP_CLIENT);
 
       expect(consumerLocalStorage).toBeDefined();
       expect(consumerLocalStorage).toBeInstanceOf(FsLocalStorageService);
@@ -77,6 +83,8 @@ describe('StorageModule Integration', () => {
       expect(consumerStorageContract).toBeInstanceOf(HttpCloudStorageService);
       expect(consumerCloudStorage).toBeDefined();
       expect(consumerCloudStorage).toBeInstanceOf(HttpCloudStorageService);
+      expect(consumerInternalHttpClient).toBeDefined();
+      expect(typeof consumerInternalHttpClient.post).toBe('function');
     });
   });
 
@@ -120,6 +128,10 @@ describe('StorageModule Integration', () => {
       );
       expect(typeof storageContract.getPresignedUploadUrl).toBe('function');
       expect(typeof storageContract.getUrlByStorageId).toBe('function');
+      expect(typeof storageContract.downloadToFile).toBe('function');
+      expect(typeof storageContract.batchPresignUpload).toBe('function');
+      expect(typeof storageContract.batchConfirmUpload).toBe('function');
+      expect(typeof storageContract.deleteFolderSubPrefixes).toBe('function');
       expect(typeof storageContract.getPresignedDowloadUrl).toBe('function');
       expect(typeof storageContract.uploadGetPresignedDowloadUrl).toBe(
         'function',

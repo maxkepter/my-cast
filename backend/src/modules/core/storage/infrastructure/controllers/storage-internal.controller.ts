@@ -9,9 +9,9 @@ import {
   Param,
   Post,
   Query,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { InternalEndpoint } from '../../../internal-com';
 import {
   STORAGE_INTERNAL_CONTRACT,
   StorageInternalContract,
@@ -24,13 +24,12 @@ import { StorageKeyValidationPolicy } from '../../domain/policies/storage-key-va
 import {
   BatchConfirmUploadReq,
   BatchPresignUploadReq,
-  CleanupArtifactsReq,
+  DeleteFolderSubPrefixesReq,
 } from '../../dtos/internal-storage.dto';
-import { InternalServiceKeyGuard } from '../guards/internal-service-key.guard';
 import { StorageExceptionInterceptor } from '../interceptors/storage-exception.interceptor';
 
 @Controller('api/v1/storage')
-@UseGuards(InternalServiceKeyGuard)
+@InternalEndpoint()
 @UseInterceptors(StorageExceptionInterceptor)
 export class StorageInternalController {
   constructor(
@@ -53,10 +52,10 @@ export class StorageInternalController {
     return this.internal.batchConfirmUpload(body);
   }
 
-  @Post('cleanup-artifacts')
+  @Post('delete-subprefixes')
   @HttpCode(HttpStatus.OK)
-  cleanupArtifacts(@Body() body: CleanupArtifactsReq) {
-    return this.internal.cleanupArtifacts(body);
+  deleteSubPrefixes(@Body() body: DeleteFolderSubPrefixesReq) {
+    return this.internal.deleteFolderSubPrefixes(body);
   }
 
   @Get(':storageId/presigned-download')
@@ -65,9 +64,6 @@ export class StorageInternalController {
     @Query('expiresIn') expiresIn?: string,
   ) {
     this.keyPolicy.normalize(storageId);
-    if (storageId.startsWith('videos/')) {
-      this.keyPolicy.videoFolder(storageId);
-    }
     const ttl = expiresIn === undefined ? undefined : Number(expiresIn);
     if (
       ttl !== undefined &&

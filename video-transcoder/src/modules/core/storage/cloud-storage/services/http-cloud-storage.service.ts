@@ -4,12 +4,22 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import {
+  INTERNAL_HTTP_CLIENT,
+  InternalHttpClientContract,
+  InternalRequestBody,
+} from '../../../internal-com/contracts/internal-com.contract';
 import {
   CLIENT_SERVICE,
   ClientService,
 } from '../../../../infra/client/application/client-service.interface';
 import {
+  BatchConfirmUploadInput,
+  BatchConfirmUploadResult,
+  BatchPresignUploadInput,
+  BatchPresignUploadResult,
+  DeleteFolderSubPrefixesInput,
+  DeleteFolderSubPrefixesResult,
   StorageContract,
   StoragePresignedDownloadResult,
   StoragePresignedUploadResult,
@@ -30,7 +40,9 @@ export class HttpCloudStorageService implements StorageContract {
   private readonly downloadTimeout: number;
 
   constructor(
-    @Inject(CLIENT_SERVICE) private readonly client: ClientService,
+    @Inject(INTERNAL_HTTP_CLIENT)
+    private readonly internalClient: InternalHttpClientContract,
+    @Inject(CLIENT_SERVICE) private readonly httpClient: ClientService,
     private readonly config: ConfigService,
   ) {
     this.basePath = this.config.get<string>(
@@ -51,9 +63,13 @@ export class HttpCloudStorageService implements StorageContract {
     const headers = this.buildUploadHeaders(payload);
 
     try {
-      return await this.client.post<StorageUploadResult>(url, payload.body, {
-        headers,
-      });
+      return await this.internalClient.post<StorageUploadResult>(
+        url,
+        payload.body,
+        {
+          headers,
+        },
+      );
     } catch (error) {
       this.handleError(error);
     }
@@ -62,7 +78,7 @@ export class HttpCloudStorageService implements StorageContract {
   async delete(storageId: string): Promise<void> {
     const url = `${this.basePath}/${encodeURIComponent(storageId)}`;
     try {
-      await this.client.delete(url);
+      await this.internalClient.delete(url);
     } catch (error) {
       this.handleError(error, storageId);
     }
@@ -71,13 +87,13 @@ export class HttpCloudStorageService implements StorageContract {
   async exists(storageId: string): Promise<boolean> {
     const url = `${this.basePath}/${encodeURIComponent(storageId)}/exists`;
     try {
-      const res = await this.client.get<{ exists: boolean }>(url);
+      const res = await this.internalClient.get<{ exists: boolean }>(url);
       if (res && typeof res.exists === 'boolean') {
         return res.exists;
       }
       return Boolean(res);
     } catch (error: any) {
-      if (error?.response?.status === 404) {
+      if ((error?.response?.status ?? error?.status) === 404) {
         return false;
       }
       this.handleError(error, storageId);
@@ -90,9 +106,12 @@ export class HttpCloudStorageService implements StorageContract {
   ): Promise<StoragePresignedDownloadResult> {
     const url = `${this.basePath}/${encodeURIComponent(storageId)}/presigned-download`;
     try {
-      return await this.client.get<StoragePresignedDownloadResult>(url, {
-        params: expiresIn !== undefined ? { expiresIn } : undefined,
-      });
+      return await this.internalClient.get<StoragePresignedDownloadResult>(
+        url,
+        {
+          params: expiresIn !== undefined ? { expiresIn } : undefined,
+        },
+      );
     } catch (error) {
       this.handleError(error, storageId);
     }
@@ -106,7 +125,7 @@ export class HttpCloudStorageService implements StorageContract {
     const headers = this.buildUploadHeaders(payload);
 
     try {
-      return await this.client.post<StoragePresignedDownloadResult>(
+      return await this.internalClient.post<StoragePresignedDownloadResult>(
         url,
         payload.body,
         {
@@ -125,7 +144,7 @@ export class HttpCloudStorageService implements StorageContract {
   ): Promise<StoragePresignedUploadResult> {
     const url = `${this.basePath}/presigned-upload`;
     try {
-      return await this.client.post<StoragePresignedUploadResult>(url, {
+      return await this.internalClient.post<StoragePresignedUploadResult>(url, {
         storageId,
         options,
       });
@@ -139,7 +158,7 @@ export class HttpCloudStorageService implements StorageContract {
   ): Promise<StoragePresignedDownloadResult> {
     const url = `${this.basePath}/${encodeURIComponent(storageId)}/url`;
     try {
-      return await this.client.get<StoragePresignedDownloadResult>(url);
+      return await this.internalClient.get<StoragePresignedDownloadResult>(url);
     } catch (error) {
       this.handleError(error, storageId);
     }
@@ -156,15 +175,57 @@ export class HttpCloudStorageService implements StorageContract {
     }
 
     try {
-      const response = await axios.get<Readable>(url, {
+      const stream = await this.httpClient.get<Readable>(url, {
         responseType: 'stream',
         timeout: this.downloadTimeout,
       });
-      await pipeline(response.data, createWriteStream(destinationPath));
+      await pipeline(stream, createWriteStream(destinationPath));
       return destinationPath;
     } catch (error) {
       await unlink(destinationPath).catch(() => undefined);
       this.handleError(error, storageId);
+    }
+  }
+
+  async batchPresignUpload(
+    input: BatchPresignUploadInput,
+  ): Promise<BatchPresignUploadResult> {
+    const url = `${this.basePath}/batch-presign-upload`;
+    try {
+      return await this.internalClient.post<BatchPresignUploadResult>(
+        url,
+        input as unknown as InternalRequestBody,
+      );
+    } catch (error) {
+      this.handleError(error, input.folderKey);
+    }
+  }
+
+  async batchConfirmUpload(
+    input: BatchConfirmUploadInput,
+  ): Promise<BatchConfirmUploadResult> {
+    const url = `${this.basePath}/batch-confirm`;
+    try {
+      return await this.internalClient.post<BatchConfirmUploadResult>(
+        url,
+        input as unknown as InternalRequestBody,
+      );
+    } catch (error) {
+      this.handleError(error, input.folderKey);
+    }
+  }
+
+  async deleteFolderSubPrefixes(
+    input: DeleteFolderSubPrefixesInput,
+  ): Promise<DeleteFolderSubPrefixesResult> {
+    const url = `${this.basePath}/delete-subprefixes`;
+    try {
+      return await this.internalClient.post<DeleteFolderSubPrefixesResult>(
+        url,
+        input as unknown as InternalRequestBody,
+      );
+    } catch (error) {
+      this.handleError(error, input.folderKey);
     }
   }
 
@@ -207,9 +268,10 @@ export class HttpCloudStorageService implements StorageContract {
   }
 
   private handleError(error: any, storageId?: string): never {
-    const status = error?.response?.status;
+    const status = error?.response?.status ?? error?.status;
     const message =
       error?.response?.data?.message ||
+      (error?.data as { message?: string } | undefined)?.message ||
       error?.message ||
       'Storage request failed';
 
@@ -218,7 +280,7 @@ export class HttpCloudStorageService implements StorageContract {
     }
 
     const isNetworkOr5xx =
-      !error?.response ||
+      (!error?.response && typeof status !== 'number') ||
       (typeof status === 'number' && status >= 500) ||
       error?.code === 'ECONNREFUSED' ||
       error?.code === 'ECONNABORTED' ||

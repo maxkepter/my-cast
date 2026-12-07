@@ -9,7 +9,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 
 import { StorageAdminController } from './infrastructure/controllers/storage-admin.controller';
 import { StorageInternalController } from './infrastructure/controllers/storage-internal.controller';
-import { InternalServiceKeyGuard } from './infrastructure/guards/internal-service-key.guard';
+import { InternalComModule } from '../internal-com';
 import { S3StorageService } from './infrastructure/s3-storage.service';
 import { StorageInterceptor } from './infrastructure/interceptors/storage.interceptor';
 import { StorageExceptionInterceptor } from './infrastructure/interceptors/storage-exception.interceptor';
@@ -38,6 +38,7 @@ import { StorageKeyValidationPolicy } from './domain/policies/storage-key-valida
   imports: [
     AuthModule,
     ConfigModule,
+    InternalComModule,
     TypeOrmModule.forFeature([StorageObject, StorageNode]),
     MessagingModule.forFeature(STORAGE_MESSAGING_TOPOLOGY),
   ],
@@ -93,7 +94,6 @@ import { StorageKeyValidationPolicy } from './domain/policies/storage-key-valida
     },
     { provide: STORAGE_CONTRACT, useExisting: S3StorageService },
     { provide: STORAGE_INTERNAL_CONTRACT, useExisting: S3StorageService },
-    InternalServiceKeyGuard,
     DeleteStorageHandler,
     StorageInterceptor,
     StorageExceptionInterceptor,

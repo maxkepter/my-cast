@@ -6,7 +6,8 @@ import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
+import { InternalHttpClientContract } from '../../../internal-com/contracts/internal-com.contract';
+import { InternalHttpException } from '../../../internal-com/domain/exceptions/internal-com.exception';
 import { ClientService } from '../../../../infra/client/application/client-service.interface';
 import { HttpCloudStorageService } from './http-cloud-storage.service';
 import {
@@ -19,15 +20,16 @@ import {
   StorageUploadPayload,
 } from '../contracts/storage.contract';
 
-vi.mock('axios', () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
 describe('HttpCloudStorageService', () => {
   let service: HttpCloudStorageService;
-  let mockClient: {
+  let mockInternalClient: {
+    get: ReturnType<typeof vi.fn>;
+    post: ReturnType<typeof vi.fn>;
+    put: ReturnType<typeof vi.fn>;
+    patch: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+  };
+  let mockHttpClient: {
     get: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
@@ -38,12 +40,16 @@ describe('HttpCloudStorageService', () => {
     get: ReturnType<typeof vi.fn>;
   };
 
-  const mockedAxiosGet = vi.mocked(axios.get);
-
   beforeEach(() => {
-    mockedAxiosGet.mockReset();
+    mockInternalClient = {
+      get: vi.fn(),
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    };
 
-    mockClient = {
+    mockHttpClient = {
       get: vi.fn(),
       post: vi.fn(),
       put: vi.fn(),
@@ -59,59 +65,61 @@ describe('HttpCloudStorageService', () => {
     };
 
     service = new HttpCloudStorageService(
-      mockClient as unknown as ClientService,
+      mockInternalClient as unknown as InternalHttpClientContract,
+      mockHttpClient as unknown as ClientService,
       mockConfig as unknown as ConfigService,
     );
   });
 
   describe('upload', () => {
-    it('should upload payload with headers and return result', async () => {
+    it('should upload payload with headers via internalClient and return result', async () => {
       const payload: StorageUploadPayload = {
-        key: 'videos/test.mp4',
-        body: Buffer.from('test-video-content'),
-        originalName: 'source.mp4',
-        contentType: 'video/mp4',
-        contentLength: 18,
+        key: 'media/item-1/source.bin',
+        body: Buffer.from('test-binary-content'),
+        originalName: 'source.bin',
+        contentType: 'application/octet-stream',
+        contentLength: 19,
         cacheControl: 'public, max-age=3600',
-        metadata: { resolution: '1080p' },
+        metadata: { profile: 'standard' },
       };
 
       const expectedResult = {
         storageId: 's-123',
-        key: 'videos/test.mp4',
+        key: 'media/item-1/source.bin',
         etag: 'etag-abc',
-        originalName: 'source.mp4',
+        originalName: 'source.bin',
       };
 
-      mockClient.post.mockResolvedValueOnce(expectedResult);
+      mockInternalClient.post.mockResolvedValueOnce(expectedResult);
 
       const result = await service.upload(payload);
 
-      expect(mockClient.post).toHaveBeenCalledWith(
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
         '/api/v1/storage/upload',
         payload.body,
         {
           headers: {
-            'x-storage-key': 'videos/test.mp4',
-            'content-type': 'video/mp4',
-            'content-length': '18',
-            'x-original-name': 'source.mp4',
+            'x-storage-key': 'media/item-1/source.bin',
+            'content-type': 'application/octet-stream',
+            'content-length': '19',
+            'x-original-name': 'source.bin',
             'x-cache-control': 'public, max-age=3600',
-            'x-metadata': JSON.stringify({ resolution: '1080p' }),
+            'x-metadata': JSON.stringify({ profile: 'standard' }),
           },
         },
       );
+      expect(mockHttpClient.post).not.toHaveBeenCalled();
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('delete', () => {
-    it('should send delete request with encoded storageId', async () => {
-      mockClient.delete.mockResolvedValueOnce(undefined);
+    it('should send delete request with encoded storageId via internalClient', async () => {
+      mockInternalClient.delete.mockResolvedValueOnce(undefined);
 
       await service.delete('folder/item#1');
 
-      expect(mockClient.delete).toHaveBeenCalledWith(
+      expect(mockInternalClient.delete).toHaveBeenCalledWith(
         '/api/v1/storage/folder%2Fitem%231',
       );
     });
@@ -119,18 +127,18 @@ describe('HttpCloudStorageService', () => {
 
   describe('exists', () => {
     it('should return true when backend returns exists true', async () => {
-      mockClient.get.mockResolvedValueOnce({ exists: true });
+      mockInternalClient.get.mockResolvedValueOnce({ exists: true });
 
       const result = await service.exists('obj-1');
 
-      expect(mockClient.get).toHaveBeenCalledWith(
+      expect(mockInternalClient.get).toHaveBeenCalledWith(
         '/api/v1/storage/obj-1/exists',
       );
       expect(result).toBe(true);
     });
 
     it('should return false when backend returns exists false', async () => {
-      mockClient.get.mockResolvedValueOnce({ exists: false });
+      mockInternalClient.get.mockResolvedValueOnce({ exists: false });
 
       const result = await service.exists('obj-1');
 
@@ -138,19 +146,21 @@ describe('HttpCloudStorageService', () => {
     });
 
     it('should return false when backend responds with 404', async () => {
-      mockClient.get.mockRejectedValueOnce({
-        response: { status: 404, data: { message: 'Not found' } },
-      });
+      mockInternalClient.get.mockRejectedValueOnce(
+        new InternalHttpException('Not found', 404, { message: 'Not found' }),
+      );
 
       const result = await service.exists('obj-1');
 
       expect(result).toBe(false);
     });
 
-    it('should throw StorageConnectionException on network or 500 error', async () => {
-      mockClient.get.mockRejectedValueOnce({
-        response: { status: 500, data: { message: 'Internal Server Error' } },
-      });
+    it('should throw StorageConnectionException on 500 error', async () => {
+      mockInternalClient.get.mockRejectedValueOnce(
+        new InternalHttpException('Internal Server Error', 500, {
+          message: 'Internal Server Error',
+        }),
+      );
 
       await expect(service.exists('obj-1')).rejects.toThrow(
         StorageConnectionException,
@@ -162,15 +172,15 @@ describe('HttpCloudStorageService', () => {
     it('should request presigned download url with expiresIn', async () => {
       const mockResult = {
         storageId: 'obj-1',
-        key: 'video.mp4',
+        key: 'media/item-1/source.bin',
         url: 'https://download.url',
         expiresIn: 1800,
       };
-      mockClient.get.mockResolvedValueOnce(mockResult);
+      mockInternalClient.get.mockResolvedValueOnce(mockResult);
 
       const result = await service.getPresignedDownloadUrl('obj-1', 1800);
 
-      expect(mockClient.get).toHaveBeenCalledWith(
+      expect(mockInternalClient.get).toHaveBeenCalledWith(
         '/api/v1/storage/obj-1/presigned-download',
         { params: { expiresIn: 1800 } },
       );
@@ -178,20 +188,24 @@ describe('HttpCloudStorageService', () => {
     });
 
     it('should request presigned download url without expiresIn params when omitted', async () => {
-      mockClient.get.mockResolvedValueOnce({ url: 'https://download.url' });
+      mockInternalClient.get.mockResolvedValueOnce({
+        url: 'https://download.url',
+      });
 
       await service.getPresignedDownloadUrl('obj-1');
 
-      expect(mockClient.get).toHaveBeenCalledWith(
+      expect(mockInternalClient.get).toHaveBeenCalledWith(
         '/api/v1/storage/obj-1/presigned-download',
         { params: undefined },
       );
     });
 
     it('should throw StorageNotFoundException on 404', async () => {
-      mockClient.get.mockRejectedValueOnce({
-        response: { status: 404, data: { message: 'Object missing' } },
-      });
+      mockInternalClient.get.mockRejectedValueOnce(
+        new InternalHttpException('Object missing', 404, {
+          message: 'Object missing',
+        }),
+      );
 
       await expect(
         service.getPresignedDownloadUrl('missing-id'),
@@ -202,27 +216,27 @@ describe('HttpCloudStorageService', () => {
   describe('uploadGetPresignedDownloadUrl', () => {
     it('should upload and return presigned download url', async () => {
       const payload: StorageUploadPayload = {
-        key: 'video.mp4',
+        key: 'media/item-1/source.bin',
         body: Buffer.from('data'),
-        contentType: 'video/mp4',
+        contentType: 'application/octet-stream',
       };
       const mockResult = {
         storageId: 's-1',
-        key: 'video.mp4',
+        key: 'media/item-1/source.bin',
         url: 'https://download.url',
         expiresIn: 3600,
       };
-      mockClient.post.mockResolvedValueOnce(mockResult);
+      mockInternalClient.post.mockResolvedValueOnce(mockResult);
 
       const result = await service.uploadGetPresignedDownloadUrl(payload, 3600);
 
-      expect(mockClient.post).toHaveBeenCalledWith(
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
         '/api/v1/storage/upload-presigned-download',
         payload.body,
         {
           headers: {
-            'x-storage-key': 'video.mp4',
-            'content-type': 'video/mp4',
+            'x-storage-key': 'media/item-1/source.bin',
+            'content-type': 'application/octet-stream',
           },
           params: { expiresIn: 3600 },
         },
@@ -239,14 +253,14 @@ describe('HttpCloudStorageService', () => {
         url: 'https://upload.url',
         options: { expiresIn: 900, contentType: 'image/png' },
       };
-      mockClient.post.mockResolvedValueOnce(mockResult);
+      mockInternalClient.post.mockResolvedValueOnce(mockResult);
 
       const result = await service.getPresignedUploadUrl('s-1', {
         expiresIn: 900,
         contentType: 'image/png',
       });
 
-      expect(mockClient.post).toHaveBeenCalledWith(
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
         '/api/v1/storage/presigned-upload',
         {
           storageId: 's-1',
@@ -261,25 +275,160 @@ describe('HttpCloudStorageService', () => {
     it('should return download result by storageId', async () => {
       const mockResult = {
         storageId: 's-1',
-        key: 'video.mp4',
+        key: 'media/item-1/source.bin',
         url: 'https://direct.url',
       };
-      mockClient.get.mockResolvedValueOnce(mockResult);
+      mockInternalClient.get.mockResolvedValueOnce(mockResult);
 
       const result = await service.getUrlByStorageId('s-1');
 
-      expect(mockClient.get).toHaveBeenCalledWith('/api/v1/storage/s-1/url');
+      expect(mockInternalClient.get).toHaveBeenCalledWith(
+        '/api/v1/storage/s-1/url',
+      );
       expect(result).toEqual(mockResult);
     });
 
     it('should throw StorageNotFoundException on 404', async () => {
-      mockClient.get.mockRejectedValueOnce({
-        response: { status: 404 },
-      });
+      mockInternalClient.get.mockRejectedValueOnce(
+        new InternalHttpException('Not found', 404, { message: 'Not found' }),
+      );
 
       await expect(service.getUrlByStorageId('not-found')).rejects.toThrow(
         StorageNotFoundException,
       );
+    });
+  });
+
+  describe('batchPresignUpload', () => {
+    it('should call POST /api/v1/storage/batch-presign-upload via internalClient', async () => {
+      const input = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        expiresInSeconds: 1800,
+        items: [{ key: 'media/item-1/part-0.bin', size: 1024 }],
+      };
+      const expected = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        expiresAt: '2026-12-07T19:00:00.000Z',
+        urls: [
+          {
+            key: 'media/item-1/part-0.bin',
+            url: 'https://s3.local/presigned-put',
+            expiresAt: '2026-12-07T19:00:00.000Z',
+          },
+        ],
+      };
+      mockInternalClient.post.mockResolvedValueOnce(expected);
+
+      const result = await service.batchPresignUpload(input);
+
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
+        '/api/v1/storage/batch-presign-upload',
+        input,
+      );
+      expect(mockHttpClient.post).not.toHaveBeenCalled();
+      expect(result).toEqual(expected);
+    });
+
+    it('should throw StorageNotFoundException on 404', async () => {
+      mockInternalClient.post.mockRejectedValueOnce(
+        new InternalHttpException('Folder not found', 404, {
+          message: 'Folder not found',
+        }),
+      );
+
+      await expect(
+        service.batchPresignUpload({
+          folderKey: 'media/missing/',
+          nodeId: 'node-a',
+          items: [{ key: 'media/missing/part.bin', size: 128 }],
+        }),
+      ).rejects.toThrow(StorageNotFoundException);
+    });
+  });
+
+  describe('batchConfirmUpload', () => {
+    it('should call POST /api/v1/storage/batch-confirm via internalClient', async () => {
+      const input = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        keys: ['media/item-1/part-0.bin'],
+      };
+      const expected = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        confirmed: true,
+        confirmedCount: 1,
+        totalFolderBytes: 1024,
+        missingKeys: [],
+      };
+      mockInternalClient.post.mockResolvedValueOnce(expected);
+
+      const result = await service.batchConfirmUpload(input);
+
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
+        '/api/v1/storage/batch-confirm',
+        input,
+      );
+      expect(result).toEqual(expected);
+    });
+
+    it('should throw StorageClientException on 400', async () => {
+      mockInternalClient.post.mockRejectedValueOnce(
+        new InternalHttpException('Invalid keys', 400, {
+          message: 'Invalid keys',
+        }),
+      );
+
+      await expect(
+        service.batchConfirmUpload({
+          folderKey: 'media/item-1/',
+          nodeId: 'node-a',
+          keys: ['other/item/part.bin'],
+        }),
+      ).rejects.toThrow(StorageClientException);
+    });
+  });
+
+  describe('deleteFolderSubPrefixes', () => {
+    it('should call POST /api/v1/storage/delete-subprefixes via internalClient', async () => {
+      const input = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        subPrefixes: ['segments/', 'sprites/'],
+      };
+      const expected = {
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        deletedCount: 5,
+        remainingFolderBytes: 2048,
+      };
+      mockInternalClient.post.mockResolvedValueOnce(expected);
+
+      const result = await service.deleteFolderSubPrefixes(input);
+
+      expect(mockInternalClient.post).toHaveBeenCalledWith(
+        '/api/v1/storage/delete-subprefixes',
+        input,
+      );
+      expect(result).toEqual(expected);
+    });
+
+    it('should throw StorageConnectionException on 500', async () => {
+      mockInternalClient.post.mockRejectedValueOnce(
+        new InternalHttpException('Upstream error', 500, {
+          message: 'Upstream error',
+        }),
+      );
+
+      await expect(
+        service.deleteFolderSubPrefixes({
+          folderKey: 'media/item-1/',
+          nodeId: 'node-a',
+          subPrefixes: ['segments/'],
+        }),
+      ).rejects.toThrow(StorageConnectionException);
     });
   });
 
@@ -319,12 +468,11 @@ describe('HttpCloudStorageService', () => {
 
   describe('error handling', () => {
     it('should throw StorageClientException for 400 bad request', async () => {
-      mockClient.post.mockRejectedValueOnce({
-        response: {
-          status: 400,
-          data: { message: 'Invalid payload key' },
-        },
-      });
+      mockInternalClient.post.mockRejectedValueOnce(
+        new InternalHttpException('Invalid payload key', 400, {
+          message: 'Invalid payload key',
+        }),
+      );
 
       await expect(
         service.upload({ key: 'invalid', body: Buffer.from('') }),
@@ -332,7 +480,9 @@ describe('HttpCloudStorageService', () => {
     });
 
     it('should throw StorageConnectionException on network failure without response', async () => {
-      mockClient.delete.mockRejectedValueOnce(new Error('Network Error'));
+      mockInternalClient.delete.mockRejectedValueOnce(
+        new Error('Network Error'),
+      );
 
       await expect(service.delete('id-1')).rejects.toThrow(
         StorageConnectionException,
@@ -342,7 +492,7 @@ describe('HttpCloudStorageService', () => {
     it('should throw StorageConnectionException on ECONNABORTED timeout', async () => {
       const timeoutError: any = new Error('timeout of 5000ms exceeded');
       timeoutError.code = 'ECONNABORTED';
-      mockClient.get.mockRejectedValueOnce(timeoutError);
+      mockInternalClient.get.mockRejectedValueOnce(timeoutError);
 
       await expect(service.getUrlByStorageId('id-1')).rejects.toThrow(
         StorageConnectionException,
@@ -362,41 +512,42 @@ describe('HttpCloudStorageService', () => {
       vi.restoreAllMocks();
     });
 
-    it('should download stream to destination file and resolve destinationPath', async () => {
+    it('should download stream via pure httpClient to destination file and resolve destinationPath', async () => {
       const presignedUrl =
-        'https://storage.local/videos/src.mp4?X-Amz-Signature=secret-token';
-      const destinationPath = join(tempDir, 'source.mp4');
-      const content = Buffer.from('binary-video-payload-12345');
+        'https://storage.local/media/item-1/source.bin?X-Amz-Signature=secret-token';
+      const destinationPath = join(tempDir, 'source.bin');
+      const content = Buffer.from('binary-media-payload-12345');
 
-      mockClient.get.mockResolvedValueOnce({
-        storageId: 'videos/src.mp4',
-        key: 'videos/src.mp4',
+      mockInternalClient.get.mockResolvedValueOnce({
+        storageId: 'media/item-1/source.bin',
+        key: 'media/item-1/source.bin',
         url: presignedUrl,
         expiresIn: 3600,
       });
-      mockedAxiosGet.mockResolvedValueOnce({
-        data: Readable.from([content]),
-      } as any);
+      mockHttpClient.get.mockResolvedValueOnce(Readable.from([content]));
 
       const resolvedPath = await service.downloadToFile(
-        'videos/src.mp4',
+        'media/item-1/source.bin',
         destinationPath,
       );
 
       expect(resolvedPath).toBe(destinationPath);
-      expect(mockClient.get).toHaveBeenCalledWith(
-        '/api/v1/storage/videos%2Fsrc.mp4/presigned-download',
+      expect(mockInternalClient.get).toHaveBeenCalledWith(
+        '/api/v1/storage/media%2Fitem-1%2Fsource.bin/presigned-download',
         { params: undefined },
       );
-      expect(mockedAxiosGet).toHaveBeenCalledWith(presignedUrl, {
+      expect(mockHttpClient.get).toHaveBeenCalledWith(presignedUrl, {
         responseType: 'stream',
         timeout: 0,
       });
+      // Ensure internalClient is never called with the external S3 presigned URL
+      expect(mockInternalClient.get).toHaveBeenCalledTimes(1);
+
       const written = await readFile(destinationPath);
       expect(written.equals(content)).toBe(true);
     });
 
-    it('should pass configured BACKEND_DOWNLOAD_TIMEOUT to axios.get', async () => {
+    it('should pass configured BACKEND_DOWNLOAD_TIMEOUT to httpClient.get', async () => {
       const customConfig = {
         get: vi.fn((key: string, defaultValue?: any) => {
           if (key === 'BACKEND_STORAGE_PREFIX') return '/api/v1/storage';
@@ -405,50 +556,51 @@ describe('HttpCloudStorageService', () => {
         }),
       };
       const customService = new HttpCloudStorageService(
-        mockClient as unknown as ClientService,
+        mockInternalClient as unknown as InternalHttpClientContract,
+        mockHttpClient as unknown as ClientService,
         customConfig as unknown as ConfigService,
       );
-      const destinationPath = join(tempDir, 'custom-timeout.mp4');
-      const presignedUrl = 'https://storage.local/file.mp4?sig=abc';
+      const destinationPath = join(tempDir, 'custom-timeout.bin');
+      const presignedUrl = 'https://storage.local/file.bin?sig=abc';
 
-      mockClient.get.mockResolvedValueOnce({
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-1',
-        key: 'file.mp4',
+        key: 'file.bin',
         url: presignedUrl,
       });
-      mockedAxiosGet.mockResolvedValueOnce({
-        data: Readable.from([Buffer.from('ok')]),
-      } as any);
+      mockHttpClient.get.mockResolvedValueOnce(
+        Readable.from([Buffer.from('ok')]),
+      );
 
       await customService.downloadToFile('obj-1', destinationPath);
 
-      expect(mockedAxiosGet).toHaveBeenCalledWith(presignedUrl, {
+      expect(mockHttpClient.get).toHaveBeenCalledWith(presignedUrl, {
         responseType: 'stream',
         timeout: 45000,
       });
     });
 
     it('should throw StorageNotFoundException when presigned download returns 404', async () => {
-      const destinationPath = join(tempDir, 'missing-presigned.mp4');
-      mockClient.get.mockRejectedValueOnce({
-        response: { status: 404, data: { message: 'Not found' } },
-      });
+      const destinationPath = join(tempDir, 'missing-presigned.bin');
+      mockInternalClient.get.mockRejectedValueOnce(
+        new InternalHttpException('Not found', 404, { message: 'Not found' }),
+      );
 
       await expect(
         service.downloadToFile('missing-id', destinationPath),
       ).rejects.toThrow(StorageNotFoundException);
-      expect(mockedAxiosGet).not.toHaveBeenCalled();
+      expect(mockHttpClient.get).not.toHaveBeenCalled();
       expect(existsSync(destinationPath)).toBe(false);
     });
 
     it('should throw StorageNotFoundException when download request returns 404', async () => {
-      const destinationPath = join(tempDir, 'missing-object.mp4');
-      mockClient.get.mockResolvedValueOnce({
+      const destinationPath = join(tempDir, 'missing-object.bin');
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'missing-id',
-        key: 'missing.mp4',
-        url: 'https://storage.local/missing.mp4?sig=secret',
+        key: 'missing.bin',
+        url: 'https://storage.local/missing.bin?sig=secret',
       });
-      mockedAxiosGet.mockRejectedValueOnce({
+      mockHttpClient.get.mockRejectedValueOnce({
         response: { status: 404 },
         message: 'Request failed with status code 404',
       });
@@ -460,13 +612,13 @@ describe('HttpCloudStorageService', () => {
     });
 
     it('should throw StorageConnectionException on 5xx or network error', async () => {
-      const destinationPath = join(tempDir, 'server-error.mp4');
-      mockClient.get.mockResolvedValueOnce({
+      const destinationPath = join(tempDir, 'server-error.bin');
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-500',
-        key: 'video.mp4',
-        url: 'https://storage.local/video.mp4?sig=secret',
+        key: 'media/item-1/source.bin',
+        url: 'https://storage.local/media/item-1/source.bin?sig=secret',
       });
-      mockedAxiosGet.mockRejectedValueOnce({
+      mockHttpClient.get.mockRejectedValueOnce({
         response: { status: 503 },
         message: 'Service Unavailable',
       });
@@ -478,25 +630,25 @@ describe('HttpCloudStorageService', () => {
     });
 
     it('should throw StorageClientException when presigned URL is missing', async () => {
-      const destinationPath = join(tempDir, 'no-url.mp4');
-      mockClient.get.mockResolvedValueOnce({
+      const destinationPath = join(tempDir, 'no-url.bin');
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-1',
-        key: 'video.mp4',
+        key: 'media/item-1/source.bin',
         url: '',
       });
 
       await expect(
         service.downloadToFile('obj-1', destinationPath),
       ).rejects.toThrow(StorageClientException);
-      expect(mockedAxiosGet).not.toHaveBeenCalled();
+      expect(mockHttpClient.get).not.toHaveBeenCalled();
     });
 
     it('should delete partial file when stream errors mid-download', async () => {
-      const destinationPath = join(tempDir, 'partial.mp4');
-      mockClient.get.mockResolvedValueOnce({
+      const destinationPath = join(tempDir, 'partial.bin');
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-stream-err',
-        key: 'video.mp4',
-        url: 'https://storage.local/video.mp4?sig=secret',
+        key: 'media/item-1/source.bin',
+        url: 'https://storage.local/media/item-1/source.bin?sig=secret',
       });
 
       let pushed = false;
@@ -511,9 +663,7 @@ describe('HttpCloudStorageService', () => {
           }
         },
       });
-      mockedAxiosGet.mockResolvedValueOnce({
-        data: failingStream,
-      } as any);
+      mockHttpClient.get.mockResolvedValueOnce(failingStream);
 
       await expect(
         service.downloadToFile('obj-stream-err', destinationPath),
@@ -523,7 +673,7 @@ describe('HttpCloudStorageService', () => {
 
     it('should never log the presigned URL on success or failure', async () => {
       const secretUrl =
-        'https://storage.local/private.mp4?X-Amz-Credential=AKIATEST&X-Amz-Signature=super-secret-sig';
+        'https://storage.local/private.bin?X-Amz-Credential=AKIATEST&X-Amz-Signature=super-secret-sig';
       const logSpies = [
         vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {}),
         vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => {}),
@@ -536,25 +686,25 @@ describe('HttpCloudStorageService', () => {
       ];
 
       // Success path
-      mockClient.get.mockResolvedValueOnce({
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-secret',
-        key: 'private.mp4',
+        key: 'private.bin',
         url: secretUrl,
       });
-      mockedAxiosGet.mockResolvedValueOnce({
-        data: Readable.from([Buffer.from('secret-video')]),
-      } as any);
-      await service.downloadToFile('obj-secret', join(tempDir, 'ok.mp4'));
+      mockHttpClient.get.mockResolvedValueOnce(
+        Readable.from([Buffer.from('secret-payload')]),
+      );
+      await service.downloadToFile('obj-secret', join(tempDir, 'ok.bin'));
 
       // Failure path
-      mockClient.get.mockResolvedValueOnce({
+      mockInternalClient.get.mockResolvedValueOnce({
         storageId: 'obj-secret',
-        key: 'private.mp4',
+        key: 'private.bin',
         url: secretUrl,
       });
-      mockedAxiosGet.mockRejectedValueOnce(new Error('Network Error'));
+      mockHttpClient.get.mockRejectedValueOnce(new Error('Network Error'));
       await expect(
-        service.downloadToFile('obj-secret', join(tempDir, 'fail.mp4')),
+        service.downloadToFile('obj-secret', join(tempDir, 'fail.bin')),
       ).rejects.toThrow(StorageConnectionException);
 
       for (const spy of logSpies) {
@@ -564,11 +714,35 @@ describe('HttpCloudStorageService', () => {
       }
     });
 
-    it('MockStorageContract.downloadToFile should resolve destinationPath', async () => {
-      const dest = '/tmp/mock-dest.mp4';
+    it('MockStorageContract methods should resolve neutral defaults', async () => {
+      const dest = '/tmp/mock-dest.bin';
       await expect(
         MockStorageContract.downloadToFile('any-id', dest),
       ).resolves.toBe(dest);
+
+      const presignRes = await MockStorageContract.batchPresignUpload({
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        items: [{ key: 'media/item-1/source.bin', size: 100 }],
+      });
+      expect(presignRes.folderKey).toBe('media/item-1/');
+      expect(presignRes.urls).toHaveLength(1);
+
+      const confirmRes = await MockStorageContract.batchConfirmUpload({
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        keys: ['media/item-1/source.bin'],
+      });
+      expect(confirmRes.confirmed).toBe(true);
+      expect(confirmRes.confirmedCount).toBe(1);
+
+      const deleteRes = await MockStorageContract.deleteFolderSubPrefixes({
+        folderKey: 'media/item-1/',
+        nodeId: 'node-a',
+        subPrefixes: ['segments/'],
+      });
+      expect(deleteRes.folderKey).toBe('media/item-1/');
+      expect(deleteRes.deletedCount).toBe(0);
     });
   });
 });

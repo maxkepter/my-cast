@@ -2,18 +2,22 @@ import { posix } from 'node:path';
 import { VideoProcessErrorCode } from '../enums/video-process-error-code.enum';
 import { VideoProcessException } from '../exceptions/video-process.exception';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export class VideoAssetKeys {
+  static readonly ARTIFACT_SUBPREFIXES = [
+    'hls/',
+    'storyboard/',
+    'previews/',
+    'thumbnails/',
+  ] as const;
+
   private constructor(private readonly videoId: string) {}
 
   static for(videoId: string): VideoAssetKeys {
     const trimmed = typeof videoId === 'string' ? videoId.trim() : '';
-    if (
-      !trimmed ||
-      trimmed.includes('..') ||
-      trimmed.includes('/') ||
-      trimmed.includes('\\') ||
-      /\s/.test(trimmed)
-    ) {
+    if (!UUID_REGEX.test(trimmed)) {
       throw new VideoProcessException(
         'Invalid videoId for asset key generation',
         VideoProcessErrorCode.INVALID_MESSAGE,
@@ -22,8 +26,12 @@ export class VideoAssetKeys {
     return new VideoAssetKeys(trimmed);
   }
 
+  get folderKey(): string {
+    return `videos/${this.videoId}/`;
+  }
+
   get hlsPrefix(): string {
-    return `videos/${this.videoId}/hls/`;
+    return `${this.folderKey}hls/`;
   }
 
   hlsKey(relativePath: string): string {

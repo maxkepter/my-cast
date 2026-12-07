@@ -36,6 +36,53 @@ export interface StoragePresignedUploadResult {
   options?: StoragePresignedUrlOptions;
 }
 
+export interface BatchPresignItem {
+  key: string;
+  size: number;
+}
+
+export interface BatchPresignUploadInput {
+  folderKey: string;
+  nodeId: string;
+  expiresInSeconds?: number;
+  items: BatchPresignItem[];
+}
+
+export interface BatchPresignUploadResult {
+  folderKey: string;
+  nodeId: string;
+  expiresAt: string;
+  urls: Array<{ key: string; url: string; expiresAt: string }>;
+}
+
+export interface BatchConfirmUploadInput {
+  folderKey: string;
+  nodeId: string;
+  keys: string[];
+}
+
+export interface BatchConfirmUploadResult {
+  folderKey: string;
+  nodeId: string;
+  confirmed: boolean;
+  confirmedCount: number;
+  totalFolderBytes: number;
+  missingKeys: string[];
+}
+
+export interface DeleteFolderSubPrefixesInput {
+  folderKey: string;
+  nodeId: string;
+  subPrefixes: string[];
+}
+
+export interface DeleteFolderSubPrefixesResult {
+  folderKey: string;
+  nodeId: string;
+  deletedCount: number;
+  remainingFolderBytes: number;
+}
+
 export const STORAGE_CONTRACT = Symbol('STORAGE_CONTRACT');
 export const CLOUD_STORAGE_SERVICE = Symbol('CLOUD_STORAGE_SERVICE');
 
@@ -57,6 +104,15 @@ export interface StorageContract {
   ): Promise<StoragePresignedUploadResult>;
   getUrlByStorageId(storageId: string): Promise<StoragePresignedDownloadResult>;
   downloadToFile(storageId: string, destinationPath: string): Promise<string>;
+  batchPresignUpload(
+    input: BatchPresignUploadInput,
+  ): Promise<BatchPresignUploadResult>;
+  batchConfirmUpload(
+    input: BatchConfirmUploadInput,
+  ): Promise<BatchConfirmUploadResult>;
+  deleteFolderSubPrefixes(
+    input: DeleteFolderSubPrefixesInput,
+  ): Promise<DeleteFolderSubPrefixesResult>;
 
   // Backwards compatibility aliases
   getPresignedDowloadUrl(
@@ -119,6 +175,41 @@ export const MockStorageContract: StorageContract = {
     _storageId: string,
     destinationPath: string,
   ): Promise<string> => destinationPath,
+  batchPresignUpload: async (
+    input: BatchPresignUploadInput,
+  ): Promise<BatchPresignUploadResult> => {
+    const expiresAt = new Date(
+      Date.now() + (input.expiresInSeconds ?? 3600) * 1000,
+    ).toISOString();
+    return {
+      folderKey: input.folderKey,
+      nodeId: input.nodeId,
+      expiresAt,
+      urls: input.items.map((item) => ({
+        key: item.key,
+        url: `https://mock-storage.local/upload/${item.key}`,
+        expiresAt,
+      })),
+    };
+  },
+  batchConfirmUpload: async (
+    input: BatchConfirmUploadInput,
+  ): Promise<BatchConfirmUploadResult> => ({
+    folderKey: input.folderKey,
+    nodeId: input.nodeId,
+    confirmed: true,
+    confirmedCount: input.keys.length,
+    totalFolderBytes: 0,
+    missingKeys: [],
+  }),
+  deleteFolderSubPrefixes: async (
+    input: DeleteFolderSubPrefixesInput,
+  ): Promise<DeleteFolderSubPrefixesResult> => ({
+    folderKey: input.folderKey,
+    nodeId: input.nodeId,
+    deletedCount: 0,
+    remainingFolderBytes: 0,
+  }),
   getPresignedDowloadUrl: async (
     storageId: string,
     expiresIn = 3600,

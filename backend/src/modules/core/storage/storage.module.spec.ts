@@ -5,7 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { AuthModule } from '../../features/auth/auth.module';
 import { StorageModule } from './storage.module';
 import { StorageInternalController } from './infrastructure/controllers/storage-internal.controller';
-import { InternalServiceKeyGuard } from './infrastructure/guards/internal-service-key.guard';
+import { InternalTokenGuard } from '../internal-com';
 import { STORAGE_INTERNAL_CONTRACT } from './application/ports/storage-internal.port';
 import { StorageObject } from './domain/entities/storage.entity';
 import { StorageNode } from './domain/entities/storage-node.entity';
@@ -179,9 +179,9 @@ describe('StorageModule Dependency Resolution', () => {
     expect(
       storage.get(StorageInternalController, { strict: true }),
     ).toBeInstanceOf(StorageInternalController);
-    expect(
-      storage.get(InternalServiceKeyGuard, { strict: true }),
-    ).toBeInstanceOf(InternalServiceKeyGuard);
+    expect(storage.get(InternalTokenGuard, { strict: false })).toBeInstanceOf(
+      InternalTokenGuard,
+    );
     expect(
       storage.get(STORAGE_NODE_ADMIN_SERVICE, { strict: true }),
     ).toBeInstanceOf(StorageNodeAdminService);

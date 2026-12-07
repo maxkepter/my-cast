@@ -16,6 +16,13 @@ describe('VideoAssetKeys', () => {
   it('builds expected storage key layout under videos/{videoId}/...', () => {
     const keys = VideoAssetKeys.for(videoId);
 
+    expect(VideoAssetKeys.ARTIFACT_SUBPREFIXES).toEqual([
+      'hls/',
+      'storyboard/',
+      'previews/',
+      'thumbnails/',
+    ]);
+    expect(keys.folderKey).toBe(`videos/${videoId}/`);
     expect(keys.hlsPrefix).toBe(`videos/${videoId}/hls/`);
     expect(keys.hlsKey('720p/segment_000.ts')).toBe(
       `videos/${videoId}/hls/720p/segment_000.ts`,
@@ -100,6 +107,8 @@ describe('VideoAssetKeys', () => {
     for (const badId of [
       '',
       '   ',
+      'not-a-uuid',
+      '12345',
       '../escape',
       'foo/bar',
       'foo\\bar',

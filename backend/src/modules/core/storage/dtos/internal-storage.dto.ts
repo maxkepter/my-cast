@@ -7,7 +7,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -27,8 +26,10 @@ export class BatchPresignItemReq {
 }
 
 export class BatchPresignUploadReq {
-  @IsUUID()
-  videoId!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  folderKey!: string;
 
   @IsString()
   @IsNotEmpty()
@@ -51,15 +52,17 @@ export class BatchPresignUploadReq {
 }
 
 export class BatchPresignUploadRes {
-  videoId!: string;
+  folderKey!: string;
   nodeId!: string;
   expiresAt!: string;
   urls!: Array<{ key: string; url: string; expiresAt: string }>;
 }
 
 export class BatchConfirmUploadReq {
-  @IsUUID()
-  videoId!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  folderKey!: string;
 
   @IsString()
   @IsNotEmpty()
@@ -75,24 +78,36 @@ export class BatchConfirmUploadReq {
 }
 
 export class BatchConfirmUploadRes {
+  folderKey!: string;
+  nodeId!: string;
   confirmed!: boolean;
   confirmedCount!: number;
   totalFolderBytes!: number;
   missingKeys!: string[];
 }
 
-export class CleanupArtifactsReq {
-  @IsUUID()
-  videoId!: string;
+export class DeleteFolderSubPrefixesReq {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  folderKey!: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   nodeId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(200, { each: true })
+  subPrefixes!: string[];
 }
 
-export class CleanupArtifactsRes {
-  videoId!: string;
+export class DeleteFolderSubPrefixesRes {
+  folderKey!: string;
   nodeId!: string;
   deletedCount!: number;
   remainingFolderBytes!: number;

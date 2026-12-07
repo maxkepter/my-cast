@@ -52,8 +52,8 @@ import {
   BatchPresignUploadResult,
   BatchConfirmUploadInput,
   BatchConfirmUploadResult,
-  CleanupArtifactsInput,
-  CleanupArtifactsResult,
+  DeleteFolderSubPrefixesInput,
+  DeleteFolderSubPrefixesResult,
 } from '../application/ports/storage-internal.port';
 
 const MAX_PRESIGNED_UPLOAD_BYTES = 104_857_600;
@@ -105,14 +105,29 @@ export class S3StorageService
     let storage = await this.storageRepo.findOne({
       where: { storageKey: storageId },
     });
-    if (!storage && storageId.startsWith('videos/')) {
+    if (!storage) {
       try {
-        const folder = (
+        const candidates = (
           this.keyPolicy ?? new StorageKeyValidationPolicy()
-        ).videoFolder(storageId);
-        storage = await this.storageRepo.findOne({
-          where: { storageKey: folder },
-        });
+        ).extractCandidateFolderKeys(storageId);
+        if (
+          candidates.length > 0 &&
+          typeof this.storageRepo.find === 'function'
+        ) {
+          const rows = await this.storageRepo.find({
+            where: candidates.map((storageKey) => ({ storageKey })),
+          });
+          if (rows?.length) {
+            const byKey = new Map(rows.map((row) => [row.storageKey, row]));
+            for (const candidate of candidates) {
+              const matched = byKey.get(candidate);
+              if (matched) {
+                storage = matched;
+                break;
+              }
+            }
+          }
+        }
       } catch (error) {
         if (!(error instanceof InvalidStorageInputException)) throw error;
       }
@@ -409,16 +424,14 @@ export class S3StorageService
     input: StorageFolderConfirmInput,
   ): Promise<StorageFolderConfirmResult> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
-    if (
-      policy.videoFolder(input.folderKey) !== input.folderKey ||
-      !input.requiredKeys.length ||
-      input.requiredKeys.some(
-        (key) => policy.videoFolder(key) !== input.folderKey,
-      )
-    )
+    const folderKey = policy.validateFolderKey(input.folderKey);
+    if (!input.requiredKeys.length)
       throw new InvalidStorageInputException('Invalid folder or required keys');
+    for (const key of input.requiredKeys) {
+      policy.assertKeyInFolder(key, folderKey);
+    }
     const record = await this.storageRepo.findOne({
-      where: { storageKey: input.folderKey },
+      where: { storageKey: folderKey },
     });
     if (!record || !record.storageNodeId)
       throw new StorageNodeNotFoundException(record?.storageNodeId ?? '');
@@ -469,7 +482,7 @@ export class S3StorageService
     input: BatchPresignUploadInput,
   ): Promise<BatchPresignUploadResult> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
-    const folderKey = `videos/${input.videoId}/`;
+    const folderKey = policy.validateFolderKey(input.folderKey);
     const maxItems =
       Number(this.config?.get('STORAGE_BATCH_PRESIGN_MAX_ITEMS') ?? 1000) ||
       1000;
@@ -486,16 +499,12 @@ export class S3StorageService
     const seen = new Set<string>();
     const totalBytes = input.items.reduce((sum, item) => sum + item.size, 0);
     for (const item of input.items) {
-      if (
-        item.size <= 0 ||
-        policy.videoFolder(item.key) !== folderKey ||
-        item.key === folderKey ||
-        seen.has(item.key)
-      ) {
+      if (item.size <= 0 || seen.has(item.key)) {
         throw new InvalidStorageInputException(
           'Invalid or duplicate batch upload key',
         );
       }
+      policy.assertKeyInFolder(item.key, folderKey);
       if (item.size > maxBytes) {
         throw new PayloadTooLargeException(
           `Upload item ${item.key} exceeds maximum allowed size`,
@@ -537,14 +546,14 @@ export class S3StorageService
         expiresAt,
       })),
     );
-    return { videoId: input.videoId, nodeId: input.nodeId, expiresAt, urls };
+    return { folderKey, nodeId: input.nodeId, expiresAt, urls };
   }
 
   async batchConfirmUpload(
     input: BatchConfirmUploadInput,
   ): Promise<BatchConfirmUploadResult> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
-    const folderKey = `videos/${input.videoId}/`;
+    const folderKey = policy.validateFolderKey(input.folderKey);
     const maxKeys =
       Number(this.config?.get('STORAGE_BATCH_CONFIRM_MAX_KEYS') ?? 5000) ||
       5000;
@@ -556,12 +565,12 @@ export class S3StorageService
     if (
       !input.keys.length ||
       input.keys.length > maxKeys ||
-      new Set(input.keys).size !== input.keys.length ||
-      input.keys.some(
-        (key) => policy.videoFolder(key) !== folderKey || key === folderKey,
-      )
+      new Set(input.keys).size !== input.keys.length
     ) {
       throw new InvalidStorageInputException('Invalid batch confirmation keys');
+    }
+    for (const key of input.keys) {
+      policy.assertKeyInFolder(key, folderKey);
     }
     const record = await this.storageRepo.findOne({
       where: { storageKey: folderKey },
@@ -629,6 +638,8 @@ export class S3StorageService
       }
     }
     return {
+      folderKey,
+      nodeId: input.nodeId,
       confirmed: !missingKeys.length,
       confirmedCount: input.keys.length - missingKeys.length,
       totalFolderBytes,
@@ -636,10 +647,19 @@ export class S3StorageService
     };
   }
 
-  async cleanupArtifacts(
-    input: CleanupArtifactsInput,
-  ): Promise<CleanupArtifactsResult> {
-    const folderKey = `videos/${input.videoId}/`;
+  async deleteFolderSubPrefixes(
+    input: DeleteFolderSubPrefixesInput,
+  ): Promise<DeleteFolderSubPrefixesResult> {
+    const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+    const folderKey = policy.validateFolderKey(input.folderKey);
+    if (!input.subPrefixes.length || input.subPrefixes.length > 50) {
+      throw new InvalidStorageInputException('Invalid sub-prefixes');
+    }
+    const normalizedSubs = [
+      ...new Set(
+        input.subPrefixes.map((sub) => policy.normalizeRelativeSubPrefix(sub)),
+      ),
+    ];
     const record = await this.storageRepo.findOne({
       where: { storageKey: folderKey },
     });
@@ -648,9 +668,7 @@ export class S3StorageService
     if (record.storageNodeId !== input.nodeId)
       throw new StorageNodePinConflictException();
     const node = this.resolveNode(input.nodeId);
-    const prefixes = ['hls/', 'storyboard/', 'previews/', 'thumbnails/'].map(
-      (sub) => folderKey + sub,
-    );
+    const prefixes = normalizedSubs.map((sub) => folderKey + sub);
     let deletedCount = 0;
     for (const prefix of prefixes) {
       let token: string | undefined;
@@ -712,7 +730,7 @@ export class S3StorageService
       this.pool?.updateCachedUsedBytes(input.nodeId, used);
     }
     return {
-      videoId: input.videoId,
+      folderKey,
       nodeId: input.nodeId,
       deletedCount,
       remainingFolderBytes,
@@ -723,16 +741,15 @@ export class S3StorageService
     storageId: string,
     options?: StoragePresignedUrlOptions,
   ): Promise<StoragePresignedUploadResult> {
-    const folderKey = options?.folderKey;
-    if (folderKey) {
-      const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
-      if (
-        policy.videoFolder(storageId) !== folderKey ||
-        policy.videoFolder(folderKey) !== folderKey ||
-        storageId === folderKey
-      )
-        throw new InvalidStorageInputException('Invalid folder key');
-    }
+    const rawFolderKey = options?.folderKey;
+    const folderKey = rawFolderKey
+      ? (() => {
+          const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+          const normalizedFolder = policy.validateFolderKey(rawFolderKey);
+          policy.assertKeyInFolder(storageId, normalizedFolder);
+          return normalizedFolder;
+        })()
+      : undefined;
     if (
       options?.contentLength !== undefined &&
       (options.contentLength < 0 ||
