@@ -26,7 +26,6 @@ interface FormValues {
   name: string;
   bio: string;
   avatarUrl: string;
-  bannerUrl: string;
   youtube: string;
   twitter: string;
   facebook: string;
@@ -37,7 +36,6 @@ interface FormErrors {
   name?: string;
   bio?: string;
   avatarUrl?: string;
-  bannerUrl?: string;
   youtube?: string;
   twitter?: string;
   facebook?: string;
@@ -48,7 +46,6 @@ const EMPTY_VALUES: FormValues = {
   name: "",
   bio: "",
   avatarUrl: "",
-  bannerUrl: "",
   youtube: "",
   twitter: "",
   facebook: "",
@@ -60,7 +57,6 @@ function toFormValues(channel: ChannelDetailRes): FormValues {
     name: channel.name ?? "",
     bio: channel.bio ?? "",
     avatarUrl: channel.avatarUrl ?? "",
-    bannerUrl: channel.bannerUrl ?? "",
     youtube: channel.socialLinks?.youtube ?? "",
     twitter: channel.socialLinks?.twitter ?? "",
     facebook: channel.socialLinks?.facebook ?? "",
@@ -91,7 +87,6 @@ function validateForm(values: FormValues): FormErrors {
 
   const urlFields: Array<{ key: keyof FormErrors; label: string }> = [
     { key: "avatarUrl", label: "Ảnh đại diện" },
-    { key: "bannerUrl", label: "Ảnh bìa" },
     { key: "youtube", label: "Liên kết YouTube" },
     { key: "twitter", label: "Liên kết X / Twitter" },
     { key: "facebook", label: "Liên kết Facebook" },
@@ -208,7 +203,6 @@ export function ChannelCustomizeForm({
       name: values.name.trim(),
       bio: values.bio.trim(),
       avatarUrl: values.avatarUrl.trim(),
-      bannerUrl: values.bannerUrl.trim(),
       socialLinks,
     };
 
@@ -338,52 +332,30 @@ export function ChannelCustomizeForm({
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="channel-avatar-url"
-              className="mb-1.5 flex items-center gap-2 text-sm font-medium text-[#ececec]"
-            >
-              <ImageIcon className="h-4 w-4 text-[#9bf73c]" />
-              <span>URL ảnh đại diện</span>
-            </label>
-            <input
-              id="channel-avatar-url"
-              type="url"
-              value={values.avatarUrl}
-              onChange={(e) => handleFieldChange("avatarUrl", e.target.value)}
-              placeholder="https://..."
-              className={inputBaseClass}
-            />
-            {fieldErrors.avatarUrl && (
-              <p className="mt-1 text-xs text-[#ff5c5c]">
-                {fieldErrors.avatarUrl}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="channel-banner-url"
-              className="mb-1.5 flex items-center gap-2 text-sm font-medium text-[#ececec]"
-            >
-              <ImageIcon className="h-4 w-4 text-[#9bf73c]" />
-              <span>URL ảnh bìa</span>
-            </label>
-            <input
-              id="channel-banner-url"
-              type="url"
-              value={values.bannerUrl}
-              onChange={(e) => handleFieldChange("bannerUrl", e.target.value)}
-              placeholder="https://..."
-              className={inputBaseClass}
-            />
-            {fieldErrors.bannerUrl && (
-              <p className="mt-1 text-xs text-[#ff5c5c]">
-                {fieldErrors.bannerUrl}
-              </p>
-            )}
-          </div>
+        <div>
+          <label
+            htmlFor="channel-avatar-url"
+            className="mb-1.5 flex items-center gap-2 text-sm font-medium text-[#ececec]"
+          >
+            <ImageIcon className="h-4 w-4 text-[#9bf73c]" />
+            <span>URL ảnh đại diện</span>
+          </label>
+          <input
+            id="channel-avatar-url"
+            type="url"
+            value={values.avatarUrl}
+            onChange={(e) => handleFieldChange("avatarUrl", e.target.value)}
+            placeholder="https://..."
+            className={inputBaseClass}
+          />
+          <p className="mt-1.5 text-xs text-[#8a8a8a]">
+            Ảnh đại diện kênh được đồng bộ tự động với ảnh đại diện tài khoản của bạn.
+          </p>
+          {fieldErrors.avatarUrl && (
+            <p className="mt-1 text-xs text-[#ff5c5c]">
+              {fieldErrors.avatarUrl}
+            </p>
+          )}
         </div>
 
         <div className="space-y-3 border-t border-[#3d3d3d] pt-4">

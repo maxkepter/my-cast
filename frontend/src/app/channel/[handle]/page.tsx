@@ -12,12 +12,14 @@ import {
   ListVideo,
   Loader2,
   Plus,
+  RotateCcw,
   Settings,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { YtVideoCard } from "@/components/youtube/yt-video-card";
 import { BlockUserButton } from "@/components/interaction/block-user-button";
 import { SubscribeButton } from "@/components/channel/subscribe-button";
 import { PlaylistCard } from "@/components/playlist/playlist-card";
@@ -29,11 +31,13 @@ import {
   getChannelErrorMessage,
 } from "@/services/channel.service";
 import {
+  AuthorVideoItem,
   extractVideoErrorMessage,
   videoService,
 } from "@/services/video.service";
 import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
 import { PlaylistRes } from "@/types/playlist";
+import { RecommendedVideoItemRes } from "@/types/recommendation";
 
 type ChannelTab = "HOME" | "VIDEOS" | "PLAYLISTS" | "ABOUT";
 
@@ -65,15 +69,6 @@ function normalizeChannelIdentifier(rawHandle: string): string {
   return `@${trimmed}`;
 }
 
-function getPlaceholderChannelUserId(handle: string): string {
-  let hash = 0;
-  for (let i = 0; i < handle.length; i += 1) {
-    hash = (hash * 31 + handle.charCodeAt(i)) >>> 0;
-  }
-  const tail = hash.toString(16).padStart(12, "0").slice(0, 12);
-  return `00000000-0000-4000-8000-${tail}`;
-}
-
 function getChannelInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "MC";
@@ -81,15 +76,41 @@ function getChannelInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function toChannelVideoCardItem(
+  video: AuthorVideoItem,
+  channel: ChannelDetailRes,
+): RecommendedVideoItemRes {
+  return {
+    videoId: video.videoId,
+    authorId: video.authorId,
+    title: video.title,
+    description: video.description,
+    thumbnail: video.thumbnailUrl,
+    views: video.views,
+    views7d: video.views,
+    likesCount: video.likesCount,
+    sharesCount: video.sharesCount,
+    durationSeconds: video.durationSeconds,
+    createdAt: video.createdAt,
+    source: "CHANNEL_TRENDING_7D",
+    channel: {
+      channelId: channel.channelId,
+      ownerId: channel.ownerId,
+      name: channel.name,
+      handle: channel.handle,
+      avatarUrl: channel.avatarUrl,
+    },
+  };
+}
+
 export default function ChannelProfilePage() {
   const params = useParams();
   const rawHandle = Array.isArray(params?.handle)
     ? params.handle[0]
-    : params?.handle || "tranhoangminh";
+    : params?.handle || "";
   const normalizedIdentifier = normalizeChannelIdentifier(rawHandle);
-  const fallbackUserId = getPlaceholderChannelUserId(rawHandle);
 
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<ChannelTab>("HOME");
@@ -100,6 +121,10 @@ export default function ChannelProfilePage() {
   const [playlists, setPlaylists] = useState<PlaylistRes[]>([]);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
   const [playlistsError, setPlaylistsError] = useState<string | null>(null);
+  const [videos, setVideos] = useState<AuthorVideoItem[]>([]);
+  const [videosLoading, setVideosLoading] = useState(false);
+  const [videosError, setVideosError] = useState<string | null>(null);
+  const [videosReloadNonce, setVideosReloadNonce] = useState(0);
   const [isCreatePlaylistOpen, setIsCreatePlaylistOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistRes | null>(
     null,
@@ -112,13 +137,42 @@ export default function ChannelProfilePage() {
     let isMounted = true;
 
     const loadChannel = async () => {
+      if (!rawHandle.trim()) {
+        setErrorMessage("Không tìm thấy kênh.");
+        setChannel(null);
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       setErrorMessage(null);
       try {
-        const fetched = await channelService.getChannel(normalizedIdentifier);
+        const isMeRoute = rawHandle.trim().toLowerCase() === "me";
+        const fetched = isMeRoute
+          ? await channelService.getMyChannel()
+          : await channelService.getChannel(normalizedIdentifier);
         if (!isMounted) return;
         setChannel(fetched);
       } catch (error: unknown) {
+        const isOwnUsernameFallback =
+          isAuthenticated &&
+          Boolean(user?.username) &&
+          rawHandle.trim().replace(/^@/, "").toLowerCase() ===
+            user?.username?.trim().toLowerCase();
+
+        if (isOwnUsernameFallback) {
+          try {
+            const ownChannel = await channelService.getMyChannel();
+            if (!isMounted) return;
+            setChannel(ownChannel);
+            return;
+          } catch (ownError: unknown) {
+            if (!isMounted) return;
+            setErrorMessage(getChannelErrorMessage(ownError));
+            setChannel(null);
+            return;
+          }
+        }
+
         if (!isMounted) return;
         setErrorMessage(getChannelErrorMessage(error));
         setChannel(null);
@@ -133,7 +187,39 @@ export default function ChannelProfilePage() {
     return () => {
       isMounted = false;
     };
-  }, [normalizedIdentifier]);
+  }, [normalizedIdentifier, rawHandle, isAuthenticated, user?.username]);
+
+  useEffect(() => {
+    if (
+      (activeTab !== "HOME" && activeTab !== "VIDEOS") ||
+      !channel?.ownerId
+    ) {
+      return;
+    }
+    let isMounted = true;
+    const loadChannelVideos = async () => {
+      setVideosLoading(true);
+      setVideosError(null);
+      try {
+        const res = await videoService.getAuthorVideos(channel.ownerId, 1, 24);
+        if (!isMounted) return;
+        setVideos(Array.isArray(res.data) ? res.data : []);
+      } catch (err: unknown) {
+        if (!isMounted) return;
+        setVideos([]);
+        setVideosError(
+          extractVideoErrorMessage(err, "Không thể tải danh sách video của kênh."),
+        );
+      } finally {
+        if (isMounted) setVideosLoading(false);
+      }
+    };
+
+    void loadChannelVideos();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab, channel?.ownerId, videosReloadNonce]);
 
   useEffect(() => {
     if (activeTab !== "PLAYLISTS" || !channel?.ownerId) return;
@@ -235,24 +321,10 @@ export default function ChannelProfilePage() {
               </div>
             ) : (
               <>
-                {/* Banner Kênh */}
-                <div className="h-44 sm:h-52 w-full rounded-2xl overflow-hidden bg-[#2d2d2d] border border-[#525252] relative">
-                  {channel.bannerUrl ? (
-                    <img
-                      src={channel.bannerUrl}
-                      alt={`${channel.name} banner`}
-                      className="w-full h-full object-cover opacity-80"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#2d2d2d] via-[#1c1c1c] to-[#141414]" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
-                </div>
-
                 {/* Header Profile Kênh */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-16 sm:-mt-20 px-4 relative z-10">
+                <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 pt-4 px-2">
                   <div className="flex items-end gap-4">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#2d2d2d] border-4 border-[#141414] overflow-hidden shadow-2xl shrink-0 flex items-center justify-center">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#2d2d2d] border-2 border-[#525252] overflow-hidden shadow-2xl shrink-0 flex items-center justify-center">
                       {channel.avatarUrl ? (
                         <img
                           src={channel.avatarUrl}
@@ -315,7 +387,7 @@ export default function ChannelProfilePage() {
                       />
                     )}
                     <BlockUserButton
-                      targetUserId={channel.ownerId || fallbackUserId}
+                      targetUserId={channel.ownerId}
                       targetLabel={channel.handle || `@${rawHandle}`}
                     />
                   </div>
@@ -387,41 +459,128 @@ export default function ChannelProfilePage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-8 text-center space-y-2">
-                      <Film
-                        className="w-8 h-8 text-[#8a8a8a] mx-auto"
-                        aria-hidden="true"
-                      />
-                      <h3 className="text-sm font-semibold text-[#ececec]">
-                        {channel.stats.videosCount > 0
-                          ? `Kênh hiện có ${channel.stats.videosCount} video đã xuất bản`
-                          : "Kênh chưa có video công khai"}
-                      </h3>
-                      <p className="text-xs text-[#8a8a8a]">
-                        Danh sách video chi tiết sẽ hiển thị tại mục Video khi
-                        kết nối dịch vụ phát video.
-                      </p>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-[#ececec]">
+                          Video mới nhất
+                        </h3>
+                        {videos.length > 8 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("VIDEOS")}
+                            className="text-xs font-semibold text-[#9bf73c] hover:underline cursor-pointer"
+                          >
+                            Xem tất cả ({videos.length})
+                          </button>
+                        )}
+                      </div>
+
+                      {videosLoading ? (
+                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
+                          <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
+                          <p className="text-xs text-[#8a8a8a]">
+                            Đang tải video của kênh...
+                          </p>
+                        </div>
+                      ) : videosError ? (
+                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#ff5c5c]/40 p-8 text-center space-y-3">
+                          <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
+                          <p className="text-xs text-[#8a8a8a]">
+                            {videosError}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVideosReloadNonce((prev) => prev + 1)
+                            }
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Thử lại</span>
+                          </button>
+                        </div>
+                      ) : videos.length === 0 ? (
+                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-8 text-center space-y-2">
+                          <Film
+                            className="w-8 h-8 text-[#8a8a8a] mx-auto"
+                            aria-hidden="true"
+                          />
+                          <h4 className="text-sm font-semibold text-[#ececec]">
+                            Kênh chưa có video công khai
+                          </h4>
+                          <p className="text-xs text-[#8a8a8a]">
+                            Các video mới xuất bản của {channel.name} sẽ hiển
+                            thị tại đây.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                          {videos.slice(0, 8).map((video) => (
+                            <YtVideoCard
+                              key={video.videoId}
+                              video={toChannelVideoCardItem(video, channel)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
 
                 {/* Tab: VIDEOS */}
                 {activeTab === "VIDEOS" && (
-                  <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
-                    <Film
-                      className="w-9 h-9 text-[#8a8a8a] mx-auto"
-                      aria-hidden="true"
-                    />
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-[#ececec]">
-                        Video của {channel.name}
-                      </h3>
-                      <p className="text-xs text-[#8a8a8a]">
-                        {channel.stats.videosCount > 0
-                          ? `Tổng số ${channel.stats.videosCount.toLocaleString("vi-VN")} video đã đăng tải.`
-                          : "Chưa có video nào được tải lên kênh này."}
-                      </p>
-                    </div>
+                  <div className="space-y-4">
+                    <h2 className="text-sm font-bold text-[#ececec]">
+                      Video của {channel.name} ({videos.length})
+                    </h2>
+
+                    {videosLoading ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
+                        <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
+                        <p className="text-xs text-[#8a8a8a]">
+                          Đang tải danh sách video...
+                        </p>
+                      </div>
+                    ) : videosError ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#ff5c5c]/40 p-8 text-center space-y-3">
+                        <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
+                        <p className="text-xs text-[#8a8a8a]">{videosError}</p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVideosReloadNonce((prev) => prev + 1)
+                          }
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Thử lại</span>
+                        </button>
+                      </div>
+                    ) : videos.length === 0 ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
+                        <Film
+                          className="w-9 h-9 text-[#8a8a8a] mx-auto"
+                          aria-hidden="true"
+                        />
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-bold text-[#ececec]">
+                            Video của {channel.name}
+                          </h3>
+                          <p className="text-xs text-[#8a8a8a]">
+                            Chưa có video công khai nào được tải lên kênh này.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                        {videos.map((video) => (
+                          <YtVideoCard
+                            key={video.videoId}
+                            video={toChannelVideoCardItem(video, channel)}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 

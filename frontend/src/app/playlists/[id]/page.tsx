@@ -18,6 +18,9 @@ import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
 import { HlsVideoPlayer } from "@/components/video/hls-video-player";
 import { PlaylistPlayerSidebar } from "@/components/playlist/playlist-player-sidebar";
+import { WatchRecommendationsSidebar } from "@/components/recommendation/watch-recommendations-sidebar";
+import { DiscussionForum } from "@/components/discussion/discussion-forum";
+import { SubscribeButton } from "@/components/channel/subscribe-button";
 import { EditPlaylistDialog } from "@/components/playlist/edit-playlist-dialog";
 import { DeletePlaylistDialog } from "@/components/playlist/delete-playlist-dialog";
 import { VideoLikeButton } from "@/components/video/video-like-button";
@@ -29,8 +32,17 @@ import {
   extractVideoErrorMessage,
   videoService,
 } from "@/services/video.service";
+import { channelService } from "@/services/channel.service";
 import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
 import { VideoRes, WatchVideoRes } from "@/types/video";
+import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
+
+function getChannelInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "MC";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -52,6 +64,8 @@ export default function WatchPlaylistPage({ params }: PageProps) {
 
   // Active video HLS watch state
   const [watchedVideo, setWatchedVideo] = useState<WatchVideoRes | null>(null);
+  const [channel, setChannel] = useState<ChannelDetailRes | null>(null);
+  const [followersCount, setFollowersCount] = useState(0);
   const [watchLoading, setWatchLoading] = useState(false);
   const [watchError, setWatchError] = useState<string | null>(null);
   const [watchReloadNonce, setWatchReloadNonce] = useState(0);
@@ -111,9 +125,40 @@ export default function WatchPlaylistPage({ params }: PageProps) {
         const res = await videoService.watchVideo(currentVideoId);
         if (!isMounted) return;
         setWatchedVideo(res);
+
+        if (res.channel) {
+          setChannel({
+            channelId: res.channel.channelId,
+            ownerId: res.channel.ownerId,
+            name: res.channel.name,
+            handle: res.channel.handle,
+            bio: "",
+            avatarUrl: res.channel.avatarUrl,
+            bannerUrl: "",
+            stats: {
+              followersCount: res.channel.followersCount,
+              videosCount: 0,
+            },
+            isFollowedByViewer: res.channel.isFollowedByViewer,
+          });
+          setFollowersCount(res.channel.followersCount);
+        } else {
+          try {
+            const channelInfo = await channelService.getChannel(res.authorId);
+            if (!isMounted) return;
+            setChannel(channelInfo);
+            setFollowersCount(channelInfo.stats.followersCount);
+          } catch {
+            if (!isMounted) return;
+            setChannel(null);
+            setFollowersCount(0);
+          }
+        }
       } catch (err: unknown) {
         if (!isMounted) return;
         setWatchedVideo(null);
+        setChannel(null);
+        setFollowersCount(0);
         setWatchError(
           extractVideoErrorMessage(err, "Không thể phát video này."),
         );
@@ -202,7 +247,10 @@ export default function WatchPlaylistPage({ params }: PageProps) {
       }
     } catch (err: unknown) {
       setActionError(
-        extractVideoErrorMessage(err, "Không thể gỡ video khỏi danh sách phát."),
+        extractVideoErrorMessage(
+          err,
+          "Không thể gỡ video khỏi danh sách phát.",
+        ),
       );
     }
   };
@@ -230,6 +278,13 @@ export default function WatchPlaylistPage({ params }: PageProps) {
   const isVideoAuthor = Boolean(
     user?.userId && currentVideo && user.userId === currentVideo.authorId,
   );
+
+  const authorDisplayName = channel?.name || "Tác giả MyCast";
+  const authorHandleHref = channel?.handle
+    ? `/channel/${encodeURIComponent(channel.handle)}`
+    : currentVideo?.authorId
+      ? `/channel/${currentVideo.authorId}`
+      : "/";
 
   const currentVideoResForEdit: VideoRes | null = currentVideo
     ? {
@@ -338,9 +393,6 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                       {watchLoading ? (
                         <div className="aspect-video w-full bg-[#2d2d2d] border border-[#525252] rounded-2xl flex flex-col items-center justify-center gap-3">
                           <Loader2 className="w-8 h-8 text-[#9bf73c] animate-spin" />
-                          <span className="text-xs text-[#d4d4d4]">
-                            Đang tải luồng phát HLS...
-                          </span>
                         </div>
                       ) : watchError || !watchedVideo ? (
                         <div className="aspect-video w-full bg-[#2d2d2d] border border-[#525252] rounded-2xl flex flex-col items-center justify-center p-6 text-center space-y-3">
@@ -375,26 +427,69 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                       )}
 
                       {/* Video Metadata Header */}
-                      <div className="space-y-3">
+                      <div className="space-y-4">
                         <h1 className="text-xl sm:text-2xl font-extrabold text-[#ececec] leading-tight">
                           {watchedVideo?.title ?? currentVideo.title}
                         </h1>
 
-                        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#3d3d3d]">
-                          <div className="flex items-center gap-3 text-xs text-[#8a8a8a]">
-                            <span className="font-semibold text-[#d4d4d4]">
-                              {(
-                                watchedVideo?.views ??
-                                currentVideo.views ??
-                                0
-                              ).toLocaleString("vi-VN")}{" "}
-                              lượt xem
-                            </span>
-                            <span>•</span>
-                            <span>
-                              Video {currentIndex + 1} trên{" "}
-                              {playlist.videos.length}
-                            </span>
+                        {/* Channel Owner Bar & Actions */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#3d3d3d]">
+                          <div className="flex items-center gap-3">
+                            <Link
+                              href={authorHandleHref}
+                              className="w-10 h-10 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center font-bold text-xs text-[#9bf73c] shrink-0 overflow-hidden"
+                            >
+                              {channel?.avatarUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={channel.avatarUrl}
+                                  alt={authorDisplayName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                getChannelInitials(authorDisplayName)
+                              )}
+                            </Link>
+                            <div>
+                              <Link
+                                href={authorHandleHref}
+                                className="font-semibold text-sm text-[#ececec] hover:text-[#9bf73c] transition-colors block"
+                              >
+                                {authorDisplayName}
+                              </Link>
+                              <span className="text-[11px] text-[#8a8a8a] block">
+                                {followersCount.toLocaleString("vi-VN")} người
+                                đăng ký
+                              </span>
+                            </div>
+                            {channel && (
+                              <SubscribeButton
+                                channelId={channel.channelId}
+                                ownerId={channel.ownerId}
+                                initialFollowing={Boolean(
+                                  channel.isFollowedByViewer,
+                                )}
+                                initialFollowersCount={followersCount}
+                                onFollowChange={(status: FollowStatusRes) => {
+                                  setFollowersCount(status.followersCount);
+                                  setChannel((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          isFollowedByViewer:
+                                            status.isFollowing,
+                                          stats: {
+                                            ...prev.stats,
+                                            followersCount:
+                                              status.followersCount,
+                                          },
+                                        }
+                                      : prev,
+                                  );
+                                }}
+                                className="ml-2"
+                              />
+                            )}
                           </div>
 
                           {/* Action buttons bar */}
@@ -452,14 +547,37 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                           </div>
                         </div>
 
-                        {(watchedVideo?.description ??
-                          currentVideo.description) && (
-                          <div className="p-4 bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl text-xs text-[#d4d4d4] leading-relaxed whitespace-pre-line">
-                            {watchedVideo?.description ??
-                              currentVideo.description}
+                        <div className="p-4 bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl text-xs text-[#d4d4d4] leading-relaxed space-y-1.5">
+                          <div className="flex items-center gap-3 text-[#8a8a8a] font-mono text-[11px]">
+                            <span>
+                              {(
+                                watchedVideo?.views ??
+                                currentVideo.views ??
+                                0
+                              ).toLocaleString("vi-VN")}{" "}
+                              lượt xem
+                            </span>
+                            <span>•</span>
+                            <span>
+                              Video {currentIndex + 1} trên{" "}
+                              {playlist.videos.length}
+                            </span>
                           </div>
-                        )}
+                          {(watchedVideo?.description ??
+                            currentVideo.description) && (
+                            <p className="whitespace-pre-line">
+                              {watchedVideo?.description ??
+                                currentVideo.description}
+                            </p>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Discussion Forum */}
+                      <DiscussionForum
+                        videoId={currentVideo.videoId}
+                        videoAuthorId={currentVideo.authorId}
+                      />
                     </>
                   ) : (
                     <div className="aspect-video w-full bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl flex flex-col items-center justify-center p-8 text-center space-y-3">
@@ -481,7 +599,7 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                 </div>
 
                 {/* Playlist Sidebar Column (4 cols) */}
-                <div className="lg:col-span-4">
+                <div className="lg:col-span-4 space-y-5">
                   <PlaylistPlayerSidebar
                     playlist={playlist}
                     currentIndex={currentIndex}
@@ -494,6 +612,11 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                     onMoveVideo={handleMoveVideo}
                     onRemoveVideo={handleRemoveVideo}
                   />
+                  {currentVideo && (
+                    <WatchRecommendationsSidebar
+                      videoId={currentVideo.videoId}
+                    />
+                  )}
                 </div>
               </div>
             </div>

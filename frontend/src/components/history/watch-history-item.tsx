@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { Film } from "lucide-react";
 import { WatchVideoItem } from "@/types/history";
 
 interface WatchHistoryItemProps {
@@ -10,6 +11,7 @@ interface WatchHistoryItemProps {
 }
 
 export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
+  const [imgError, setImgError] = useState(false);
   const watchedSec = item.watchedSeconds || 0;
   const durationSec = item.durationSeconds || 600;
   const progressRatio = Math.min(
@@ -41,15 +43,19 @@ export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
         href={`/watch/${item.videoId}`}
         className="relative w-full sm:w-56 aspect-video rounded-xl overflow-hidden bg-black shrink-0 border border-[#3d3d3d] group-hover:border-[#525252] transition-colors"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={
-            item.thumbnail ||
-            "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600"
-          }
-          alt={item.title}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
+        {item.thumbnail && !imgError ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.thumbnail}
+            alt={item.title}
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#141414] text-[#8a8a8a]">
+            <Film className="w-8 h-8" aria-hidden="true" />
+          </div>
+        )}
 
         {/* Duration badge */}
         <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/85 text-[10px] font-mono font-medium rounded-sm text-[#ececec]">

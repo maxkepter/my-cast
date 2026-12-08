@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   History,
   ListVideo,
+  Loader2,
   LogIn,
   Plus,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
@@ -22,13 +24,22 @@ import { CreatePlaylistDialog } from "@/components/playlist/create-playlist-dial
 import { EditPlaylistDialog } from "@/components/playlist/edit-playlist-dialog";
 import { DeletePlaylistDialog } from "@/components/playlist/delete-playlist-dialog";
 
+const PAGE_SIZE = 12;
+
 export default function PlaylistsPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [playlists, setPlaylists] = useState<PlaylistRes[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistRes | null>(
@@ -42,13 +53,19 @@ export default function PlaylistsPage() {
     if (authLoading || !isAuthenticated) return;
 
     let isMounted = true;
-    const loadPlaylists = async () => {
+    const loadInitial = async () => {
       setLoading(true);
       setErrorMessage(null);
+      setLoadMoreError(null);
       try {
-        const res = await videoService.getMyPlaylists(1, 20);
+        const res = await videoService.getMyPlaylists(1, PAGE_SIZE);
         if (!isMounted) return;
-        setPlaylists(res.data);
+        const items = Array.isArray(res.data) ? res.data : [];
+        setPlaylists(items);
+        setPage(1);
+        setHasMore(
+          items.length === PAGE_SIZE && items.length < (res.total ?? 0),
+        );
       } catch (err: unknown) {
         if (!isMounted) return;
         setErrorMessage(
@@ -59,11 +76,60 @@ export default function PlaylistsPage() {
       }
     };
 
-    void loadPlaylists();
+    void loadInitial();
     return () => {
       isMounted = false;
     };
-  }, [authLoading, isAuthenticated]);
+  }, [authLoading, isAuthenticated, refreshTick]);
+
+  const loadNextPage = useCallback(async () => {
+    if (loading || loadingMore || !hasMore) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const res = await videoService.getMyPlaylists(nextPage, PAGE_SIZE);
+      const nextItems = Array.isArray(res.data) ? res.data : [];
+      let totalLoaded = 0;
+      setPlaylists((prev) => {
+        const seen = new Set(prev.map((p) => p.playlistId));
+        const unique = nextItems.filter((p) => !seen.has(p.playlistId));
+        const merged = [...prev, ...unique];
+        totalLoaded = merged.length;
+        return merged;
+      });
+      setPage(nextPage);
+      setHasMore(
+        nextItems.length === PAGE_SIZE && totalLoaded < (res.total ?? 0),
+      );
+    } catch (err: unknown) {
+      setLoadMoreError(
+        extractVideoErrorMessage(err, "Không thể tải thêm danh sách phát."),
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loading, loadingMore, page]);
+
+  useEffect(() => {
+    if (!isAuthenticated || authLoading || loading || !hasMore) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadNextPage();
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+
+    observer.observe(sentinel);
+    return () => {
+      observer.disconnect();
+    };
+  }, [authLoading, hasMore, isAuthenticated, loadNextPage, loading]);
 
   const handleCreated = (newPlaylist: PlaylistRes) => {
     setPlaylists((prev) => [newPlaylist, ...prev]);
@@ -161,12 +227,20 @@ export default function PlaylistsPage() {
                 ))}
               </div>
             ) : errorMessage ? (
-              <div className="py-14 px-6 text-center bg-[#2d2d2d] border border-[#525252] rounded-2xl space-y-3 max-w-lg mx-auto">
+              <div className="py-14 px-6 text-center bg-[#2d2d2d] border border-[#525252] rounded-2xl space-y-4 max-w-lg mx-auto">
                 <AlertCircle className="w-10 h-10 text-[#ff5c5c] mx-auto" />
                 <h3 className="text-base font-bold text-[#ececec]">
                   Không thể tải danh sách phát
                 </h3>
                 <p className="text-xs text-[#8a8a8a]">{errorMessage}</p>
+                <button
+                  type="button"
+                  onClick={() => setRefreshTick((t) => t + 1)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold bg-[#9bf73c] text-[#1c1c1c] rounded-xl hover:bg-[#7ad81f] transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  Thử lại
+                </button>
               </div>
             ) : playlists.length === 0 ? (
               <div className="py-20 text-center bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl p-8 space-y-4 max-w-lg mx-auto">
@@ -190,16 +264,42 @@ export default function PlaylistsPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                {playlists.map((playlist) => (
-                  <PlaylistCard
-                    key={playlist.playlistId}
-                    playlist={playlist}
-                    isOwner
-                    onEdit={(p) => setEditingPlaylist(p)}
-                    onDelete={(p) => setDeletingPlaylist(p)}
-                  />
-                ))}
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                  {playlists.map((playlist) => (
+                    <PlaylistCard
+                      key={playlist.playlistId}
+                      playlist={playlist}
+                      isOwner
+                      onEdit={(p) => setEditingPlaylist(p)}
+                      onDelete={(p) => setDeletingPlaylist(p)}
+                    />
+                  ))}
+                </div>
+
+                {/* Infinite Scroll Sentinel */}
+                <div ref={sentinelRef} className="h-4" />
+
+                {loadingMore && (
+                  <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#8a8a8a]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#9bf73c]" />
+                    Đang tải thêm danh sách phát...
+                  </div>
+                )}
+
+                {loadMoreError && (
+                  <div className="flex flex-col items-center gap-3 py-4 text-center">
+                    <p className="text-xs text-[#ff5c5c]">{loadMoreError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void loadNextPage()}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-[#9bf73c] text-[#1c1c1c] rounded-xl hover:bg-[#7ad81f] transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Tải lại trang tiếp theo
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

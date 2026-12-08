@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -101,6 +102,7 @@ export function CommentItem({
 
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
 
   const isAuthor = Boolean(user?.userId && user.userId === comment.authorId);
   const isVideoCreator = Boolean(
@@ -115,8 +117,12 @@ export function CommentItem({
   const canDelete =
     isAuthenticated && isVisible && (isAuthor || isVideoCreator || isModerator);
 
-  const authorLabel = formatAuthorLabel(comment.authorId);
+  const authorLabel =
+    comment.authorDisplayName?.trim() || formatAuthorLabel(comment.authorId);
   const authorInitial = authorLabel.charAt(0).toUpperCase();
+  const authorHref = comment.authorChannelHandle
+    ? `/channel/${encodeURIComponent(comment.authorChannelHandle)}`
+    : `/channel/${encodeURIComponent(comment.authorId)}`;
   const isEdited =
     comment.updatedAt &&
     comment.createdAt &&
@@ -288,17 +294,32 @@ export function CommentItem({
       }`}
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#525252] bg-[#1c1c1c] text-xs font-bold text-[#9bf73c]">
-          {authorInitial}
-        </div>
+        <Link href={authorHref} aria-label={authorLabel} className="shrink-0">
+          {comment.authorAvatarUrl && !avatarError ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={comment.authorAvatarUrl}
+              alt={authorLabel}
+              onError={() => setAvatarError(true)}
+              className="h-8 w-8 rounded-full border border-[#525252] bg-[#1c1c1c] object-cover transition-colors hover:border-[#9bf73c]"
+            />
+          ) : (
+            <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#525252] bg-[#1c1c1c] text-xs font-bold text-[#9bf73c] transition-colors hover:border-[#9bf73c]">
+              {authorInitial}
+            </div>
+          )}
+        </Link>
 
         <div className="min-w-0 flex-1 space-y-2">
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[#ececec]">
+              <Link
+                href={authorHref}
+                className="text-xs font-semibold text-[#ececec] transition-colors hover:text-[#9bf73c]"
+              >
                 {authorLabel}
-              </span>
+              </Link>
               {isAuthor && (
                 <span className="rounded-full border border-[#9bf73c]/40 bg-[#1c1c1c] px-2 py-0.5 text-[10px] font-medium text-[#9bf73c]">
                   You

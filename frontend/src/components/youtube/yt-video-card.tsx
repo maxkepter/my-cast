@@ -2,17 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Clock,
-  Film,
-  ListPlus,
-  MoreVertical,
-  Share2,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Clock, Film, ListPlus, MoreVertical, Share2 } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { AddToPlaylistModal } from "@/components/video/add-to-playlist-modal";
 import { videoService } from "@/services/video.service";
 import { RecommendedVideoItemRes } from "@/types/recommendation";
-import { YtVideo } from "./yt-mock-data";
 
 export function formatDurationSeconds(seconds?: number | null): string {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
@@ -85,45 +80,29 @@ export function getRecommendedChannelHref(
   return `/channel/${encodeURIComponent(ownerId)}`;
 }
 
-function isRecommendedVideo(
-  video: YtVideo | RecommendedVideoItemRes,
-): video is RecommendedVideoItemRes {
-  return "videoId" in video;
-}
-
 interface YtVideoCardProps {
-  video: YtVideo | RecommendedVideoItemRes;
+  video: RecommendedVideoItemRes;
 }
 
 export function YtVideoCard({ video }: YtVideoCardProps) {
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
+  const [isPlaylistModalOpen, setIsPlaylistModalOpen] = useState(false);
   const [thumbError, setThumbError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
-  const isRec = isRecommendedVideo(video);
-  const videoId = isRec ? video.videoId : video.id;
+  const videoId = video.videoId;
   const title = video.title;
-  const thumbnailUrl = isRec
-    ? videoService.resolveMediaUrl(video.thumbnail)
-    : video.thumbnail;
-  const durationLabel = isRec
-    ? formatDurationSeconds(video.durationSeconds)
-    : video.duration;
-  const channelName = isRec
-    ? video.channel?.name || "Kênh MyCast"
-    : video.channelName;
-  const channelAvatarUrl = isRec
-    ? videoService.resolveMediaUrl(video.channel?.avatarUrl)
-    : video.channelAvatar;
-  const channelHref = isRec
-    ? getRecommendedChannelHref(video)
-    : `/channel/${encodeURIComponent(video.channelName)}`;
-  const viewsLabel = isRec ? formatViewCount(video.views) : video.views;
-  const timestampLabel = isRec
-    ? formatRelativeTimeVi(video.createdAt)
-    : video.timestamp;
-  const badge = isRec ? undefined : video.badge;
-  const verified = isRec ? false : video.verified;
+  const thumbnailUrl = videoService.resolveMediaUrl(video.thumbnail);
+  const durationLabel = formatDurationSeconds(video.durationSeconds);
+  const channelName = video.channel?.name || "Kênh MyCast";
+  const channelAvatarUrl = videoService.resolveMediaUrl(
+    video.channel?.avatarUrl,
+  );
+  const channelHref = getRecommendedChannelHref(video);
+  const viewsLabel = formatViewCount(video.views);
+  const timestampLabel = formatRelativeTimeVi(video.createdAt);
 
   const handleShare = () => {
     setShowMenu(false);
@@ -131,6 +110,15 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
       const shareUrl = `${window.location.origin}/watch/${videoId}`;
       void navigator.clipboard.writeText(shareUrl).catch(() => undefined);
     }
+  };
+
+  const handleOpenPlaylistModal = () => {
+    setShowMenu(false);
+    if (!isAuthenticated) {
+      router.push("/login");
+      return;
+    }
+    setIsPlaylistModalOpen(true);
   };
 
   return (
@@ -155,24 +143,12 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
           </div>
         )}
 
-        {/* Badge góc trên (4K hoặc MỚI) */}
-        {badge && badge !== "LIVE" && (
-          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#141414]/80 text-[#9bf73c] border border-[#9bf73c]/30 backdrop-blur-sm">
-            {badge}
-          </span>
-        )}
-
-        {/* Badge thời lượng hoặc LIVE ở góc dưới phải */}
-        {badge === "LIVE" ? (
-          <div className="absolute bottom-2 right-2 flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#ff5c5c] text-[#ececec] text-[11px] font-bold shadow-md">
-            <span className="w-2 h-2 rounded-full bg-[#ececec] animate-pulse" />
-            <span>TRỰC TIẾP</span>
-          </div>
-        ) : durationLabel ? (
+        {/* Badge thời lượng ở góc dưới phải */}
+        {durationLabel && (
           <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/85 text-[#ececec] text-xs font-semibold backdrop-blur-sm font-mono">
             {durationLabel}
           </span>
-        ) : null}
+        )}
 
         {/* Hover overlay preview line */}
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#9bf73c] scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-200" />
@@ -212,9 +188,6 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
             >
               {channelName}
             </Link>
-            {verified && (
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#8a8a8a] shrink-0" />
-            )}
           </div>
 
           <div className="flex items-center gap-1.5 text-xs text-[#8a8a8a] mt-0.5">
@@ -250,14 +223,14 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
                 <Clock className="w-4 h-4 text-[#8a8a8a]" />
                 <span>Xem ngay</span>
               </Link>
-              <Link
-                href="/playlists"
-                onClick={() => setShowMenu(false)}
-                className="w-full text-left px-4 py-2 hover:bg-[#3d3d3d] flex items-center gap-2.5"
+              <button
+                type="button"
+                onClick={handleOpenPlaylistModal}
+                className="w-full text-left px-4 py-2 hover:bg-[#3d3d3d] flex items-center gap-2.5 cursor-pointer"
               >
                 <ListPlus className="w-4 h-4 text-[#8a8a8a]" />
                 <span>Danh sách phát</span>
-              </Link>
+              </button>
               <button
                 type="button"
                 onClick={handleShare}
@@ -270,6 +243,12 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
           )}
         </div>
       </div>
+
+      <AddToPlaylistModal
+        videoId={videoId}
+        isOpen={isPlaylistModalOpen}
+        onClose={() => setIsPlaylistModalOpen(false)}
+      />
     </div>
   );
 }
