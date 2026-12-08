@@ -214,7 +214,7 @@ export function DiscussionForum({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={3}
                 aria-label="Write a comment"
-                className="w-full resize-none rounded-xl border border-[#525252] bg-[#1a1a1a] p-3 text-sm text-[#ececec] placeholder-[#8a8a8a] transition-colors focus:border-[#9bf73c] focus:outline-none"
+                className="w-full resize-none rounded-xl border border-[#525252] bg-[#1c1c1c] p-3 text-sm text-[#ececec] placeholder-[#8a8a8a] transition-colors focus:border-[#9bf73c] focus:outline-none"
               />
               {submitError && (
                 <div

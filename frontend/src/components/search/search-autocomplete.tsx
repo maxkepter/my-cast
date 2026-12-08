@@ -8,9 +8,10 @@ import {
   ListVideo,
   Loader2,
   Search,
-  Tv,
   X,
 } from "lucide-react";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
+import { MediaImage } from "@/components/ui/media-image";
 import { SearchSuggestionItem, SearchSuggestionType } from "@/types/search";
 
 export const RECENT_SEARCHES_KEY = "mycast_recent_searches";
@@ -104,6 +105,7 @@ export function SearchAutocomplete({
 
   return (
     <div
+      id="yt-search-autocomplete"
       role="listbox"
       aria-label={isRecentMode ? "Lịch sử tìm kiếm gần đây" : "Gợi ý tìm kiếm"}
       className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-[#3d3d3d] bg-[#2d2d2d] shadow-2xl"
@@ -197,31 +199,29 @@ export function SearchAutocomplete({
                       }`}
                     >
                       {isChannel ? (
-                        item.thumbnailUrl ? (
-                          <img
-                            src={item.thumbnailUrl}
-                            alt={item.text}
-                            className="h-8 w-8 shrink-0 rounded-full border border-[#3d3d3d] object-cover bg-[#141414]"
-                          />
-                        ) : (
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#3d3d3d] bg-[#141414] text-[#8a8a8a]">
-                            <Tv className="h-4 w-4" />
-                          </div>
-                        )
-                      ) : item.thumbnailUrl ? (
-                        <img
+                        <ChannelAvatar
+                          src={item.thumbnailUrl}
+                          name={item.text}
+                          size="sm"
+                          className="border-[#3d3d3d]"
+                          imageClassName="bg-[#141414]"
+                          fallbackClassName="bg-[#141414]"
+                        />
+                      ) : (
+                        <MediaImage
                           src={item.thumbnailUrl}
                           alt={item.text}
                           className="h-[27px] w-12 shrink-0 rounded object-cover bg-[#141414]"
+                          fallback={
+                            <div className="flex h-[27px] w-12 shrink-0 items-center justify-center rounded bg-[#141414] text-[#8a8a8a]">
+                              {isPlaylist ? (
+                                <ListVideo className="h-4 w-4" />
+                              ) : (
+                                <Film className="h-4 w-4" />
+                              )}
+                            </div>
+                          }
                         />
-                      ) : (
-                        <div className="flex h-[27px] w-12 shrink-0 items-center justify-center rounded bg-[#141414] text-[#8a8a8a]">
-                          {isPlaylist ? (
-                            <ListVideo className="h-4 w-4" />
-                          ) : (
-                            <Film className="h-4 w-4" />
-                          )}
-                        </div>
                       )}
 
                       <div className="min-w-0 flex-1">

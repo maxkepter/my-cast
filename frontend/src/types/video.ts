@@ -100,3 +100,25 @@ export interface PaginatedLikedVideosRes {
   size: number;
   hasMore: boolean;
 }
+
+export interface AuthorVideoItem {
+  videoId: string;
+  authorId: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  views: number;
+  likesCount: number;
+  sharesCount: number;
+  durationSeconds: number | null;
+  createdAt: string;
+}
+
+export interface PaginatedAuthorVideosRes {
+  data: AuthorVideoItem[];
+  total: number;
+  req: {
+    page: number;
+    size: number;
+  };
+}

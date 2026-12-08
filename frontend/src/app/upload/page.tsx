@@ -6,14 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Loader2,
-  LogIn,
   RefreshCw,
   Settings,
   Upload,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { AuthRequiredCard } from "@/components/ui/state-cards";
 import { ChannelCustomizeForm } from "@/components/channel/channel-customize-form";
 import {
   UploadDropzone,
@@ -22,8 +21,8 @@ import {
 import {
   UploadMetadataDraft,
   UploadMetadataForm,
-  stripFileExtension,
 } from "@/components/video/upload-metadata-form";
+import { stripFileExtension } from "@/lib/format";
 import {
   UploadPipelineStep,
   UploadProgressTracker,
@@ -60,7 +59,6 @@ function UploadStudioContent() {
     searchParams.get("tab") === "channel" ? "channel" : "upload";
   const { user, isAuthenticated, isLoading } = useAuth();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
   const [prevQueryTab, setPrevQueryTab] = useState<StudioTab>(queryTab);
   const [studioTab, setStudioTab] = useState<StudioTab>(queryTab);
@@ -368,50 +366,34 @@ function UploadStudioContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)} />
-
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 overflow-y-auto py-8">
-          <div
-            className={`max-w-6xl mx-auto px-4 sm:px-6 space-y-6 transition-all duration-300 motion-reduce:transition-none ${
-              hasEntered
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-2"
-            }`}
-          >
-            {isLoading ? (
-              <div className="bg-[#2d2d2d] border border-[#525252] rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-center">
-                <Loader2
-                  className="w-7 h-7 text-[#9bf73c] animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-[#d4d4d4]">
-                  Đang kiểm tra phiên đăng nhập MyCast Studio...
-                </p>
-              </div>
-            ) : !isAuthenticated ? (
-              <div className="bg-[#2d2d2d] border border-[#525252] rounded-2xl p-8 max-w-lg mx-auto text-center space-y-4">
-                <h1 className="text-xl font-bold text-[#ececec]">
-                  Yêu cầu đăng nhập để tải video lên
-                </h1>
-                <p className="text-sm text-[#8a8a8a]">
-                  Đang chuyển hướng đến trang đăng nhập MyCast...
-                </p>
-                <Link
-                  href="/login?redirect=/upload"
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] active:bg-[#5aa616] text-[#1c1c1c] font-bold text-sm transition-all motion-reduce:transition-none"
-                >
-                  <LogIn
-                    className="w-4 h-4 text-[#1c1c1c]"
-                    aria-hidden="true"
-                  />
-                  <span>Đăng nhập ngay</span>
-                </Link>
-              </div>
-            ) : (
+    <AppShell
+      canvasVariant="dark"
+      mainClassName="flex-1 overflow-y-auto py-8"
+    >
+      <div
+        className={`max-w-6xl mx-auto px-4 sm:px-6 space-y-6 transition-all duration-300 motion-reduce:transition-none ${
+          hasEntered
+            ? "opacity-100 translate-y-0"
+            : "opacity-0 translate-y-2"
+        }`}
+      >
+        {isLoading ? (
+          <div className="bg-[#2d2d2d] border border-[#525252] rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-center">
+            <Loader2
+              className="w-7 h-7 text-[#9bf73c] animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <p className="text-sm text-[#d4d4d4]">
+              Đang kiểm tra phiên đăng nhập MyCast Studio...
+            </p>
+          </div>
+        ) : !isAuthenticated ? (
+          <AuthRequiredCard
+            title="Yêu cầu đăng nhập để tải video lên"
+            description="Đang chuyển hướng đến trang đăng nhập MyCast..."
+            loginHref="/login?redirect=/upload"
+          />
+        ) : (
               <>
                 {/* Top Navigation & Studio Header */}
                 <header className="space-y-3">
@@ -545,9 +527,7 @@ function UploadStudioContent() {
               </>
             )}
           </div>
-        </main>
-      </div>
-    </div>
+    </AppShell>
   );
 }
 

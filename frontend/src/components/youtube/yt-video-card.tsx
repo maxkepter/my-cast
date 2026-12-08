@@ -3,81 +3,32 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, Film, ListPlus, MoreVertical, Share2 } from "lucide-react";
+import { Clock, ListPlus, MoreVertical, Share2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
+import { MediaImage } from "@/components/ui/media-image";
 import { AddToPlaylistModal } from "@/components/video/add-to-playlist-modal";
+import { getChannelHref } from "@/lib/channel-utils";
+import {
+  formatDurationSeconds,
+  formatRelativeTimeVi,
+  formatViewCount,
+} from "@/lib/format";
 import { videoService } from "@/services/video.service";
 import { RecommendedVideoItemRes } from "@/types/recommendation";
 
-export function formatDurationSeconds(seconds?: number | null): string {
-  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
-    return "";
-  }
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  }
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-export function formatViewCount(views: number): string {
-  const safeViews = Number.isFinite(views) && views >= 0 ? views : 0;
-  if (safeViews >= 1_000_000) {
-    const val = (safeViews / 1_000_000).toFixed(1).replace(/\.0$/, "");
-    return `${val} Tr lượt xem`;
-  }
-  if (safeViews >= 1_000) {
-    const val = (safeViews / 1_000).toFixed(1).replace(/\.0$/, "");
-    return `${val}K lượt xem`;
-  }
-  return `${safeViews.toLocaleString("vi-VN")} lượt xem`;
-}
-
-export function formatRelativeTimeVi(isoDate?: string | null): string {
-  if (!isoDate) return "";
-  const timestamp = Date.parse(isoDate);
-  if (Number.isNaN(timestamp)) return "";
-
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSeconds < 60) return "Vừa xong";
-
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `${diffMinutes} phút trước`;
-
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays} ngày trước`;
-
-  const diffWeeks = Math.floor(diffDays / 7);
-  if (diffWeeks < 5) return `${diffWeeks} tuần trước`;
-
-  const diffMonths = Math.floor(diffDays / 30);
-  if (diffMonths < 12) return `${diffMonths} tháng trước`;
-
-  const diffYears = Math.floor(diffDays / 365);
-  return `${diffYears} năm trước`;
-}
-
-export function getChannelInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "MC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+// Temporary compatibility re-exports until T3/T4/T6 migrate imports to @/lib/format & @/lib/channel-utils
+export {
+  formatDurationSeconds,
+  formatRelativeTimeVi,
+  formatViewCount,
+} from "@/lib/format";
+export { getChannelInitials } from "@/lib/channel-utils";
 
 export function getRecommendedChannelHref(
   item: Pick<RecommendedVideoItemRes, "authorId" | "channel">,
 ): string {
-  if (item.channel?.handle) {
-    return `/channel/${encodeURIComponent(item.channel.handle)}`;
-  }
-  const ownerId = item.channel?.ownerId || item.authorId;
-  return `/channel/${encodeURIComponent(ownerId)}`;
+  return getChannelHref(item.channel, item.authorId);
 }
 
 interface YtVideoCardProps {
@@ -89,8 +40,6 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
   const { isAuthenticated } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
   const [isPlaylistModalOpen, setIsPlaylistModalOpen] = useState(false);
-  const [thumbError, setThumbError] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
 
   const videoId = video.videoId;
   const title = video.title;
@@ -128,20 +77,11 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
         href={`/watch/${videoId}`}
         className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#2d2d2d] border border-[#3d3d3d]"
       >
-        {thumbnailUrl && !thumbError ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbnailUrl}
-            alt={title}
-            onError={() => setThumbError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#2d2d2d] text-[#8a8a8a]">
-            <Film className="w-8 h-8" />
-          </div>
-        )}
+        <MediaImage
+          src={thumbnailUrl}
+          alt={title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
 
         {/* Badge thời lượng ở góc dưới phải */}
         {durationLabel && (
@@ -158,19 +98,13 @@ export function YtVideoCard({ video }: YtVideoCardProps) {
       <div className="flex gap-3 pt-3">
         {/* Avatar kênh */}
         <Link href={channelHref} className="shrink-0">
-          {channelAvatarUrl && !avatarError ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={channelAvatarUrl}
-              alt={channelName}
-              onError={() => setAvatarError(true)}
-              className="w-9 h-9 rounded-full object-cover border border-[#525252] hover:border-[#9bf73c] transition-colors bg-[#2d2d2d]"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-[#2d2d2d] border border-[#525252] hover:border-[#9bf73c] flex items-center justify-center text-xs font-bold text-[#9bf73c] transition-colors">
-              {getChannelInitials(channelName)}
-            </div>
-          )}
+          <ChannelAvatar
+            src={channelAvatarUrl}
+            name={channelName}
+            size="md"
+            imageClassName="hover:border-[#9bf73c] transition-colors"
+            fallbackClassName="hover:border-[#9bf73c] transition-colors"
+          />
         </Link>
 
         {/* Tiêu đề & Metadata */}

@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import { ThumbsUp } from "lucide-react";
+import { formatCompactCount } from "@/lib/format";
 import { videoService } from "@/services/video.service";
 
-interface VideoLikeButtonProps {
+export interface VideoLikeButtonProps {
   videoId: string;
   initialLiked?: boolean;
   initialLikesCount?: number;
@@ -51,24 +53,13 @@ export function VideoLikeButton({
       setIsLiked(res.isLiked);
       setLikesCount(res.totalLikes);
       onLikeChanged?.(res.isLiked, res.totalLikes);
-    } catch (error) {
+    } catch {
       // Rollback on failure
       setIsLiked(previousLiked);
       setLikesCount(previousCount);
-      console.error("Failed to toggle like:", error);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const formatCount = (count: number): string => {
-    if (count >= 1000000) {
-      return (count / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
-    }
-    if (count >= 1000) {
-      return (count / 1000).toFixed(1).replace(/\.0$/, "") + "k";
-    }
-    return count.toString();
   };
 
   return (
@@ -83,17 +74,14 @@ export function VideoLikeButton({
           : "border-[#525252] bg-[#2d2d2d] text-[#d4d4d4] hover:border-[#8a8a8a] hover:bg-[#3d3d3d]"
       } ${className}`}
     >
-      <svg
-        className={`w-5 h-5 transition-transform duration-200 ${isLiked ? "scale-110 fill-[#9bf73c]" : "fill-none stroke-current"}`}
-        viewBox="0 0 24 24"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
-      </svg>
+      <ThumbsUp
+        className={`w-5 h-5 transition-transform duration-200 ${
+          isLiked ? "scale-110 fill-[#9bf73c]" : ""
+        }`}
+        aria-hidden="true"
+      />
       <span className="text-sm font-semibold tracking-wide">
-        {formatCount(likesCount)}
+        {formatCompactCount(likesCount, "en")}
       </span>
     </button>
   );

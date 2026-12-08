@@ -9,6 +9,7 @@ import {
   Play,
   Trash2,
 } from "lucide-react";
+import { MediaImage } from "@/components/ui/media-image";
 import { videoService } from "@/services/video.service";
 import { PlaylistRes } from "@/types/playlist";
 
@@ -63,11 +64,11 @@ export function PlaylistCard({
         <div className="relative aspect-video w-full overflow-hidden bg-[#141414]">
           <div className="absolute top-0 inset-x-2 h-2 bg-[#3d3d3d]/50 rounded-t-xl -translate-y-1 opacity-70 group-hover:-translate-y-2 transition-transform duration-300" />
 
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <MediaImage
             src={thumbnail}
             alt={playlist.playlistName}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fallbackClassName="w-full h-full flex items-center justify-center bg-[#141414] text-[#8a8a8a]"
           />
 
           {/* Video count overlay sidebar on right edge */}

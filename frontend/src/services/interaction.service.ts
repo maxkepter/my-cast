@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client";
+import { extractApiErrorMessage } from "../lib/http-error";
 import {
   BlockStatusRes,
   BlockUserReq,
@@ -10,75 +11,18 @@ import {
   UpdateCommentReq,
 } from "@/types/interaction";
 
-interface HttpErrorShape {
-  response?: {
-    status?: number;
-    data?: {
-      code?: string;
-      message?: string | string[];
-    };
-  };
-  message?: string;
-}
-
-function formatBackendMessage(
-  message: string | string[] | undefined,
-): string | null {
-  if (Array.isArray(message) && message.length > 0) {
-    return message.join(", ");
-  }
-  if (typeof message === "string" && message.trim().length > 0) {
-    return message;
-  }
-  return null;
-}
-
 export function getInteractionErrorMessage(error: unknown): string {
-  if (!error) {
-    return "An unexpected error occurred.";
-  }
-
-  const err = error as HttpErrorShape;
-  const status = err.response?.status;
-  const backendMessage = formatBackendMessage(err.response?.data?.message);
-
-  if (status === 400) {
-    return (
-      backendMessage ??
-      "Invalid request. Please check your input and try again."
-    );
-  }
-
-  if (status === 401) {
-    return backendMessage ?? "Please sign in to perform this action.";
-  }
-
-  if (status === 403) {
-    return (
-      backendMessage ?? "You do not have permission to perform this action."
-    );
-  }
-
-  if (status === 404) {
-    return backendMessage ?? "The requested resource was not found.";
-  }
-
-  if (status === 429) {
-    return (
-      backendMessage ??
-      "You have already reported this content recently. Please try again later."
-    );
-  }
-
-  if (backendMessage) {
-    return backendMessage;
-  }
-
-  if (typeof err.message === "string" && err.message.trim().length > 0) {
-    return err.message;
-  }
-
-  return "An unexpected error occurred while processing your request.";
+  return extractApiErrorMessage(error, {
+    nullishFallback: "An unexpected error occurred.",
+    fallback: "An unexpected error occurred while processing your request.",
+    statusMessages: {
+      400: "Invalid request. Please check your input and try again.",
+      401: "Please sign in to perform this action.",
+      403: "You do not have permission to perform this action.",
+      404: "The requested resource was not found.",
+      429: "You have already reported this content recently. Please try again later.",
+    },
+  });
 }
 
 export class InteractionService implements InteractionServiceContract {

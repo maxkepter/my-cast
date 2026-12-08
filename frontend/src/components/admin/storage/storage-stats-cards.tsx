@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { CheckCircle2, Database, Server, Zap } from "lucide-react";
 import { StorageNode } from "@/types/storage-admin";
 import { formatBytes } from "@/services/storage-admin.service";
 
@@ -66,18 +67,7 @@ export function StorageStatsCards({
             Tổng số Node
           </span>
           <div className="w-8 h-8 rounded-lg bg-[#3d3d3d] flex items-center justify-center text-[#ececec]">
-            <svg
-              className="w-4 h-4 text-[#9bf73c]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <rect x="2" y="3" width="20" height="6" rx="2" strokeWidth="2" />
-              <rect x="2" y="11" width="20" height="6" rx="2" strokeWidth="2" />
-              <rect x="2" y="19" width="20" height="4" rx="1" strokeWidth="2" />
-              <circle cx="6" cy="6" r="1" fill="currentColor" />
-              <circle cx="6" cy="14" r="1" fill="currentColor" />
-            </svg>
+            <Server className="w-4 h-4 text-[#9bf73c]" aria-hidden="true" />
           </div>
         </div>
         <div className="flex items-baseline gap-2">
@@ -98,19 +88,7 @@ export function StorageStatsCards({
             Trạng thái Sức khỏe
           </span>
           <div className="w-8 h-8 rounded-lg bg-[#3d3d3d] flex items-center justify-center">
-            <svg
-              className="w-4 h-4 text-[#9bf73c]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
+            <Zap className="w-4 h-4 text-[#9bf73c]" aria-hidden="true" />
           </div>
         </div>
         <div className="flex items-baseline gap-2">
@@ -139,20 +117,10 @@ export function StorageStatsCards({
             Đang hoạt động (Active)
           </span>
           <div className="w-8 h-8 rounded-lg bg-[#3d3d3d] flex items-center justify-center">
-            <svg
+            <CheckCircle2
               className="w-4 h-4 text-[#3cc8f7]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <circle cx="12" cy="12" r="9" strokeWidth="2" />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M9 12l2 2 4-4"
-              />
-            </svg>
+              aria-hidden="true"
+            />
           </div>
         </div>
         <div className="flex items-baseline gap-2">
@@ -175,19 +143,7 @@ export function StorageStatsCards({
             Dung lượng Cụm
           </span>
           <div className="w-8 h-8 rounded-lg bg-[#3d3d3d] flex items-center justify-center">
-            <svg
-              className="w-4 h-4 text-[#9bf73c]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 7v10c0 2 3.5 3 8 3s8-1 8-3V7M4 7c0 2 3.5 3 8 3s8-1 8-3M4 7c0-2 3.5-3 8-3s8 1 8 3m0 5c0 2-3.5 3-8 3s-8-1-8-3"
-              />
-            </svg>
+            <Database className="w-4 h-4 text-[#9bf73c]" aria-hidden="true" />
           </div>
         </div>
         <div className="flex items-baseline justify-between mb-1">

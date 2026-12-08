@@ -1,32 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
 import { videoService } from "@/services/video.service";
 import { SharePlatform } from "@/types/video";
 
-interface VideoShareModalProps {
+export interface VideoShareModalProps {
   videoId: string;
   isOpen: boolean;
   onClose: () => void;
   videoTitle?: string;
 }
 
-export function VideoShareModal({
+function VideoShareModalContent({
   videoId,
-  isOpen,
   onClose,
   videoTitle = "Video MyCast",
-}: VideoShareModalProps) {
+}: Omit<VideoShareModalProps, "isOpen">) {
   const [activeTab, setActiveTab] = useState<"link" | "embed">("link");
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [embedCode, setEmbedCode] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!isOpen) return;
-
     let isMounted = true;
 
     videoService
@@ -36,8 +35,8 @@ export function VideoShareModal({
         setShareUrl(res.shareUrl);
         setEmbedCode(res.embedCode);
       })
-      .catch((err) => {
-        console.error("Failed to get share info:", err);
+      .catch(() => {
+        if (!isMounted) return;
         const origin =
           typeof window !== "undefined"
             ? window.location.origin
@@ -54,9 +53,7 @@ export function VideoShareModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, videoId]);
-
-  if (!isOpen) return null;
+  }, [videoId]);
 
   const handleCopyLink = async () => {
     try {
@@ -100,43 +97,20 @@ export function VideoShareModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-      <div
-        className="w-full max-w-md bg-[#2d2d2d] border border-[#525252] rounded-2xl p-6 shadow-2xl relative text-[#ececec] animate-in fade-in duration-200"
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">Chia sẻ video</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
-            aria-label="Đóng"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
-
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title="Chia sẻ video"
+      ariaLabel="Chia sẻ video"
+      size="md"
+    >
+      <div className="space-y-4">
         {/* Tab switch */}
-        <div className="flex gap-2 mt-4 p-1 bg-[#1c1c1c] rounded-xl border border-[#3d3d3d]">
+        <div className="flex gap-2 p-1 bg-[#1c1c1c] rounded-xl border border-[#3d3d3d]">
           <button
             type="button"
             onClick={() => setActiveTab("link")}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               activeTab === "link"
                 ? "bg-[#9bf73c] text-[#1c1c1c]"
                 : "text-[#8a8a8a] hover:text-[#ececec]"
@@ -147,7 +121,7 @@ export function VideoShareModal({
           <button
             type="button"
             onClick={() => setActiveTab("embed")}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               activeTab === "embed"
                 ? "bg-[#9bf73c] text-[#1c1c1c]"
                 : "text-[#8a8a8a] hover:text-[#ececec]"
@@ -159,7 +133,7 @@ export function VideoShareModal({
 
         {/* Tab content */}
         {activeTab === "link" ? (
-          <div className="mt-4 space-y-4">
+          <div className="space-y-4">
             <div className="flex items-center gap-2 p-2 bg-[#1c1c1c] border border-[#525252] rounded-xl">
               <input
                 type="text"
@@ -170,7 +144,7 @@ export function VideoShareModal({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 shrink-0 ${
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
                   copiedLink
                     ? "bg-[#9bf73c] text-[#1c1c1c]"
                     : "bg-[#3d3d3d] text-[#ececec] hover:bg-[#525252]"
@@ -178,17 +152,7 @@ export function VideoShareModal({
               >
                 {copiedLink ? (
                   <>
-                    <svg
-                      className="w-3.5 h-3.5"
-                      viewBox="0 0 20 20"
-                      fill="currentColor"
-                    >
-                      <path
-                        fillRule="evenodd"
-                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Đã sao chép
                   </>
                 ) : (
@@ -208,7 +172,11 @@ export function VideoShareModal({
                   onClick={() => handleShareSocial("FACEBOOK")}
                   className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-[#1877f2]/10 hover:bg-[#1877f2]/20 text-[#1877f2] border border-[#1877f2]/30 rounded-xl text-xs font-semibold transition-all cursor-pointer"
                 >
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                  <svg
+                    className="w-4 h-4 fill-current"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                   </svg>
                   Facebook
@@ -218,7 +186,11 @@ export function VideoShareModal({
                   onClick={() => handleShareSocial("TWITTER")}
                   className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-white/10 hover:bg-white/20 text-[#ececec] border border-[#525252] rounded-xl text-xs font-semibold transition-all cursor-pointer"
                 >
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                  <svg
+                    className="w-4 h-4 fill-current"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                   </svg>
                   X (Twitter)
@@ -227,7 +199,7 @@ export function VideoShareModal({
             </div>
           </div>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             <textarea
               readOnly
               rows={4}
@@ -245,17 +217,7 @@ export function VideoShareModal({
             >
               {copiedEmbed ? (
                 <>
-                  <svg
-                    className="w-4 h-4"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
+                  <Check className="w-4 h-4" aria-hidden="true" />
                   Đã sao chép mã nhúng
                 </>
               ) : (
@@ -265,6 +227,24 @@ export function VideoShareModal({
           </div>
         )}
       </div>
-    </div>
+    </Modal>
+  );
+}
+
+export function VideoShareModal({
+  videoId,
+  isOpen,
+  onClose,
+  videoTitle,
+}: VideoShareModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <VideoShareModalContent
+      key={videoId}
+      videoId={videoId}
+      onClose={onClose}
+      videoTitle={videoTitle}
+    />
   );
 }

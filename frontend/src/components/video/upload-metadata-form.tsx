@@ -11,6 +11,7 @@ import {
   Lock,
   X,
 } from "lucide-react";
+import { formatBytes, stripFileExtension } from "@/lib/format";
 import { VideoVisibility } from "@/types/video";
 import {
   MAX_THUMBNAIL_FILE_SIZE_BYTES,
@@ -72,22 +73,10 @@ const VISIBILITY_OPTIONS: VisibilityOption[] = [
   },
 ];
 
-export function stripFileExtension(fileName: string): string {
-  const lastDot = fileName.lastIndexOf(".");
-  if (lastDot <= 0) {
-    return fileName;
-  }
-  return fileName.slice(0, lastDot);
-}
+export { stripFileExtension };
 
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatBytes(bytes, 1);
 }
 
 export function UploadMetadataForm({

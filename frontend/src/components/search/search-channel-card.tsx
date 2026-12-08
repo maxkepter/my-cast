@@ -2,21 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { Users } from "lucide-react";
 import { SubscribeButton } from "@/components/channel/subscribe-button";
-import { getChannelInitials } from "@/components/youtube/yt-video-card";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
+import { formatCompactCount } from "@/lib/format";
 import { SearchChannelItem } from "@/types/search";
-
-function formatFollowersCount(count: number): string {
-  const safe = Number.isFinite(count) && count >= 0 ? count : 0;
-  if (safe >= 1_000_000) {
-    return `${(safe / 1_000_000).toFixed(1).replace(/\.0$/, "")} Tr`;
-  }
-  if (safe >= 1_000) {
-    return `${(safe / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
-  }
-  return safe.toLocaleString("vi-VN");
-}
 
 export interface SearchChannelCardProps {
   channel: SearchChannelItem;
@@ -36,21 +25,13 @@ export function SearchChannelCard({ channel }: SearchChannelCardProps) {
         href={channelHref}
         className="flex shrink-0 items-center justify-start sm:w-80 sm:justify-center"
       >
-        {channel.avatarUrl ? (
-          <img
-            src={channel.avatarUrl}
-            alt={channel.name}
-            className="h-14 w-14 rounded-full border border-[#3d3d3d] bg-[#2d2d2d] object-cover sm:h-24 sm:w-24"
-          />
-        ) : (
-          <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#3d3d3d] bg-[#141414] text-base font-bold text-[#9bf73c] sm:h-24 sm:w-24 sm:text-xl">
-            {channel.name ? (
-              getChannelInitials(channel.name)
-            ) : (
-              <Users className="h-6 w-6" />
-            )}
-          </div>
-        )}
+        <ChannelAvatar
+          src={channel.avatarUrl}
+          name={channel.name || "MyCast"}
+          size="xl"
+          className="border-[#3d3d3d] sm:h-24 sm:w-24"
+          fallbackClassName="bg-[#141414] sm:text-xl"
+        />
       </Link>
 
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -61,7 +42,7 @@ export function SearchChannelCard({ channel }: SearchChannelCardProps) {
           {channel.name}
         </Link>
         <p className="text-xs font-medium text-[#8a8a8a]">
-          {normalizedHandle} • {formatFollowersCount(channel.followersCount)}{" "}
+          {normalizedHandle} • {formatCompactCount(channel.followersCount)}{" "}
           người đăng ký • {channel.totalVideos.toLocaleString("vi-VN")} video
         </p>
         {channel.bio && (

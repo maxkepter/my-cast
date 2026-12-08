@@ -1,22 +1,25 @@
 "use client";
 
 import React, { useState } from "react";
-import { videoService } from "@/services/video.service";
+import { Modal } from "@/components/ui/modal";
+import {
+  extractVideoErrorMessage,
+  videoService,
+} from "@/services/video.service";
 import { UpdateVideoReq, VideoRes, VideoVisibility } from "@/types/video";
 
-interface EditVideoModalProps {
+export interface EditVideoModalProps {
   video: VideoRes;
   isOpen: boolean;
   onClose: () => void;
   onUpdated?: (updated: VideoRes) => void;
 }
 
-export function EditVideoModal({
+function EditVideoModalContent({
   video,
-  isOpen,
   onClose,
   onUpdated,
-}: EditVideoModalProps) {
+}: Omit<EditVideoModalProps, "isOpen">) {
   const [title, setTitle] = useState(video.title);
   const [description, setDescription] = useState(video.description || "");
   const [visibility, setVisibility] = useState<VideoVisibility>(
@@ -30,26 +33,8 @@ export function EditVideoModal({
       ? new Date(video.config.scheduledAt).toISOString().slice(0, 16)
       : "",
   );
-  const [prevVideoId, setPrevVideoId] = useState(video.videoId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Sync state without effect cascading render
-  if (prevVideoId !== video.videoId) {
-    setPrevVideoId(video.videoId);
-    setTitle(video.title);
-    setDescription(video.description || "");
-    setVisibility(video.config?.visibility || "PUBLIC");
-    setAllowComments(video.config?.allowComments ?? true);
-    setScheduleAt(
-      video.config?.scheduledAt
-        ? new Date(video.config.scheduledAt).toISOString().slice(0, 16)
-        : "",
-    );
-    setError(null);
-  }
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,56 +66,32 @@ export function EditVideoModal({
       onUpdated?.(updated);
       onClose();
     } catch (err: unknown) {
-      console.error("Failed to update video:", err);
-      const msg =
-        err instanceof Error ? err.message : "Cập nhật video thất bại";
-      setError(msg);
+      setError(extractVideoErrorMessage(err, "Cập nhật video thất bại"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-      <div
-        className="w-full max-w-lg bg-[#2d2d2d] border border-[#525252] rounded-2xl p-6 shadow-2xl relative text-[#ececec] animate-in fade-in duration-200"
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">
-            Chỉnh sửa chi tiết video
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
-            aria-label="Đóng"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
-
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title="Chỉnh sửa chi tiết video"
+      ariaLabel="Chỉnh sửa chi tiết video"
+      size="lg"
+      closeDisabled={submitting}
+    >
+      <div className="space-y-4">
         {error && (
-          <div className="mt-4 p-3 bg-[#ff5c5c]/10 border border-[#ff5c5c]/30 rounded-xl text-xs text-[#ff5c5c]">
+          <div
+            role="alert"
+            className="p-3 bg-[#ff5c5c]/10 border border-[#ff5c5c]/30 rounded-xl text-xs text-[#ff5c5c]"
+          >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* Title */}
           <div>
             <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">
@@ -212,7 +173,8 @@ export function EditVideoModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-[#8a8a8a] hover:text-[#ececec] rounded-xl hover:bg-[#3d3d3d] transition-all cursor-pointer"
+              disabled={submitting}
+              className="px-4 py-2 text-xs font-semibold text-[#8a8a8a] hover:text-[#ececec] rounded-xl hover:bg-[#3d3d3d] transition-all cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
@@ -226,6 +188,24 @@ export function EditVideoModal({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
+  );
+}
+
+export function EditVideoModal({
+  video,
+  isOpen,
+  onClose,
+  onUpdated,
+}: EditVideoModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <EditVideoModalContent
+      key={video.videoId}
+      video={video}
+      onClose={onClose}
+      onUpdated={onUpdated}
+    />
   );
 }

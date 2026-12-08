@@ -3,7 +3,6 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import axios from "axios";
 import {
   AlertCircle,
   Bookmark,
@@ -14,8 +13,8 @@ import {
   RotateCcw,
   Share2,
 } from "lucide-react";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
 import { HlsVideoPlayer } from "@/components/video/hls-video-player";
 import { VideoLikeButton } from "@/components/video/video-like-button";
 import { VideoShareModal } from "@/components/video/video-share-modal";
@@ -25,11 +24,12 @@ import { WatchRecommendationsSidebar } from "@/components/recommendation/watch-r
 import { DiscussionForum } from "@/components/discussion/discussion-forum";
 import { ReportModal } from "@/components/interaction/report-modal";
 import { SubscribeButton } from "@/components/channel/subscribe-button";
+import { resolveWatchChannel } from "@/lib/channel-utils";
+import { getHttpStatusCode } from "@/lib/http-error";
 import {
   extractVideoErrorMessage,
   videoService,
 } from "@/services/video.service";
-import { channelService } from "@/services/channel.service";
 import { WatchVideoRes } from "@/types/video";
 import { PlaylistRes } from "@/types/playlist";
 import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
@@ -37,13 +37,6 @@ import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
 interface WatchErrorState {
   status?: number;
   message: string;
-}
-
-function getChannelInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "MC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function WatchVideoFallback() {
@@ -70,7 +63,6 @@ function WatchVideoContent() {
     : (params?.id as string) || "";
   const listId = searchParams.get("list");
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [video, setVideo] = useState<WatchVideoRes | null>(null);
   const [channel, setChannel] = useState<ChannelDetailRes | null>(null);
   const [followersCount, setFollowersCount] = useState(0);
@@ -99,40 +91,13 @@ function WatchVideoContent() {
         if (!isMounted) return;
         setVideo(watched);
 
-        if (watched.channel) {
-          setChannel({
-            channelId: watched.channel.channelId,
-            ownerId: watched.channel.ownerId,
-            name: watched.channel.name,
-            handle: watched.channel.handle,
-            bio: "",
-            avatarUrl: watched.channel.avatarUrl,
-            bannerUrl: "",
-            stats: {
-              followersCount: watched.channel.followersCount,
-              videosCount: 0,
-            },
-            isFollowedByViewer: watched.channel.isFollowedByViewer,
-          });
-          setFollowersCount(watched.channel.followersCount);
-        } else {
-          try {
-            const channelInfo = await channelService.getChannel(
-              watched.authorId,
-            );
-            if (!isMounted) return;
-            setChannel(channelInfo);
-            setFollowersCount(channelInfo.stats.followersCount);
-          } catch {
-            if (!isMounted) return;
-            setChannel(null);
-          }
-        }
+        const resolvedChannel = await resolveWatchChannel(watched);
+        if (!isMounted) return;
+        setChannel(resolvedChannel);
+        setFollowersCount(resolvedChannel?.stats.followersCount ?? 0);
       } catch (err: unknown) {
         if (!isMounted) return;
-        const status = axios.isAxiosError(err)
-          ? err.response?.status
-          : undefined;
+        const status = getHttpStatusCode(err);
         let fallback = "Không thể tải video.";
         if (status === 403) {
           fallback =
@@ -244,16 +209,12 @@ function WatchVideoContent() {
       : "/";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
-
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <AppShell
+      canvasVariant="deep"
+      defaultSidebarCollapsed
+      mainClassName="flex-1 overflow-y-auto p-4 sm:p-6"
+    >
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Main Column (8 cols) */}
             <div className="lg:col-span-8 space-y-5">
               {loading ? (
@@ -331,20 +292,13 @@ function WatchVideoContent() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#525252]">
                         {/* Channel Info */}
                         <div className="flex items-center gap-3">
-                          <Link
-                            href={authorHandleHref}
-                            className="w-10 h-10 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center font-bold text-xs text-[#9bf73c] shrink-0 overflow-hidden"
-                          >
-                            {channel?.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={channel.avatarUrl}
-                                alt={authorDisplayName}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              getChannelInitials(authorDisplayName)
-                            )}
+                          <Link href={authorHandleHref} className="shrink-0">
+                            <ChannelAvatar
+                              src={channel?.avatarUrl}
+                              name={authorDisplayName}
+                              size="lg"
+                              fallbackClassName="bg-[#1c1c1c]"
+                            />
                           </Link>
                           <div>
                             <Link
@@ -498,10 +452,8 @@ function WatchVideoContent() {
                 <WatchRecommendationsSidebar videoId={videoId} />
               )}
             </div>
-          </div>
-        </main>
       </div>
-    </div>
+    </AppShell>
   );
 }
 

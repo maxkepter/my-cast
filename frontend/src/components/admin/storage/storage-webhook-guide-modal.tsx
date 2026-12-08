@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
 import { StorageNode } from "@/types/storage-admin";
 import { getStorageNodeWebhookUrl } from "@/services/storage-admin.service";
 
@@ -93,45 +95,14 @@ export default {
 };`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
-      <div
-        className="w-full max-w-2xl max-h-[90vh] bg-[#2d2d2d] border border-[#525252]/60 rounded-2xl shadow-2xl flex flex-col text-[#ececec] overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#525252]/60 bg-[#1c1c1c]">
-          <div>
-            <div className="flex items-center gap-2 mb-0.5">
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#9bf73c]/10 text-[#9bf73c] border border-[#9bf73c]/30">
-                Webhook Integration
-              </span>
-              <span className="text-xs text-[#8a8a8a]">Node: {node.name}</span>
-            </div>
-            <h3 className="text-lg font-bold text-[#ececec]">
-              Hướng Dẫn Cấu Hình Event Webhook
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] p-2 rounded-lg hover:bg-[#3d3d3d] transition-colors cursor-pointer"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
-
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Hướng Dẫn Cấu Hình Event Webhook"
+      subtitle={`Webhook Integration · Node: ${node.name}`}
+      size="2xl"
+    >
+      <div className="-m-6 flex flex-col max-h-[calc(90vh-5rem)] overflow-hidden">
         {/* Webhook URL Banner */}
         <div className="p-4 bg-[#141414] border-b border-[#525252]/40">
           <div className="flex items-center justify-between text-xs text-[#8a8a8a] mb-1.5">
@@ -154,36 +125,16 @@ export default {
             >
               {copiedKey === "main_url" ? (
                 <>
-                  <svg
+                  <Check
                     className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2.5"
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
+                    strokeWidth={2.5}
+                    aria-hidden="true"
+                  />
                   <span>Đã chép!</span>
                 </>
               ) : (
                 <>
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                    />
-                  </svg>
+                  <Copy className="w-4 h-4" aria-hidden="true" />
                   <span>Sao chép</span>
                 </>
               )}
@@ -486,6 +437,6 @@ export default {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,6 +1,11 @@
 import axios, { AxiosProgressEvent } from "axios";
 import { apiClient } from "@/lib/api-client";
 import {
+  extractApiErrorMessage,
+  getHttpStatusCode,
+  isCancelledError,
+} from "../lib/http-error";
+import {
   CompleteVideoUploadReq,
   CompleteVideoUploadRes,
   InitiateVideoUploadReq,
@@ -25,104 +30,40 @@ export class VideoUploadError extends Error {
   }
 }
 
-interface HttpErrorShape {
-  response?: {
-    status?: number;
-    data?: {
-      code?: string;
-      message?: string | string[];
-    };
-  };
-  code?: string;
-  name?: string;
-  message?: string;
-}
-
 export function isUploadCancelledError(error: unknown): boolean {
-  if (axios.isCancel(error)) {
-    return true;
-  }
-  const err = error as HttpErrorShape | null | undefined;
-  return (
-    err?.name === "CanceledError" ||
-    err?.name === "AbortError" ||
-    err?.code === "ERR_CANCELED"
-  );
+  return isCancelledError(error);
 }
 
 export function getVideoUploadErrorMessage(error: unknown): string {
-  if (!error) {
-    return "Đã xảy ra lỗi không xác định khi tải video lên.";
-  }
-
-  const err = error as HttpErrorShape;
-  const status = err.response?.status;
-  const backendMessage = err.response?.data?.message;
-
-  if (status === 413) {
-    return "Tệp video vượt quá dung lượng tối đa cho phép (100 MB).";
-  }
-
-  if (status === 415) {
-    return "Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.";
-  }
-
-  if (status === 507) {
-    return "Hệ thống lưu trữ hiện không khả dụng hoặc đã hết dung lượng. Vui lòng thử lại sau.";
-  }
-
-  if (status === 400) {
-    if (Array.isArray(backendMessage) && backendMessage.length > 0) {
-      return `Thông tin video không hợp lệ: ${backendMessage.join(", ")}`;
-    }
-    if (
-      typeof backendMessage === "string" &&
-      backendMessage.trim().length > 0
-    ) {
-      return backendMessage;
-    }
-    return "Thông tin video không hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.";
-  }
-
-  if (status === 401) {
-    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-  }
-
-  if (status === 403) {
-    return "Bạn không có quyền thực hiện thao tác tải lên cho video này.";
-  }
-
-  if (status === 404) {
-    return "Không tìm thấy phiên tải lên hoặc video được yêu cầu.";
-  }
-
-  if (status === 409) {
-    return "Video đang ở trạng thái không thể hoàn tất tải lên.";
-  }
-
-  if (Array.isArray(backendMessage) && backendMessage.length > 0) {
-    return backendMessage.join(", ");
-  }
-
-  if (typeof backendMessage === "string" && backendMessage.trim().length > 0) {
-    return backendMessage;
-  }
-
-  if (typeof err.message === "string" && err.message.trim().length > 0) {
-    return err.message;
-  }
-
-  return "Đã xảy ra lỗi khi kết nối với máy chủ tải lên.";
+  return extractApiErrorMessage(error, {
+    nullishFallback: "Đã xảy ra lỗi không xác định khi tải video lên.",
+    fallback: "Đã xảy ra lỗi khi kết nối với máy chủ tải lên.",
+    statusMessages: {
+      413: "Tệp video vượt quá dung lượng tối đa cho phép (100 MB).",
+      415: "Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.",
+      507: "Hệ thống lưu trữ hiện không khả dụng hoặc đã hết dung lượng. Vui lòng thử lại sau.",
+      400: "Thông tin video không hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.",
+      401: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      403: "Bạn không có quyền thực hiện thao tác tải lên cho video này.",
+      404: "Không tìm thấy phiên tải lên hoặc video được yêu cầu.",
+      409: "Video đang ở trạng thái không thể hoàn tất tải lên.",
+    },
+    preferStatusForCodes: [413, 415, 507, 401, 403, 404, 409],
+    badRequestArrayPrefix: "Thông tin video không hợp lệ: ",
+  });
 }
 
 function toVideoUploadError(error: unknown): VideoUploadError {
   if (error instanceof VideoUploadError) {
     return error;
   }
-  const err = error as HttpErrorShape | null | undefined;
+  const err = error as
+    | { response?: { data?: { code?: string } }; code?: string }
+    | null
+    | undefined;
   return new VideoUploadError(
     getVideoUploadErrorMessage(error),
-    err?.response?.status,
+    getHttpStatusCode(error),
     err?.response?.data?.code ?? err?.code,
   );
 }

@@ -4,21 +4,24 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  AlertCircle,
   CheckCircle2,
   ExternalLink,
   Film,
   Globe,
   ListVideo,
-  Loader2,
   Plus,
-  RotateCcw,
   Settings,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/ui/state-cards";
+import { normalizeChannelIdentifier } from "@/lib/channel-utils";
 import { YtVideoCard } from "@/components/youtube/yt-video-card";
 import { BlockUserButton } from "@/components/interaction/block-user-button";
 import { SubscribeButton } from "@/components/channel/subscribe-button";
@@ -47,34 +50,6 @@ const CHANNEL_TABS: Array<{ id: ChannelTab; label: string }> = [
   { id: "PLAYLISTS", label: "Danh sách phát" },
   { id: "ABOUT", label: "Giới thiệu" },
 ];
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function normalizeChannelIdentifier(rawHandle: string): string {
-  let decoded = rawHandle;
-  try {
-    decoded = decodeURIComponent(rawHandle);
-  } catch {
-    decoded = rawHandle;
-  }
-  const trimmed = decoded.trim();
-  if (
-    trimmed.startsWith("@") ||
-    UUID_REGEX.test(trimmed) ||
-    trimmed.startsWith("ch-")
-  ) {
-    return trimmed;
-  }
-  return `@${trimmed}`;
-}
-
-function getChannelInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "MC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function toChannelVideoCardItem(
   video: AuthorVideoItem,
@@ -112,7 +87,6 @@ export default function ChannelProfilePage() {
 
   const { user, isAuthenticated } = useAuth();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<ChannelTab>("HOME");
   const [channel, setChannel] = useState<ChannelDetailRes | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -276,67 +250,39 @@ export default function ChannelProfilePage() {
     : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
-
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-7xl mx-auto space-y-6">
-            {isLoading ? (
-              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-12 flex flex-col items-center justify-center gap-3 text-center">
-                <Loader2
-                  className="w-7 h-7 text-[#9bf73c] animate-spin"
-                  aria-hidden="true"
+    <AppShell
+      canvasVariant="deep"
+      mainClassName="flex-1 overflow-y-auto p-4 sm:p-6"
+    >
+      <div className="max-w-7xl mx-auto space-y-6">
+        {isLoading ? (
+          <LoadingState message="Đang tải thông tin kênh..." />
+        ) : errorMessage || !channel ? (
+          <div className="max-w-xl mx-auto space-y-4 text-center">
+            <ErrorState
+              title="Không thể tải kênh"
+              message={errorMessage || "Kênh không tồn tại hoặc đã bị ẩn."}
+              className="max-w-xl"
+            />
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] font-semibold text-sm transition-colors"
+            >
+              Về trang chủ
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Header Profile Kênh */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 pt-4 px-2">
+              <div className="flex items-end gap-4">
+                <ChannelAvatar
+                  src={channel.avatarUrl}
+                  name={channel.name}
+                  size="xl"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl! border-2 border-[#525252] shadow-2xl"
+                  fallbackClassName="text-2xl rounded-2xl!"
                 />
-                <p className="text-sm text-[#d4d4d4]">
-                  Đang tải thông tin kênh...
-                </p>
-              </div>
-            ) : errorMessage || !channel ? (
-              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-10 max-w-xl mx-auto text-center space-y-4">
-                <div className="mx-auto w-12 h-12 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center">
-                  <AlertCircle
-                    className="w-6 h-6 text-[#ff5c5c]"
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <h1 className="text-lg font-bold text-[#ececec]">
-                    Không thể tải kênh
-                  </h1>
-                  <p className="text-sm text-[#8a8a8a]">
-                    {errorMessage || "Kênh không tồn tại hoặc đã bị ẩn."}
-                  </p>
-                </div>
-                <Link
-                  href="/"
-                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] font-semibold text-sm transition-colors"
-                >
-                  Về trang chủ
-                </Link>
-              </div>
-            ) : (
-              <>
-                {/* Header Profile Kênh */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 pt-4 px-2">
-                  <div className="flex items-end gap-4">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#2d2d2d] border-2 border-[#525252] overflow-hidden shadow-2xl shrink-0 flex items-center justify-center">
-                      {channel.avatarUrl ? (
-                        <img
-                          src={channel.avatarUrl}
-                          alt={channel.name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-2xl font-bold text-[#9bf73c]">
-                          {getChannelInitials(channel.name)}
-                        </span>
-                      )}
-                    </div>
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <h1 className="text-xl sm:text-2xl font-bold text-[#ececec]">
@@ -476,43 +422,23 @@ export default function ChannelProfilePage() {
                       </div>
 
                       {videosLoading ? (
-                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
-                          <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
-                          <p className="text-xs text-[#8a8a8a]">
-                            Đang tải video của kênh...
-                          </p>
-                        </div>
+                        <LoadingState message="Đang tải video của kênh..." />
                       ) : videosError ? (
-                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#ff5c5c]/40 p-8 text-center space-y-3">
-                          <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
-                          <p className="text-xs text-[#8a8a8a]">
-                            {videosError}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setVideosReloadNonce((prev) => prev + 1)
-                            }
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Thử lại</span>
-                          </button>
-                        </div>
+                        <ErrorState
+                          compact
+                          title="Không thể tải video của kênh"
+                          message={videosError}
+                          onRetry={() =>
+                            setVideosReloadNonce((prev) => prev + 1)
+                          }
+                        />
                       ) : videos.length === 0 ? (
-                        <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-8 text-center space-y-2">
-                          <Film
-                            className="w-8 h-8 text-[#8a8a8a] mx-auto"
-                            aria-hidden="true"
-                          />
-                          <h4 className="text-sm font-semibold text-[#ececec]">
-                            Kênh chưa có video công khai
-                          </h4>
-                          <p className="text-xs text-[#8a8a8a]">
-                            Các video mới xuất bản của {channel.name} sẽ hiển
-                            thị tại đây.
-                          </p>
-                        </div>
+                        <EmptyState
+                          compact
+                          icon={<Film className="w-6 h-6" aria-hidden="true" />}
+                          title="Kênh chưa có video công khai"
+                          description={`Các video mới xuất bản của ${channel.name} sẽ hiển thị tại đây.`}
+                        />
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                           {videos.slice(0, 8).map((video) => (
@@ -535,42 +461,23 @@ export default function ChannelProfilePage() {
                     </h2>
 
                     {videosLoading ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
-                        <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
-                        <p className="text-xs text-[#8a8a8a]">
-                          Đang tải danh sách video...
-                        </p>
-                      </div>
+                      <LoadingState message="Đang tải danh sách video..." />
                     ) : videosError ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#ff5c5c]/40 p-8 text-center space-y-3">
-                        <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
-                        <p className="text-xs text-[#8a8a8a]">{videosError}</p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVideosReloadNonce((prev) => prev + 1)
-                          }
-                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Thử lại</span>
-                        </button>
-                      </div>
+                      <ErrorState
+                        compact
+                        title="Không thể tải danh sách video"
+                        message={videosError}
+                        onRetry={() =>
+                          setVideosReloadNonce((prev) => prev + 1)
+                        }
+                      />
                     ) : videos.length === 0 ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
-                        <Film
-                          className="w-9 h-9 text-[#8a8a8a] mx-auto"
-                          aria-hidden="true"
-                        />
-                        <div className="space-y-1">
-                          <h3 className="text-sm font-bold text-[#ececec]">
-                            Video của {channel.name}
-                          </h3>
-                          <p className="text-xs text-[#8a8a8a]">
-                            Chưa có video công khai nào được tải lên kênh này.
-                          </p>
-                        </div>
-                      </div>
+                      <EmptyState
+                        compact
+                        icon={<Film className="w-6 h-6" aria-hidden="true" />}
+                        title={`Video của ${channel.name}`}
+                        description="Chưa có video công khai nào được tải lên kênh này."
+                      />
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                         {videos.map((video) => (
@@ -604,36 +511,26 @@ export default function ChannelProfilePage() {
                     </div>
 
                     {playlistsLoading ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
-                        <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
-                        <p className="text-xs text-[#8a8a8a]">
-                          Đang tải danh sách phát...
-                        </p>
-                      </div>
+                      <LoadingState message="Đang tải danh sách phát..." />
                     ) : playlistsError ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-8 text-center space-y-2">
-                        <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
-                        <p className="text-xs text-[#8a8a8a]">
-                          {playlistsError}
-                        </p>
-                      </div>
+                      <ErrorState
+                        compact
+                        title="Không thể tải danh sách phát"
+                        message={playlistsError}
+                      />
                     ) : playlists.length === 0 ? (
-                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
-                        <ListVideo
-                          className="w-9 h-9 text-[#8a8a8a] mx-auto"
-                          aria-hidden="true"
-                        />
-                        <div className="space-y-1">
-                          <h3 className="text-sm font-bold text-[#ececec]">
-                            Danh sách phát
-                          </h3>
-                          <p className="text-xs text-[#8a8a8a]">
-                            {isOwner
-                              ? "Bạn chưa tạo danh sách phát nào trên kênh này."
-                              : "Kênh chưa tạo danh sách phát công khai nào."}
-                          </p>
-                        </div>
-                      </div>
+                      <EmptyState
+                        compact
+                        icon={
+                          <ListVideo className="w-6 h-6" aria-hidden="true" />
+                        }
+                        title="Danh sách phát"
+                        description={
+                          isOwner
+                            ? "Bạn chưa tạo danh sách phát nào trên kênh này."
+                            : "Kênh chưa tạo danh sách phát công khai nào."
+                        }
+                      />
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
                         {playlists.map((pl) => (
@@ -729,8 +626,6 @@ export default function ChannelProfilePage() {
                 )}
               </>
             )}
-          </div>
-        </main>
       </div>
 
       <CreatePlaylistDialog
@@ -762,6 +657,6 @@ export default function ChannelProfilePage() {
           )
         }
       />
-    </div>
+    </AppShell>
   );
 }

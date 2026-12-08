@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Flag, Loader2, X } from "lucide-react";
+import React, { useState } from "react";
+import { AlertCircle, CheckCircle2, Flag, Loader2 } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { getHttpStatusCode } from "@/lib/http-error";
 import {
   getInteractionErrorMessage,
   interactionService,
@@ -92,19 +94,6 @@ export function ReportModal({
     setPrevOpen(isOpen);
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSubmitting) {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
-
   if (!isOpen) {
     return null;
   }
@@ -129,8 +118,7 @@ export function ReportModal({
       });
       setSubmittedReport(result);
     } catch (error: unknown) {
-      const status = (error as { response?: { status?: number } })?.response
-        ?.status;
+      const status = getHttpStatusCode(error);
       setIsRateLimited(status === 429);
       setErrorMessage(getInteractionErrorMessage(error));
     } finally {
@@ -141,53 +129,20 @@ export function ReportModal({
   const targetTypeLabel = targetType === "VIDEO" ? "video" : "comment";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-      onClick={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="report-modal-title"
-        className="w-full max-w-lg rounded-2xl border border-[#525252] bg-[#2d2d2d] p-6 text-[#ececec]"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-5 flex items-start justify-between gap-4 border-b border-[#3d3d3d] pb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1c1c1c] border border-[#3d3d3d] text-[#9bf73c]">
-              <Flag className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h2
-                id="report-modal-title"
-                className="text-base font-semibold text-[#ececec]"
-              >
-                Report {targetTypeLabel}
-              </h2>
-              {targetLabel && (
-                <p className="mt-0.5 line-clamp-1 text-xs text-[#8a8a8a]">
-                  {targetLabel}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            aria-label="Close report dialog"
-            className="rounded-lg p-1.5 text-[#8a8a8a] transition-colors hover:bg-[#3d3d3d] hover:text-[#ececec] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Report ${targetTypeLabel}`}
+      subtitle={targetLabel}
+      size="lg"
+      closeDisabled={isSubmitting}
+      headerIcon={
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2d2d2d] border border-[#3d3d3d] text-[#9bf73c]">
+          <Flag className="h-4 w-4" aria-hidden="true" />
         </div>
-
-        {submittedReport ? (
+      }
+    >
+      {submittedReport ? (
           <div className="space-y-5">
             <div className="rounded-xl border border-[#9bf73c]/40 bg-[#1c1c1c] p-4">
               <div className="flex items-start gap-3">
@@ -268,7 +223,7 @@ export function ReportModal({
                       className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
                         isSelected
                           ? "border-[#9bf73c] bg-[#1c1c1c]"
-                          : "border-[#3d3d3d] bg-[#222222] hover:border-[#525252]"
+                          : "border-[#3d3d3d] bg-[#1c1c1c]/60 hover:border-[#525252]"
                       } ${isSubmitting ? "cursor-not-allowed opacity-60" : ""}`}
                     >
                       <input
@@ -342,7 +297,6 @@ export function ReportModal({
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

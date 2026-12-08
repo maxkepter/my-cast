@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { tokenService } from "@/lib/token";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, AUTH_EXPIRED_EVENT } from "@/lib/api-client";
 import { AuthRes, User } from "@/types/auth";
 
 interface AuthContextType {
@@ -40,7 +40,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         console.error("Failed to restore auth state", err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     });
 
@@ -54,12 +56,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const handleAuthExpired = () => {
+      tokenService.clearTokens();
+      setUser(null);
+      router.push("/login?expired=1");
+    };
+
     window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
     return () => {
       cancelled = true;
       window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
     };
-  }, []);
+  }, [router]);
 
   const loginWithGoogle = async (idToken: string): Promise<User> => {
     const response = await apiClient.post<AuthRes>("/auth/google", { idToken });

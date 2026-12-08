@@ -2,18 +2,16 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Film, RefreshCw } from "lucide-react";
+import { MediaImage } from "@/components/ui/media-image";
+import { EmptyState, ErrorState } from "@/components/ui/state-cards";
 import { useAuth } from "@/contexts/auth-context";
+import { formatDurationSeconds, formatViewCount } from "@/lib/format";
 import { videoService } from "@/services/video.service";
 import {
   extractRecommendationErrorMessage,
   recommendationService,
 } from "@/services/recommendation.service";
 import { RecommendedVideoItemRes } from "@/types/recommendation";
-import {
-  formatDurationSeconds,
-  formatViewCount,
-} from "@/components/youtube/yt-video-card";
 
 interface WatchRecommendationsSidebarProps {
   videoId: string;
@@ -24,7 +22,6 @@ interface SidebarItemCardProps {
 }
 
 function SidebarItemCard({ item }: SidebarItemCardProps) {
-  const [thumbError, setThumbError] = useState(false);
   const thumbnailUrl = videoService.resolveMediaUrl(item.thumbnail);
   const durationLabel = formatDurationSeconds(item.durationSeconds);
   const channelName = item.channel?.name || "Kênh MyCast";
@@ -36,20 +33,11 @@ function SidebarItemCard({ item }: SidebarItemCardProps) {
       className="flex gap-3 p-2 rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] hover:bg-[#2d2d2d] hover:border-[#525252] transition-colors group"
     >
       <div className="w-36 aspect-video rounded-lg overflow-hidden bg-[#2d2d2d] shrink-0 relative">
-        {thumbnailUrl && !thumbError ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbnailUrl}
-            alt={item.title}
-            onError={() => setThumbError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#2d2d2d] text-[#8a8a8a]">
-            <Film className="w-5 h-5" />
-          </div>
-        )}
+        <MediaImage
+          src={thumbnailUrl}
+          alt={item.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
 
         {durationLabel && (
           <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">
@@ -151,27 +139,13 @@ export function WatchRecommendationsSidebar({
           ))}
         </div>
       ) : errorMessage ? (
-        <div className="rounded-xl bg-[#2d2d2d] border border-[#525252] p-5 text-center space-y-3">
-          <div className="w-10 h-10 mx-auto rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center">
-            <AlertCircle className="w-5 h-5 text-[#ff5c5c]" />
-          </div>
-          <p className="text-xs text-[#d4d4d4]">{errorMessage}</p>
-          <button
-            type="button"
-            onClick={() => setReloadNonce((n) => n + 1)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Thử lại</span>
-          </button>
-        </div>
+        <ErrorState
+          compact
+          message={errorMessage}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
       ) : items.length === 0 ? (
-        <div className="rounded-xl bg-[#2d2d2d] border border-[#525252] p-5 text-center space-y-2">
-          <Film className="w-6 h-6 mx-auto text-[#8a8a8a]" />
-          <p className="text-xs text-[#8a8a8a]">
-            Chưa có video đề xuất phù hợp.
-          </p>
-        </div>
+        <EmptyState compact title="Chưa có video đề xuất phù hợp." />
       ) : (
         <div className="space-y-3">
           {items.map((item) => (

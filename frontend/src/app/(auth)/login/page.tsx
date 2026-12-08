@@ -3,9 +3,9 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoogleLogin, CredentialResponse } from "@react-oauth/google";
+import { AlertCircle, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { AxiosError } from "axios";
-import { ApiErrorResponse } from "@/types/auth";
+import { extractApiErrorMessage } from "@/lib/http-error";
 import Link from "next/link";
 
 function LoginForm() {
@@ -40,20 +40,16 @@ function LoginForm() {
       const redirectUrl = searchParams.get("redirect") || "/";
       router.replace(redirectUrl);
     } catch (err: unknown) {
-      if (err instanceof AxiosError && err.response?.data) {
-        const data = err.response.data as ApiErrorResponse;
-        if (Array.isArray(data.message)) {
-          setErrorMsg(data.message.join(", "));
-        } else if (data.message) {
-          setErrorMsg(data.message);
-        } else {
-          setErrorMsg("Đăng nhập Google thất bại. Vui lòng thử lại sau.");
-        }
-      } else {
-        setErrorMsg(
-          "Không thể kết nối đến máy chủ MyCast. Vui lòng kiểm tra lại đường truyền mạng.",
-        );
-      }
+      const hasResponseData = Boolean(
+        (err as { response?: { data?: unknown } } | null)?.response?.data,
+      );
+      setErrorMsg(
+        hasResponseData
+          ? extractApiErrorMessage(err, {
+              fallback: "Đăng nhập Google thất bại. Vui lòng thử lại sau.",
+            })
+          : "Không thể kết nối đến máy chủ MyCast. Vui lòng kiểm tra lại đường truyền mạng.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -85,19 +81,7 @@ function LoginForm() {
       {/* Cảnh báo phiên hết hạn */}
       {isExpired && (
         <div className="mb-6 rounded-2xl border border-[#f7c93c]/50 bg-[#f7c93c]/10 p-3.5 text-xs text-[#f7c93c] flex items-start gap-2.5">
-          <svg
-            className="w-4 h-4 shrink-0 mt-0.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-            />
-          </svg>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <span className="font-semibold">Phiên làm việc đã hết hạn.</span>
             <p className="text-[11px] text-[#f7c93c]/80 mt-0.5">
@@ -110,19 +94,7 @@ function LoginForm() {
       {/* Cảnh báo lỗi */}
       {errorMsg && (
         <div className="mb-6 rounded-2xl border border-[#ff5c5c]/50 bg-[#ff5c5c]/10 p-3.5 text-xs text-[#ff5c5c] flex items-start gap-2.5">
-          <svg
-            className="w-4 h-4 shrink-0 mt-0.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="leading-relaxed">{errorMsg}</div>
         </div>
       )}
@@ -159,13 +131,10 @@ function LoginForm() {
             </div>
 
             <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#8a8a8a]">
-              <svg
+              <ShieldCheck
                 className="w-3.5 h-3.5 text-[#9bf73c]"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
-              </svg>
+                aria-hidden="true"
+              />
               <span>Xác thực an toàn một chạm với Google OAuth 2.0</span>
             </div>
           </div>

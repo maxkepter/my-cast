@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Plus, RefreshCw, Search, X } from "lucide-react";
 
 interface StorageNodeFilterBarProps {
   search: string;
@@ -30,19 +31,7 @@ export function StorageNodeFilterBar({
       {/* Search Input */}
       <div className="relative flex-1 min-w-[240px] max-w-md">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#8a8a8a]">
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
+          <Search className="w-4 h-4" aria-hidden="true" />
         </div>
         <input
           type="text"
@@ -53,23 +42,13 @@ export function StorageNodeFilterBar({
         />
         {search && (
           <button
+            type="button"
             onClick={() => onSearchChange("")}
             className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[#8a8a8a] hover:text-[#ececec]"
             title="Xóa tìm kiếm"
+            aria-label="Xóa tìm kiếm"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -137,20 +116,12 @@ export function StorageNodeFilterBar({
           disabled={isRefreshing}
           className="p-2 bg-[#3d3d3d] hover:bg-[#525252] border border-[#525252] rounded-lg text-[#ececec] transition-colors disabled:opacity-50"
           title="Làm mới dữ liệu"
+          aria-label="Làm mới dữ liệu"
         >
-          <svg
+          <RefreshCw
             className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#9bf73c]" : ""}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-            />
-          </svg>
+            aria-hidden="true"
+          />
         </button>
 
         {/* + Thêm Storage Node mới CTA Button */}
@@ -159,19 +130,7 @@ export function StorageNodeFilterBar({
           onClick={onOpenCreateModal}
           className="inline-flex items-center gap-2 px-4 py-2 bg-[#9bf73c] hover:bg-[#b6fa6b] text-[#1c1c1c] text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
         >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2.5"
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
+          <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
           <span>Thêm Storage Node</span>
         </button>
       </div>
