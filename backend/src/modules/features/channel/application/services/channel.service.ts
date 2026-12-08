@@ -1,20 +1,33 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
+import {
+  USER_QUERY_CONTRACT,
+  UserQueryContract,
+} from '../../../user/contracts/user-query.contract';
 import {
   ChannelBasicInfo,
   ChannelQueryContract,
   ChannelSummary,
+  ChannelWatchSummary,
 } from '../../contracts/channel-query.contract';
+import {
+  ChannelSearchContract,
+  ChannelSearchParams,
+  SearchChannelCandidate,
+} from '../../contracts/channel-search.contract';
 import { Channel } from '../../domain/entities/channel.entity';
 import { ChannelFollower } from '../../domain/entities/channel-follower.entity';
 import { ChannelStatus } from '../../domain/enums/channel-status.enum';
+import { ChannelAvatarUpdatedEvent } from '../../domain/events/channel-avatar-updated.event';
 import { ChannelCreatedEvent } from '../../domain/events/channel-created.event';
 import { CreatorFollowedEvent } from '../../domain/events/creator-followed.event';
 import { CreatorUnfollowedEvent } from '../../domain/events/creator-unfollowed.event';
@@ -42,7 +55,8 @@ export class ChannelService
     ViewChannelUseCase,
     FollowCreatorUseCase,
     UnfollowCreatorUseCase,
-    ChannelQueryContract
+    ChannelQueryContract,
+    ChannelSearchContract
 {
   constructor(
     @InjectRepository(Channel)
@@ -51,6 +65,9 @@ export class ChannelService
     private readonly followerRepo: Repository<ChannelFollower>,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
+    @Optional()
+    @Inject(USER_QUERY_CONTRACT)
+    private readonly userQuery?: UserQueryContract,
   ) {}
 
   execute(
@@ -77,7 +94,10 @@ export class ChannelService
   async getMyChannel(ownerId: string): Promise<ChannelDetailResDto> {
     const channel = await this.channelRepo.findOne({ where: { ownerId } });
     if (!channel) {
-      throw new NotFoundException('Channel not found');
+      const provisioned = await this.createDefaultChannelForUser({
+        userId: ownerId,
+      });
+      return this.toDetailDto(provisioned, false);
     }
     return this.toDetailDto(channel, false);
   }
@@ -89,11 +109,21 @@ export class ChannelService
     const trimmed = identifier.trim();
     const isUuid = UUID_REGEX.test(trimmed);
 
-    const channel = isUuid
-      ? await this.channelRepo.findOne({ where: { channelId: trimmed } })
-      : await this.channelRepo.findOne({
-          where: { handle: ChannelHandle.format(trimmed) },
+    let channel: Channel | null = null;
+    if (isUuid) {
+      channel = await this.channelRepo.findOne({
+        where: { channelId: trimmed },
+      });
+      if (!channel) {
+        channel = await this.channelRepo.findOne({
+          where: { ownerId: trimmed },
         });
+      }
+    } else {
+      channel = await this.channelRepo.findOne({
+        where: { handle: ChannelHandle.format(trimmed) },
+      });
+    }
 
     if (!channel) {
       throw new NotFoundException('Channel not found');
@@ -145,6 +175,16 @@ export class ChannelService
     });
 
     const saved = await this.channelRepo.save(channel);
+    if (dto.avatarUrl !== undefined) {
+      this.eventEmitter.emit(
+        ChannelAvatarUpdatedEvent.EVENT_NAME,
+        new ChannelAvatarUpdatedEvent(
+          saved.ownerId,
+          saved.channelId,
+          saved.avatarUrl ?? '',
+        ),
+      );
+    }
     return this.toDetailDto(saved, false);
   }
 
@@ -297,6 +337,7 @@ export class ChannelService
     displayName?: string;
     userName?: string;
     email?: string;
+    avatarUrl?: string;
   }): Promise<Channel> {
     const existing = await this.channelRepo.findOne({
       where: { ownerId: params.userId },
@@ -316,10 +357,17 @@ export class ChannelService
       params.userId,
     );
 
+    let avatarUrl = params.avatarUrl;
+    if (avatarUrl === undefined && this.userQuery) {
+      const userSummary = await this.userQuery.getUserSummary(params.userId);
+      avatarUrl = userSummary?.avatar;
+    }
+
     const channel = Channel.create({
       ownerId: params.userId,
       name,
       handle,
+      avatarUrl,
     });
 
     const saved = await this.channelRepo.save(channel);
@@ -444,6 +492,158 @@ export class ChannelService
     }
 
     return this.toChannelSummary(channel);
+  }
+
+  async syncAvatarFromUser(ownerId: string, avatarUrl: string): Promise<void> {
+    if (!ownerId) {
+      return;
+    }
+    await this.channelRepo.update({ ownerId }, { avatarUrl });
+  }
+
+  async getChannelDetailByOwnerId(
+    ownerId: string,
+    viewerId?: string | null,
+  ): Promise<ChannelWatchSummary | null> {
+    if (!ownerId) {
+      return null;
+    }
+
+    const channel = await this.channelRepo.findOne({
+      where: {
+        ownerId,
+        status: ChannelStatus.ACTIVE,
+      },
+    });
+
+    if (!channel || channel.status !== ChannelStatus.ACTIVE) {
+      return null;
+    }
+
+    let isFollowedByViewer = false;
+    if (viewerId) {
+      const follow = await this.followerRepo.findOne({
+        where: { channelId: channel.channelId, followerId: viewerId },
+      });
+      isFollowedByViewer = Boolean(follow);
+    }
+
+    return {
+      ...this.toChannelSummary(channel),
+      followersCount: channel.followersCount ?? 0,
+      isFollowedByViewer,
+    };
+  }
+
+  async searchActiveChannels(
+    params: ChannelSearchParams,
+  ): Promise<SearchChannelCandidate[]> {
+    const trimmed = params.query?.trim() ?? '';
+    const tokens = Array.from(
+      new Set((params.tokens ?? []).map((t) => t.trim()).filter(Boolean)),
+    );
+    const limit = Math.trunc(params.limit ?? 0);
+
+    if (limit <= 0 || (!trimmed && tokens.length === 0)) {
+      return [];
+    }
+
+    const cleanQuery = trimmed.replace(/^@+/, '');
+    const pattern = `%${this.escapeLikePattern(trimmed)}%`;
+    const handleTarget = cleanQuery.length > 0 ? `@${cleanQuery}` : trimmed;
+    const handlePattern = `%${this.escapeLikePattern(handleTarget)}%`;
+
+    const qb = this.channelRepo
+      .createQueryBuilder('c')
+      .where('c.status = :activeStatus', {
+        activeStatus: ChannelStatus.ACTIVE,
+      })
+      .andWhere(
+        new Brackets((searchQb) => {
+          if (trimmed.length > 0) {
+            searchQb
+              .where("c.name ILIKE :pattern ESCAPE '\\'", { pattern })
+              .orWhere("c.handle ILIKE :handlePattern ESCAPE '\\'", {
+                handlePattern,
+              })
+              .orWhere("c.handle ILIKE :pattern ESCAPE '\\'", { pattern })
+              .orWhere("c.bio ILIKE :pattern ESCAPE '\\'", { pattern });
+          }
+
+          if (tokens.length > 0) {
+            const tokenBracket = new Brackets((tokenQb) => {
+              tokens.forEach((token, idx) => {
+                const tokenParam = `token_${idx}`;
+                const handleParam = `tokenHandle_${idx}`;
+                const tokenClean = token.replace(/^@+/, '');
+                const tokenPattern = `%${this.escapeLikePattern(token)}%`;
+                const tokenHandlePattern = `%${this.escapeLikePattern(
+                  tokenClean.length > 0 ? `@${tokenClean}` : token,
+                )}%`;
+                const clause = `(c.name ILIKE :${tokenParam} ESCAPE '\\' OR c.handle ILIKE :${handleParam} ESCAPE '\\' OR c.handle ILIKE :${tokenParam} ESCAPE '\\')`;
+
+                if (idx === 0) {
+                  tokenQb.where(clause, {
+                    [tokenParam]: tokenPattern,
+                    [handleParam]: tokenHandlePattern,
+                  });
+                } else {
+                  tokenQb.andWhere(clause, {
+                    [tokenParam]: tokenPattern,
+                    [handleParam]: tokenHandlePattern,
+                  });
+                }
+              });
+            });
+
+            if (trimmed.length > 0) {
+              searchQb.orWhere(tokenBracket);
+            } else {
+              searchQb.where(tokenBracket);
+            }
+          }
+        }),
+      )
+      .orderBy('c.followersCount', 'DESC')
+      .addOrderBy('c.totalViews', 'DESC')
+      .limit(limit);
+
+    const channels = await qb.getMany();
+    if (channels.length === 0) {
+      return [];
+    }
+
+    let followedChannelIds = new Set<string>();
+    if (params.viewerId) {
+      const channelIds = channels.map((c) => c.channelId);
+      const follows = await this.followerRepo.find({
+        where: {
+          followerId: params.viewerId,
+          channelId: In(channelIds),
+        },
+      });
+      followedChannelIds = new Set(follows.map((f) => f.channelId));
+    }
+
+    return channels.map((channel) => ({
+      channelId: channel.channelId,
+      ownerId: channel.ownerId,
+      name: channel.name,
+      handle: channel.handle,
+      bio: channel.bio ?? '',
+      avatarUrl: channel.avatarUrl ?? '',
+      followersCount: channel.followersCount ?? 0,
+      totalVideos: channel.totalVideos ?? 0,
+      totalViews: channel.totalViews ?? 0,
+      createdAt: channel.createdAt,
+      isFollowedByViewer: params.viewerId
+        ? followedChannelIds.has(channel.channelId)
+        : false,
+    }));
+  }
+
+  private escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
   }
 
   private toChannelSummary(channel: Channel): ChannelSummary {

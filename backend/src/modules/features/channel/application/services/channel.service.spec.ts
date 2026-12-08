@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ChannelService } from './channel.service';
+import { MockChannelSearchContract } from '../../contracts/channel-search.contract';
 import { Channel } from '../../domain/entities/channel.entity';
 import { ChannelFollower } from '../../domain/entities/channel-follower.entity';
 import { ChannelStatus } from '../../domain/enums/channel-status.enum';
@@ -434,6 +435,225 @@ describe('ChannelService', () => {
 
       channelRepo.findOne.mockResolvedValueOnce(null);
       expect(await service.getChannelByOwnerId(ownerId)).toBeNull();
+    });
+  });
+
+  describe('ChannelSearchContract (searchActiveChannels)', () => {
+    const createSearchQueryBuilderMock = (result: Channel[]) => {
+      const capturedWhereCalls: Array<{
+        clause: unknown;
+        params?: Record<string, unknown>;
+      }> = [];
+
+      const qb = {
+        where: vi.fn((clause: unknown, params?: Record<string, unknown>) => {
+          capturedWhereCalls.push({ clause, params });
+          return qb;
+        }),
+        andWhere: vi.fn((clause: unknown, params?: Record<string, unknown>) => {
+          capturedWhereCalls.push({ clause, params });
+          if (
+            clause &&
+            typeof clause === 'object' &&
+            'whereFactory' in clause &&
+            typeof (clause as { whereFactory: (q: unknown) => void })
+              .whereFactory === 'function'
+          ) {
+            (clause as { whereFactory: (q: unknown) => void }).whereFactory(qb);
+          }
+          return qb;
+        }),
+        orWhere: vi.fn((clause: unknown, params?: Record<string, unknown>) => {
+          capturedWhereCalls.push({ clause, params });
+          if (
+            clause &&
+            typeof clause === 'object' &&
+            'whereFactory' in clause &&
+            typeof (clause as { whereFactory: (q: unknown) => void })
+              .whereFactory === 'function'
+          ) {
+            (clause as { whereFactory: (q: unknown) => void }).whereFactory(qb);
+          }
+          return qb;
+        }),
+        orderBy: vi.fn().mockReturnThis(),
+        addOrderBy: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        getMany: vi.fn().mockResolvedValue(result),
+      };
+
+      return { qb, capturedWhereCalls };
+    };
+
+    it('returns empty array without querying when query and tokens are empty or limit <= 0', async () => {
+      expect(
+        await service.searchActiveChannels({
+          query: '   ',
+          tokens: [],
+          limit: 10,
+        }),
+      ).toEqual([]);
+
+      expect(
+        await service.searchActiveChannels({
+          query: 'mycast',
+          tokens: ['mycast'],
+          limit: 0,
+        }),
+      ).toEqual([]);
+
+      expect(channelRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('filters ACTIVE channels, escapes SQL wildcards, supports @handle, and returns candidates without viewerId', async () => {
+      const activeChannel = makeChannel({
+        channelId,
+        ownerId,
+        name: 'MyCast_100% \\ Studio',
+        handle: '@mycast_studio',
+        bio: 'Tech & Podcast',
+        avatarUrl: 'https://cdn.example/avatar.png',
+        followersCount: 500,
+        totalVideos: 12,
+        totalViews: 9000,
+      });
+      const { qb, capturedWhereCalls } = createSearchQueryBuilderMock([
+        activeChannel,
+      ]);
+      channelRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const res = await service.searchActiveChannels({
+        query: '100%_\\test',
+        tokens: ['100%_\\test'],
+        limit: 15,
+        viewerId: null,
+      });
+
+      expect(channelRepo.createQueryBuilder).toHaveBeenCalledWith('c');
+      expect(qb.where).toHaveBeenCalledWith('c.status = :activeStatus', {
+        activeStatus: ChannelStatus.ACTIVE,
+      });
+      expect(qb.orderBy).toHaveBeenCalledWith('c.followersCount', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('c.totalViews', 'DESC');
+      expect(qb.limit).toHaveBeenCalledWith(15);
+      expect(followerRepo.find).not.toHaveBeenCalled();
+
+      const patternCall = capturedWhereCalls.find(
+        (c) => c.params && 'pattern' in c.params,
+      );
+      expect(patternCall?.params).toEqual({
+        pattern: '%100\\%\\_\\\\test%',
+      });
+
+      const handleCall = capturedWhereCalls.find(
+        (c) => c.params && 'handlePattern' in c.params,
+      );
+      expect(handleCall?.params).toEqual({
+        handlePattern: '%@100\\%\\_\\\\test%',
+      });
+
+      const tokenCall = capturedWhereCalls.find(
+        (c) => c.params && 'token_0' in c.params,
+      );
+      expect(tokenCall?.params).toEqual({
+        token_0: '%100\\%\\_\\\\test%',
+        tokenHandle_0: '%@100\\%\\_\\\\test%',
+      });
+
+      expect(res).toEqual([
+        {
+          channelId,
+          ownerId,
+          name: 'MyCast_100% \\ Studio',
+          handle: '@mycast_studio',
+          bio: 'Tech & Podcast',
+          avatarUrl: 'https://cdn.example/avatar.png',
+          followersCount: 500,
+          totalVideos: 12,
+          totalViews: 9000,
+          createdAt: activeChannel.createdAt,
+          isFollowedByViewer: false,
+        },
+      ]);
+    });
+
+    it('batch-checks isFollowedByViewer via In(channelIds) when viewerId is provided', async () => {
+      const channelId2 = '44444444-4444-4444-8444-444444444444';
+      const ch1 = makeChannel({ channelId, handle: '@mycast1' });
+      const ch2 = makeChannel({
+        channelId: channelId2,
+        ownerId: '55555555-5555-4555-8555-555555555555',
+        handle: '@mycast2',
+      });
+      const { qb } = createSearchQueryBuilderMock([ch1, ch2]);
+      channelRepo.createQueryBuilder.mockReturnValue(qb);
+
+      followerRepo.find.mockResolvedValue([
+        ChannelFollower.create({ channelId: channelId2, followerId: viewerId }),
+      ]);
+
+      const res = await service.searchActiveChannels({
+        query: '@mycast',
+        tokens: ['@mycast'],
+        limit: 10,
+        viewerId,
+      });
+
+      expect(followerRepo.find).toHaveBeenCalledWith({
+        where: {
+          followerId: viewerId,
+          channelId: In([channelId, channelId2]),
+        },
+      });
+      expect(res.map((c) => [c.channelId, c.isFollowedByViewer])).toEqual([
+        [channelId, false],
+        [channelId2, true],
+      ]);
+    });
+
+    it('MockChannelSearchContract filters by name/@handle/bio and sets follow flag for authenticated viewer', async () => {
+      const byHandle = await MockChannelSearchContract.searchActiveChannels({
+        query: '@mycasttech',
+        tokens: ['mycasttech'],
+        limit: 5,
+        viewerId: 'user-123',
+      });
+      expect(byHandle).toHaveLength(1);
+      expect(byHandle[0].channelId).toBe('channel-uuid-1');
+      expect(byHandle[0].isFollowedByViewer).toBe(true);
+
+      const asGuest = await MockChannelSearchContract.searchActiveChannels({
+        query: 'mycasttech',
+        tokens: ['mycasttech'],
+        limit: 5,
+        viewerId: 'guest',
+      });
+      expect(asGuest).toHaveLength(1);
+      expect(asGuest[0].isFollowedByViewer).toBe(false);
+
+      const byBio = await MockChannelSearchContract.searchActiveChannels({
+        query: 'adaptive bitrate',
+        tokens: ['adaptive', 'bitrate'],
+        limit: 5,
+      });
+      expect(byBio.map((c) => c.channelId)).toEqual(['channel-uuid-3']);
+    });
+  });
+
+  describe('getMyChannel', () => {
+    it('auto-provisions default channel when user has no channel row yet', async () => {
+      const createdChannel = makeChannel({
+        ownerId: 'legacy-user-1',
+        name: 'Creator',
+        handle: '@creator',
+      });
+      channelRepo.findOne.mockResolvedValue(null);
+      channelRepo.save.mockResolvedValueOnce(createdChannel);
+
+      const res = await service.getMyChannel('legacy-user-1');
+
+      expect(channelRepo.save).toHaveBeenCalledTimes(1);
+      expect(res.ownerId).toBe('legacy-user-1');
     });
   });
 });
