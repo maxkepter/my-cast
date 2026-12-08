@@ -82,7 +82,10 @@ export class VideoUploadPolicy {
 
   validateMetadata(req: InitiateVideoUploadReq): void {
     const trimmedTitle = req.title?.trim() ?? '';
-    if (trimmedTitle.length < 1 || trimmedTitle.length > MAX_VIDEO_TITLE_LENGTH) {
+    if (
+      trimmedTitle.length < 1 ||
+      trimmedTitle.length > MAX_VIDEO_TITLE_LENGTH
+    ) {
       throw new BadRequestException(
         `title must be between 1 and ${MAX_VIDEO_TITLE_LENGTH} characters`,
       );
@@ -124,8 +127,8 @@ export class VideoUploadPolicy {
   validateThumbnail(req: InitiateVideoUploadReq): void {
     const hasThumbnail = Boolean(
       req.thumbnailFileName ||
-        req.thumbnailContentType ||
-        req.thumbnailSize !== undefined,
+      req.thumbnailContentType ||
+      req.thumbnailSize !== undefined,
     );
     if (!hasThumbnail) {
       return;

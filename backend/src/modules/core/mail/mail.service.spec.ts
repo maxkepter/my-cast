@@ -89,9 +89,9 @@ describe('MailModule Core Handlers & Listener', () => {
         300,
       );
 
-      await expect(
-        sendVerificationEmailHandler.handle(event),
-      ).rejects.toThrow('SMTP connection error');
+      await expect(sendVerificationEmailHandler.handle(event)).rejects.toThrow(
+        'SMTP connection error',
+      );
     });
   });
 
@@ -129,9 +129,9 @@ describe('MailModule Core Handlers & Listener', () => {
         'failuser',
       );
 
-      await expect(
-        sendWelcomeEmailHandler.handle(event),
-      ).rejects.toThrow('SMTP timeout');
+      await expect(sendWelcomeEmailHandler.handle(event)).rejects.toThrow(
+        'SMTP timeout',
+      );
     });
   });
 

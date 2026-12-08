@@ -140,6 +140,20 @@ describe('VideoProcess Domain Events', () => {
       });
     });
 
+    it('serializes and deserializes optional failure stage', () => {
+      const event = new VideoProcessFailedEvent(
+        'vid-stage',
+        'failed',
+        undefined,
+        undefined,
+        undefined,
+        'DLQ',
+      );
+      const payload = JSON.parse(event.serialize());
+      expect(payload.stage).toBe('DLQ');
+      expect(VideoProcessFailedEvent.deserialize(payload).stage).toBe('DLQ');
+    });
+
     it('allows optional trailing fields to be omitted', () => {
       const event = new VideoProcessFailedEvent('vid-1', 'Failed');
       const serialized = JSON.parse(event.serialize()) as Record<

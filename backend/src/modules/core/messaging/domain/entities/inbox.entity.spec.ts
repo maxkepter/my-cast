@@ -73,7 +73,9 @@ describe('InboxEntity', () => {
     expect(inbox.status).toBe(InboxStatus.PROCESSED);
     expect(inbox.lastError).toBeNull();
     expect(inbox.processedAt).toBeInstanceOf(Date);
-    expect(inbox.processedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(inbox.processedAt!.getTime()).toBeGreaterThanOrEqual(
+      before.getTime(),
+    );
     expect(inbox.processedAt!.getTime()).toBeLessThanOrEqual(after.getTime());
   });
 
@@ -90,6 +92,10 @@ describe('InboxEntity', () => {
           name: 'UQ_inbox_event_consumer',
           columns: ['eventId', 'consumer'],
           unique: true,
+        }),
+        expect.objectContaining({
+          name: 'IDX_inbox_status_locked_until',
+          columns: ['status', 'lockedUntil'],
         }),
         expect.objectContaining({
           name: 'IDX_inbox_status_created_at',
@@ -110,6 +116,11 @@ describe('InboxEntity', () => {
     expect(colByName.source.type).toBe('varchar');
     expect(colByName.status.type).toBe('enum');
     expect(colByName.retryCount.type).toBe('int');
+    expect(colByName.attemptId).toMatchObject({ type: 'uuid', nullable: true });
+    expect(colByName.lockedUntil).toMatchObject({
+      type: 'timestamptz',
+      nullable: true,
+    });
     expect(colByName.lastError.type).toBe('text');
     expect(colByName.processedAt.type).toBe('timestamptz');
     expect(colByName.createdAt.type).toBe('timestamptz');

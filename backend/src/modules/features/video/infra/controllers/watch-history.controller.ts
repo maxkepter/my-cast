@@ -7,9 +7,7 @@ import { Page } from '../../../../../common/dtos/page.dto';
 
 @Controller('videos/history')
 export class WatchHistoryController {
-  constructor(
-    private readonly watchHistoryService: WatchHistoryService,
-  ) {}
+  constructor(private readonly watchHistoryService: WatchHistoryService) {}
 
   @Get('me')
   @UseGuards(JwtGuard)

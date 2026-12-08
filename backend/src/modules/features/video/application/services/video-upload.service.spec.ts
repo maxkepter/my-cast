@@ -28,6 +28,7 @@ import {
   VideoUploadPolicy,
 } from '../../domain/policies/video-upload.policy';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import { VideoStatusStreamService } from './video-status-stream.service';
 import { VideoUploadService } from './video-upload.service';
 
@@ -39,7 +40,7 @@ describe('VideoUploadService', () => {
   };
   let storageContract: StorageContract;
   let queueService: QueueServiceContract;
-  let txSaveMock: ReturnType<typeof vi.fn>;
+  let txUpdateExecuteMock: ReturnType<typeof vi.fn>;
   let mockEm: EntityManager;
   let dataSource: DataSource;
   let streamService: VideoStatusStreamService;
@@ -54,7 +55,10 @@ describe('VideoUploadService', () => {
     storageContract = {
       ...MockStorageContract,
       getPresignedUploadUrl: vi.fn(MockStorageContract.getPresignedUploadUrl),
-      updateStorageEntityStatus: vi.fn(MockStorageContract.updateStorageEntityStatus),
+      confirmFolderUpload: vi.fn(MockStorageContract.confirmFolderUpload),
+      updateStorageEntityStatus: vi.fn(
+        MockStorageContract.updateStorageEntityStatus,
+      ),
     };
 
     queueService = {
@@ -68,9 +72,18 @@ describe('VideoUploadService', () => {
       publishMany: vi.fn().mockResolvedValue([]),
     };
 
-    txSaveMock = vi.fn((entity: Video) => Promise.resolve(entity));
+    txUpdateExecuteMock = vi.fn().mockResolvedValue({ affected: 1 });
+    const txQueryBuilder = {
+      update: vi.fn().mockReturnThis(),
+      set: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      execute: txUpdateExecuteMock,
+    };
     mockEm = {
-      getRepository: vi.fn().mockReturnValue({ save: txSaveMock }),
+      getRepository: vi.fn().mockReturnValue({
+        createQueryBuilder: vi.fn().mockReturnValue(txQueryBuilder),
+      }),
     } as unknown as EntityManager;
 
     dataSource = {
@@ -106,9 +119,10 @@ describe('VideoUploadService', () => {
         },
       });
 
+      const expectedKeys = VideoStorageKeys.for(res.videoId);
       expect(res.videoId).toBeTruthy();
-      expect(res.storageKey).toBe(`videos/${res.videoId}`);
-      expect(res.videoKey).toBe(`videos/${res.videoId}/video.mp4`);
+      expect(res.storageKey).toBe(expectedKeys.storagePrefix);
+      expect(res.videoKey).toBe(expectedKeys.sourceVideoKey('.mp4'));
       expect(res.uploadUrl).toContain(res.videoKey);
       expect(res.status).toBe(VideoStatus.UPLOADING);
       expect(res.thumbnailUploadUrl).toBeUndefined();
@@ -120,6 +134,7 @@ describe('VideoUploadService', () => {
           contentType: 'video/mp4',
           originalName: 'demo.mp4',
           contentLength: 1024 * 1024,
+          folderKey: expectedKeys.folderKey,
         }),
       );
       expect(videoRepo.save).toHaveBeenCalledWith(
@@ -131,7 +146,14 @@ describe('VideoUploadService', () => {
       );
     });
 
-    it('creates presigned URL for optional thumbnail when provided', async () => {
+    it('creates presigned URL for optional thumbnail pinned to same nodeId and folderKey', async () => {
+      vi.mocked(storageContract.getPresignedUploadUrl).mockResolvedValueOnce({
+        storageId: 'pinned-folder-id',
+        key: 'videos/v/video.webm',
+        url: 'https://mock-storage.local/upload/video.webm',
+        nodeId: 'pinned-node-42',
+      });
+
       const res = await service.initiateUpload('creator-1', {
         title: 'Video with Thumbnail',
         fileName: 'clip.webm',
@@ -146,9 +168,18 @@ describe('VideoUploadService', () => {
         },
       });
 
-      expect(res.thumbnailKey).toBe(`videos/${res.videoId}/thumbnail.png`);
+      const expectedKeys = VideoStorageKeys.for(res.videoId);
+      expect(res.thumbnailKey).toBe(expectedKeys.userThumbnailKey('.png'));
       expect(res.thumbnailUploadUrl).toContain(res.thumbnailKey);
       expect(storageContract.getPresignedUploadUrl).toHaveBeenCalledTimes(2);
+      expect(storageContract.getPresignedUploadUrl).toHaveBeenNthCalledWith(
+        2,
+        res.thumbnailKey,
+        expect.objectContaining({
+          folderKey: expectedKeys.folderKey,
+          nodeId: 'pinned-node-42',
+        }),
+      );
     });
 
     it('throws 413 PayloadTooLargeException when fileSize exceeds 100 MB', async () => {
@@ -261,7 +292,10 @@ describe('VideoUploadService', () => {
 
     it('propagates 507 Insufficient Storage without saving video', async () => {
       vi.mocked(storageContract.getPresignedUploadUrl).mockRejectedValueOnce(
-        new HttpException('No active storage node', HttpStatus.INSUFFICIENT_STORAGE),
+        new HttpException(
+          'No active storage node',
+          HttpStatus.INSUFFICIENT_STORAGE,
+        ),
       );
 
       await expect(
@@ -343,11 +377,11 @@ describe('VideoUploadService', () => {
         expect(res.storageKey).toBe(`videos/${video.videoId}`);
       }
 
-      expect(storageContract.updateStorageEntityStatus).not.toHaveBeenCalled();
+      expect(storageContract.confirmFolderUpload).not.toHaveBeenCalled();
       expect(queueService.publish).not.toHaveBeenCalled();
     });
 
-    it('marks Storage READY, atomically updates Video + publishes VideoUploadedEvent, and emits SSE status', async () => {
+    it('confirms folder upload, atomically updates Video + publishes VideoUploadedEvent, and emits SSE status', async () => {
       const video = createVideoEntity(VideoStatus.UPLOADING);
       videoRepo.findOne.mockResolvedValue(video);
 
@@ -355,17 +389,13 @@ describe('VideoUploadService', () => {
         videoId: video.videoId,
       });
 
-      expect(storageContract.updateStorageEntityStatus).toHaveBeenCalledWith(
-        video.videoFile,
-        'READY',
-      );
+      const expectedKeys = VideoStorageKeys.for(video.videoId);
+      expect(storageContract.confirmFolderUpload).toHaveBeenCalledWith({
+        folderKey: expectedKeys.folderKey,
+        requiredKeys: [video.videoFile, video.thumbnail],
+      });
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-      expect(txSaveMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          videoId: video.videoId,
-          videoStatus: VideoStatus.UPLOADED,
-        }),
-      );
+      expect(txUpdateExecuteMock).toHaveBeenCalledTimes(1);
       expect(queueService.publish).toHaveBeenCalledWith(
         expect.objectContaining({
           videoId: video.videoId,
@@ -393,10 +423,24 @@ describe('VideoUploadService', () => {
       });
     });
 
-    it('aborts before DB transaction if storage verification throws NotFoundException', async () => {
+    it('skips publishing VideoUploadedEvent and SSE when concurrent update already transitioned state', async () => {
       const video = createVideoEntity(VideoStatus.UPLOADING);
       videoRepo.findOne.mockResolvedValue(video);
-      vi.mocked(storageContract.updateStorageEntityStatus).mockRejectedValueOnce(
+      txUpdateExecuteMock.mockResolvedValueOnce({ affected: 0 });
+
+      const res = await service.completeUpload('creator-1', {
+        videoId: video.videoId,
+      });
+
+      expect(queueService.publish).not.toHaveBeenCalled();
+      expect(emitStatusSpy).not.toHaveBeenCalled();
+      expect(res.message).toBe('Video upload already completed');
+    });
+
+    it('aborts before DB transaction if confirmFolderUpload throws NotFoundException', async () => {
+      const video = createVideoEntity(VideoStatus.UPLOADING);
+      videoRepo.findOne.mockResolvedValue(video);
+      vi.mocked(storageContract.confirmFolderUpload).mockRejectedValueOnce(
         new NotFoundException('Uploaded object not found in storage'),
       );
 
@@ -431,7 +475,10 @@ describe('VideoUploadService', () => {
         service.getUploadStatusSnapshot('intruder', 'vid-1'),
       ).rejects.toThrow(ForbiddenException);
 
-      const snapshot = await service.getUploadStatusSnapshot('creator-1', 'vid-1');
+      const snapshot = await service.getUploadStatusSnapshot(
+        'creator-1',
+        'vid-1',
+      );
       expect(snapshot).toMatchObject({
         videoId: 'vid-1',
         status: VideoStatus.FAILED,

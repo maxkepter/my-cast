@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WatchHistory } from '../../domain/entities/watch-history.entity';
@@ -8,10 +8,37 @@ import { ViewWatchHistoryUseCase } from '../usecases/view-watch-history.usecase'
 
 @Injectable()
 export class WatchHistoryService implements ViewWatchHistoryUseCase {
+  private readonly logger = new Logger(WatchHistoryService.name);
+
   constructor(
     @InjectRepository(WatchHistory)
     private readonly watchHistoryRepo: Repository<WatchHistory>,
   ) {}
+
+  async recordWatch(userId: string, videoId: string): Promise<void> {
+    if (!userId || !videoId) {
+      return;
+    }
+
+    try {
+      const existing = await this.watchHistoryRepo.findOne({
+        where: { userId, videoId },
+      });
+
+      if (existing) {
+        existing.watchedAt = new Date();
+        await this.watchHistoryRepo.save(existing);
+        return;
+      }
+
+      const created = WatchHistory.create('', userId, videoId, 0, new Date());
+      await this.watchHistoryRepo.save(created);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to record watch history for userId=${userId}, videoId=${videoId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   viewWatchHistory(userId: string): Promise<WatchVideoRes[]>;
   viewWatchHistory(

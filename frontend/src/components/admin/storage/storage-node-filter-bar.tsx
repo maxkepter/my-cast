@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
 
 interface StorageNodeFilterBarProps {
   search: string;
   onSearchChange: (value: string) => void;
-  statusFilter: 'all' | 'healthy' | 'unhealthy';
-  onStatusFilterChange: (status: 'all' | 'healthy' | 'unhealthy') => void;
-  activeFilter: 'all' | 'active' | 'inactive';
-  onActiveFilterChange: (active: 'all' | 'active' | 'inactive') => void;
+  statusFilter: "all" | "healthy" | "unhealthy";
+  onStatusFilterChange: (status: "all" | "healthy" | "unhealthy") => void;
+  activeFilter: "all" | "active" | "inactive";
+  onActiveFilterChange: (active: "all" | "active" | "inactive") => void;
   onRefresh: () => void;
   isRefreshing?: boolean;
   onOpenCreateModal: () => void;
@@ -30,7 +30,12 @@ export function StorageNodeFilterBar({
       {/* Search Input */}
       <div className="relative flex-1 min-w-[240px] max-w-md">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#8a8a8a]">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -48,12 +53,22 @@ export function StorageNodeFilterBar({
         />
         {search && (
           <button
-            onClick={() => onSearchChange('')}
+            onClick={() => onSearchChange("")}
             className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[#8a8a8a] hover:text-[#ececec]"
             title="Xóa tìm kiếm"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         )}
@@ -65,22 +80,22 @@ export function StorageNodeFilterBar({
         <div className="bg-[#1c1c1c] p-1 rounded-lg border border-[#525252]/40 flex items-center text-xs">
           <button
             type="button"
-            onClick={() => onStatusFilterChange('all')}
+            onClick={() => onStatusFilterChange("all")}
             className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-              statusFilter === 'all'
-                ? 'bg-[#2d2d2d] text-[#ececec] shadow-sm'
-                : 'text-[#8a8a8a] hover:text-[#ececec]'
+              statusFilter === "all"
+                ? "bg-[#2d2d2d] text-[#ececec] shadow-sm"
+                : "text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             Tất cả
           </button>
           <button
             type="button"
-            onClick={() => onStatusFilterChange('healthy')}
+            onClick={() => onStatusFilterChange("healthy")}
             className={`px-3 py-1.5 rounded-md font-medium flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'healthy'
-                ? 'bg-[#2d2d2d] text-[#9bf73c] shadow-sm'
-                : 'text-[#8a8a8a] hover:text-[#ececec]'
+              statusFilter === "healthy"
+                ? "bg-[#2d2d2d] text-[#9bf73c] shadow-sm"
+                : "text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-[#9bf73c]" />
@@ -88,11 +103,11 @@ export function StorageNodeFilterBar({
           </button>
           <button
             type="button"
-            onClick={() => onStatusFilterChange('unhealthy')}
+            onClick={() => onStatusFilterChange("unhealthy")}
             className={`px-3 py-1.5 rounded-md font-medium flex items-center gap-1.5 transition-colors ${
-              statusFilter === 'unhealthy'
-                ? 'bg-[#2d2d2d] text-[#ff5c5c] shadow-sm'
-                : 'text-[#8a8a8a] hover:text-[#ececec]'
+              statusFilter === "unhealthy"
+                ? "bg-[#2d2d2d] text-[#ff5c5c] shadow-sm"
+                : "text-[#8a8a8a] hover:text-[#ececec]"
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-[#ff5c5c]" />
@@ -104,7 +119,9 @@ export function StorageNodeFilterBar({
         <select
           value={activeFilter}
           onChange={(e) =>
-            onActiveFilterChange(e.target.value as 'all' | 'active' | 'inactive')
+            onActiveFilterChange(
+              e.target.value as "all" | "active" | "inactive",
+            )
           }
           className="bg-[#3d3d3d] border border-[#525252] text-xs font-medium text-[#ececec] rounded-lg px-3 py-2 focus:outline-none focus:border-[#9bf73c] focus:ring-1 focus:ring-[#9bf73c] cursor-pointer"
         >
@@ -122,7 +139,7 @@ export function StorageNodeFilterBar({
           title="Làm mới dữ liệu"
         >
           <svg
-            className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[#9bf73c]' : ''}`}
+            className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#9bf73c]" : ""}`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -142,7 +159,12 @@ export function StorageNodeFilterBar({
           onClick={onOpenCreateModal}
           className="inline-flex items-center gap-2 px-4 py-2 bg-[#9bf73c] hover:bg-[#b6fa6b] text-[#1c1c1c] text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"

@@ -1,5 +1,6 @@
 import { VideoVisibility } from '../domain/enums/video-visibility.enum';
 import { VideoStatus } from '../domain/enums/video-status.enum';
+import { PlaylistVisibility } from '../domain/enums/playlist-visibility.enum';
 
 export class VideoConfigRes {
   visibility!: VideoVisibility;
@@ -126,10 +127,7 @@ export class CompleteVideoUploadRes {
 }
 
 export type VideoStatusSseEventType =
-  | 'status'
-  | 'processing'
-  | 'completed'
-  | 'failed';
+  'status' | 'processing' | 'completed' | 'failed';
 
 export class VideoStatusEventDto {
   videoId!: string;
@@ -139,6 +137,19 @@ export class VideoStatusEventDto {
   reason?: string | null;
   errorCode?: string | null;
   updatedAt?: string;
+}
+
+export interface WatchVideoResExtras {
+  storyboardVttUrl?: string | null;
+  previewUrl?: string | null;
+  renditions?: string[];
+  duration?: number | null;
+  width?: number | null;
+  height?: number | null;
+  visibility?: VideoVisibility;
+  allowComments?: boolean;
+  scheduledAt?: Date | null;
+  createdAt?: Date;
 }
 
 export class WatchVideoRes {
@@ -151,6 +162,16 @@ export class WatchVideoRes {
   views!: number;
   likesCount?: number;
   sharesCount?: number;
+  storyboardVttUrl?: string | null;
+  previewUrl?: string | null;
+  renditions?: string[];
+  duration?: number | null;
+  width?: number | null;
+  height?: number | null;
+  visibility?: VideoVisibility;
+  allowComments?: boolean;
+  scheduledAt?: Date | null;
+  createdAt?: Date;
 
   static of(
     videoId: string,
@@ -162,6 +183,7 @@ export class WatchVideoRes {
     views: number,
     likesCount = 0,
     sharesCount = 0,
+    extras?: WatchVideoResExtras,
   ): WatchVideoRes {
     const res = new WatchVideoRes();
     res.videoId = videoId;
@@ -173,27 +195,90 @@ export class WatchVideoRes {
     res.views = views;
     res.likesCount = likesCount;
     res.sharesCount = sharesCount;
+    if (extras) {
+      if (extras.storyboardVttUrl !== undefined) {
+        res.storyboardVttUrl = extras.storyboardVttUrl;
+      }
+      if (extras.previewUrl !== undefined) {
+        res.previewUrl = extras.previewUrl;
+      }
+      if (extras.renditions !== undefined) {
+        res.renditions = extras.renditions;
+      }
+      if (extras.duration !== undefined) {
+        res.duration = extras.duration;
+      }
+      if (extras.width !== undefined) {
+        res.width = extras.width;
+      }
+      if (extras.height !== undefined) {
+        res.height = extras.height;
+      }
+      if (extras.visibility !== undefined) {
+        res.visibility = extras.visibility;
+      }
+      if (extras.allowComments !== undefined) {
+        res.allowComments = extras.allowComments;
+      }
+      if (extras.scheduledAt !== undefined) {
+        res.scheduledAt = extras.scheduledAt;
+      }
+      if (extras.createdAt !== undefined) {
+        res.createdAt = extras.createdAt;
+      }
+    }
     return res;
   }
 }
 
+export interface PlaylistResMeta {
+  authorId?: string;
+  visibility?: PlaylistVisibility;
+  videoCount?: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export class PlaylistRes {
   playlistId!: string;
+  authorId?: string;
   playlistName!: string;
   playlistDescription!: string;
+  visibility?: PlaylistVisibility;
+  videoCount?: number;
   videos?: WatchVideoRes[];
+  createdAt?: Date;
+  updatedAt?: Date;
 
   static of(
     playlistId: string,
     playlistName: string,
     playlistDescription: string,
     videos?: WatchVideoRes[],
+    meta?: PlaylistResMeta,
   ): PlaylistRes {
     const res = new PlaylistRes();
     res.playlistId = playlistId;
     res.playlistName = playlistName;
     res.playlistDescription = playlistDescription;
     res.videos = videos;
+    if (meta) {
+      if (meta.authorId !== undefined) {
+        res.authorId = meta.authorId;
+      }
+      if (meta.visibility !== undefined) {
+        res.visibility = meta.visibility;
+      }
+      if (meta.videoCount !== undefined) {
+        res.videoCount = meta.videoCount;
+      }
+      if (meta.createdAt !== undefined) {
+        res.createdAt = meta.createdAt;
+      }
+      if (meta.updatedAt !== undefined) {
+        res.updatedAt = meta.updatedAt;
+      }
+    }
     return res;
   }
 }

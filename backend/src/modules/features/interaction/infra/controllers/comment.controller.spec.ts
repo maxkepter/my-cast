@@ -133,25 +133,28 @@ describe('CommentController', () => {
   });
 
   describe('deleteComment', () => {
-    it('delegates to commentService.deleteComment with commentId and userId', async () => {
+    it('delegates to commentService.deleteComment with commentId, userId, and userRole', async () => {
       commentService.deleteComment.mockResolvedValue(true);
 
-      await controller.deleteComment(commentId, userId);
+      await controller.deleteComment(commentId, userId, 'MODERATOR');
 
       expect(commentService.deleteComment).toHaveBeenCalledWith(
         commentId,
         userId,
+        'MODERATOR',
       );
     });
 
     it('propagates ForbiddenException when user cannot delete', async () => {
       commentService.deleteComment.mockRejectedValue(
-        new ForbiddenException('You do not have permission to delete this comment'),
+        new ForbiddenException(
+          'You do not have permission to delete this comment',
+        ),
       );
 
-      await expect(
-        controller.deleteComment(commentId, userId),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(controller.deleteComment(commentId, userId)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 });

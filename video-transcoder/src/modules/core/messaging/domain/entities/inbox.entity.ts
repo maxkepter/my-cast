@@ -13,6 +13,7 @@ import { InboxStatus } from '../enums/inbox-status.enum';
 @Entity('inbox_messages')
 @Index('UQ_inbox_event_consumer', ['eventId', 'consumer'], { unique: true })
 @Index('IDX_inbox_status_created_at', ['status', 'createdAt'])
+@Index('IDX_inbox_status_locked_until', ['status', 'lockedUntil'])
 export class InboxEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -44,6 +45,12 @@ export class InboxEntity {
 
   @Column({ type: 'int', default: 0 })
   retryCount!: number;
+
+  @Column({ type: 'uuid', nullable: true })
+  attemptId?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lockedUntil?: Date | null;
 
   @Column({ type: 'text', nullable: true })
   lastError?: string | null;

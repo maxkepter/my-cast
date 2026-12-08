@@ -23,4 +23,3 @@ export interface RedisStreamConsumerOptions {
 export const RedisStreamConsume = (
   options: RedisStreamConsumerOptions,
 ): ClassDecorator => SetMetadata(REDIS_STREAM_CONSUME, options);
-

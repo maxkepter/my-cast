@@ -5,9 +5,16 @@ import { Repository } from 'typeorm';
 import { StorageNode } from '../../domain/entities/storage-node.entity';
 import { StoragePoolEntry } from '../types/storage-pool.type';
 import { StoragePoolManagerPort } from '../ports/storage-pool-manager.port';
+import {
+  StorageNodeNotFoundException,
+  StorageNodeUnreachableException,
+  StorageNodeQuotaExceededException,
+} from '../../domain/exceptions';
 
 @Injectable()
-export class StoragePoolManager implements OnModuleInit, StoragePoolManagerPort {
+export class StoragePoolManager
+  implements OnModuleInit, StoragePoolManagerPort
+{
   private readonly nodes = new Map<string, StoragePoolEntry>();
   private roundRobinCursor = 0;
 
@@ -17,7 +24,9 @@ export class StoragePoolManager implements OnModuleInit, StoragePoolManagerPort 
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const activeNodes = await this.nodeRepository.find({ where: { isActive: true } });
+    const activeNodes = await this.nodeRepository.find({
+      where: { isActive: true },
+    });
     for (const node of activeNodes) {
       await this.loadNode(node);
     }
@@ -28,10 +37,18 @@ export class StoragePoolManager implements OnModuleInit, StoragePoolManagerPort 
       this.removeNode(node.nodeId);
       return;
     }
-    const client = this.createClient(node);
+    const client = this.createClient(node, node.endpoint);
+    const publicEndpoint = node.publicUrl?.trim() || node.endpoint;
+    const publicClient = this.createClient(node, publicEndpoint);
     const previous = this.nodes.get(node.nodeId);
-    this.nodes.set(node.nodeId, { client, config: node, isHealthy: node.isHealthy });
+    this.nodes.set(node.nodeId, {
+      client,
+      publicClient,
+      config: node,
+      isHealthy: node.isHealthy,
+    });
     previous?.client.destroy();
+    previous?.publicClient.destroy();
   }
 
   async refreshNode(node: StorageNode): Promise<void> {
@@ -39,7 +56,9 @@ export class StoragePoolManager implements OnModuleInit, StoragePoolManagerPort 
   }
 
   removeNode(nodeId: string): void {
-    this.nodes.get(nodeId)?.client.destroy();
+    const entry = this.nodes.get(nodeId);
+    entry?.client.destroy();
+    entry?.publicClient.destroy();
     this.nodes.delete(nodeId);
   }
 
@@ -50,26 +69,76 @@ export class StoragePoolManager implements OnModuleInit, StoragePoolManagerPort 
     return entry.client;
   }
 
+  getPublicClientForNode(nodeId: string): S3Client {
+    const entry = this.nodes.get(nodeId);
+    if (!entry || !entry.isHealthy || !entry.config.isActive)
+      throw new Error(`No healthy active storage client for node ${nodeId}`);
+    return entry.publicClient;
+  }
+
   selectNode(): StorageNode {
     const healthy = this.getHealthyClients();
-    if (healthy.length === 0) throw new Error('No healthy active storage nodes are available');
+    if (healthy.length === 0)
+      throw new Error('No healthy active storage nodes are available');
     const entry = healthy[this.roundRobinCursor % healthy.length];
     this.roundRobinCursor = (this.roundRobinCursor + 1) % healthy.length;
     return entry.config;
   }
 
-  getHealthyClients(): Array<{ nodeId: string; client: S3Client; config: StorageNode }> {
-    return [...this.nodes.entries()]
-      .filter(([, entry]) => entry.isHealthy && entry.config.isActive)
-      .map(([nodeId, entry]) => ({ nodeId, client: entry.client, config: entry.config }));
+  getNodeConfig(nodeId: string): StorageNode {
+    const entry = this.nodes.get(nodeId);
+    if (!entry || !entry.config.isActive)
+      throw new StorageNodeNotFoundException(nodeId);
+    if (!entry.isHealthy)
+      throw new StorageNodeUnreachableException(
+        `Storage node '${nodeId}' is unhealthy.`,
+      );
+    return entry.config;
   }
 
-  private createClient(config: StorageNode): S3Client {
+  selectNodeForSize(requiredBytes = 0): StorageNode {
+    const eligible = this.getHealthyClients().filter(({ config }) => {
+      const quota = Number(config.quotaBytes ?? 0);
+      const used = Number(config.usedBytes ?? 0);
+      return quota === 0 || quota - used >= requiredBytes;
+    });
+    if (!eligible.length) throw new StorageNodeQuotaExceededException();
+    const entry = eligible[this.roundRobinCursor % eligible.length];
+    this.roundRobinCursor = (this.roundRobinCursor + 1) % eligible.length;
+    return entry.config;
+  }
+
+  updateCachedUsedBytes(nodeId: string, usedBytes: number): void {
+    const entry = this.nodes.get(nodeId);
+    if (entry) entry.config.usedBytes = String(usedBytes);
+  }
+
+  getHealthyClients(): Array<{
+    nodeId: string;
+    client: S3Client;
+    config: StorageNode;
+  }> {
+    return [...this.nodes.entries()]
+      .filter(([, entry]) => entry.isHealthy && entry.config.isActive)
+      .map(([nodeId, entry]) => ({
+        nodeId,
+        client: entry.client,
+        config: entry.config,
+      }));
+  }
+
+  private createClient(
+    config: StorageNode,
+    endpoint = config.endpoint,
+  ): S3Client {
     return new S3Client({
-      endpoint: config.endpoint,
+      endpoint,
       region: config.region,
       forcePathStyle: config.forcePathStyle,
-      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      },
     });
   }
 }

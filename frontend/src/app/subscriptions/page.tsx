@@ -1,148 +1,276 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { YtNavbar } from '@/components/youtube/yt-navbar';
-import { YtSidebar } from '@/components/youtube/yt-sidebar';
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  Film,
+  Loader2,
+  LogIn,
+  RefreshCw,
+  Tv,
+  Users,
+} from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { YtNavbar } from "@/components/youtube/yt-navbar";
+import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import {
+  channelService,
+  getChannelErrorMessage,
+} from "@/services/channel.service";
+import { SubscribedChannelRes } from "@/types/channel";
+
+function getChannelInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "MC";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function SubscriptionsPage() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [subscriptions, setSubscriptions] = useState<SubscribedChannelRes[]>(
+    [],
+  );
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadSubscriptions = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const list = await channelService.getSubscriptions();
+      setSubscriptions(list);
+    } catch (error: unknown) {
+      setErrorMessage(getChannelErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) {
+      return;
+    }
+
+    let isMounted = true;
+
+    const fetchInitial = async () => {
+      try {
+        const list = await channelService.getSubscriptions();
+        if (!isMounted) return;
+        setSubscriptions(list);
+        setErrorMessage(null);
+      } catch (error: unknown) {
+        if (!isMounted) return;
+        setErrorMessage(getChannelErrorMessage(error));
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchInitial();
+    return () => {
+      isMounted = false;
+    };
+  }, [authLoading, isAuthenticated]);
+
+  const showLoading = authLoading || (isAuthenticated && isLoading);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#141414]">
-      {/* 1. Header */}
-      <YtNavbar onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)} />
+    <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
+      <YtNavbar
+        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
 
       <div className="flex-1 flex overflow-hidden">
-        {/* 2. Sidebar */}
         <YtSidebar collapsed={sidebarCollapsed} />
 
-        {/* 3. Nội dung Kênh Đăng Ký */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-8">
-            
-            {/* Carousel Kênh Đăng Ký */}
-            <div className="space-y-3">
-              <h2 className="text-base font-bold text-[#ececec]">Kênh Đã Đăng Ký</h2>
-              <div className="flex items-center gap-4 overflow-x-auto pb-2 scrollbar-none">
-                <Link
-                  href="/channel/tranhoangminh"
-                  className="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group"
-                >
-                  <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border-2 border-[#9bf73c] p-0.5 group-hover:scale-105 transition-transform">
-                    <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80"
-                      alt="Trần Hoàng Minh"
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  </div>
-                  <span className="text-[11px] font-medium text-[#ececec] max-w-[75px] truncate text-center group-hover:text-[#9bf73c]">
-                    Trần Hoàng Minh
-                  </span>
-                </Link>
-
-                <Link
-                  href="/channel/mycasttech"
-                  className="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group"
-                >
-                  <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border border-[#333] p-0.5 group-hover:scale-105 transition-transform">
-                    <div className="w-full h-full rounded-full bg-[#222] flex items-center justify-center font-bold text-xs text-[#3cc8f7]">
-                      MC
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#aaa] max-w-[75px] truncate text-center group-hover:text-[#ececec]">
-                    MyCast Tech
-                  </span>
-                </Link>
-
-                <Link
-                  href="/channel/studiodesign"
-                  className="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group"
-                >
-                  <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border border-[#333] p-0.5 group-hover:scale-105 transition-transform">
-                    <div className="w-full h-full rounded-full bg-[#222] flex items-center justify-center font-bold text-xs text-[#f7c93c]">
-                      SD
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#aaa] max-w-[75px] truncate text-center group-hover:text-[#ececec]">
-                    Studio Design
-                  </span>
-                </Link>
-
-                <Link
-                  href="/channel/mediaengineering"
-                  className="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group"
-                >
-                  <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border border-[#333] p-0.5 group-hover:scale-105 transition-transform">
-                    <div className="w-full h-full rounded-full bg-[#222] flex items-center justify-center font-bold text-xs text-[#ff6b6b]">
-                      ME
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#aaa] max-w-[75px] truncate text-center group-hover:text-[#ececec]">
-                    Media VN
-                  </span>
-                </Link>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h1 className="text-xl font-bold text-[#ececec]">
+                  Kênh Đã Đăng Ký
+                </h1>
+                <p className="text-xs text-[#8a8a8a] mt-1">
+                  Theo dõi các nhà sáng tạo nội dung bạn đã đăng ký trên MyCast.
+                </p>
               </div>
+              {isAuthenticated && !isLoading && (
+                <button
+                  type="button"
+                  onClick={() => void loadSubscriptions()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#2d2d2d] hover:bg-[#3d3d3d] border border-[#525252] text-xs font-semibold text-[#ececec] transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Làm mới</span>
+                </button>
+              )}
             </div>
 
-            {/* Feed Video Mới Nhất Từ Kênh Theo Dõi */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#ececec]">Mới Nhất Từ Kênh Bạn Đăng Ký</h3>
-                <span className="text-xs text-[#8a8a8a] font-mono">Thứ tự: Mới xuất bản</span>
+            {showLoading ? (
+              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-12 flex flex-col items-center justify-center gap-3 text-center">
+                <Loader2
+                  className="w-7 h-7 text-[#9bf73c] animate-spin"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-[#d4d4d4]">
+                  Đang tải danh sách kênh đã đăng ký...
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            ) : !isAuthenticated ? (
+              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-10 max-w-lg mx-auto text-center space-y-4">
+                <div className="mx-auto w-12 h-12 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center">
+                  <Tv className="w-6 h-6 text-[#9bf73c]" aria-hidden="true" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-base font-bold text-[#ececec]">
+                    Đăng nhập để xem kênh đã đăng ký
+                  </h2>
+                  <p className="text-xs text-[#8a8a8a]">
+                    Các kênh bạn theo dõi sẽ hiển thị tại đây sau khi đăng nhập.
+                  </p>
+                </div>
                 <Link
-                  href="/watch/clean-architecture-ddd"
-                  className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/60 transition-all group"
+                  href="/login?redirect=/subscriptions"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] active:bg-[#5aa616] text-[#1c1c1c] font-bold text-sm transition-colors"
                 >
-                  <div className="relative aspect-video bg-[#141414]">
-                    <img
-                      src="https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&q=80"
-                      alt="Thumb 1"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">42:10</span>
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">MỚI</span>
-                  </div>
-                  <div className="p-3.5 space-y-2">
-                    <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] line-clamp-2 leading-snug">
-                      Thiết Kế Clean Architecture & Gom Usecase Chuẩn Domain-Driven Design
-                    </h4>
-                    <div className="flex items-center gap-2 text-[11px] text-[#8a8a8a]">
-                      <span>Trần Hoàng Minh</span>
-                      <span>• 3 giờ trước</span>
-                    </div>
-                  </div>
-                </Link>
-
-                <Link
-                  href="/watch/hls-bitrate-adaptive"
-                  className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/60 transition-all cursor-pointer group"
-                >
-                  <div className="relative aspect-video bg-[#141414]">
-                    <img
-                      src="https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=500&q=80"
-                      alt="Thumb 2"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[10px] font-mono text-[#ececec]">55:00</span>
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#9bf73c] text-[10px] font-bold text-[#141414]">MỚI</span>
-                  </div>
-                  <div className="p-3.5 space-y-2">
-                    <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] line-clamp-2 leading-snug">
-                      Kiến Trúc Băng Thông Video Đa Bitrate & Thuật Toán Nén Thích Ứng HLS
-                    </h4>
-                    <div className="flex items-center gap-2 text-[11px] text-[#8a8a8a]">
-                      <span>Media Engineering VN</span>
-                      <span>• Hôm qua</span>
-                    </div>
-                  </div>
+                  <LogIn
+                    className="w-4 h-4 text-[#1c1c1c]"
+                    aria-hidden="true"
+                  />
+                  <span>Đăng nhập ngay</span>
                 </Link>
               </div>
-            </div>
+            ) : errorMessage ? (
+              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-8 max-w-lg mx-auto text-center space-y-4">
+                <AlertCircle
+                  className="w-8 h-8 text-[#ff5c5c] mx-auto"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <h2 className="text-sm font-bold text-[#ececec]">
+                    Không thể tải danh sách đăng ký
+                  </h2>
+                  <p className="text-xs text-[#8a8a8a]">{errorMessage}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadSubscriptions()}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] font-bold text-xs transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Thử lại</span>
+                </button>
+              </div>
+            ) : subscriptions.length === 0 ? (
+              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-10 max-w-lg mx-auto text-center space-y-4">
+                <div className="mx-auto w-12 h-12 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center">
+                  <Users
+                    className="w-6 h-6 text-[#8a8a8a]"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-base font-bold text-[#ececec]">
+                    Bạn chưa đăng ký kênh nào
+                  </h2>
+                  <p className="text-xs text-[#8a8a8a]">
+                    Khám phá các nhà sáng tạo trên MyCast và nhấn Đăng ký để
+                    theo dõi họ tại đây.
+                  </p>
+                </div>
+                <Link
+                  href="/"
+                  className="inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] font-bold text-sm transition-colors"
+                >
+                  Khám phá kênh
+                </Link>
+              </div>
+            ) : (
+              <>
+                {/* Carousel Kênh Đăng Ký */}
+                <div className="flex items-center gap-4 overflow-x-auto pb-2 scrollbar-none">
+                  {subscriptions.map((sub) => (
+                    <Link
+                      key={sub.channelId}
+                      href={`/channel/${encodeURIComponent(sub.handle)}`}
+                      className="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group"
+                    >
+                      <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border-2 border-[#9bf73c] p-0.5 group-hover:scale-105 transition-transform">
+                        {sub.avatarUrl ? (
+                          <img
+                            src={sub.avatarUrl}
+                            alt={sub.name}
+                            className="w-full h-full rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full rounded-full bg-[#2d2d2d] flex items-center justify-center font-bold text-xs text-[#9bf73c]">
+                            {getChannelInitials(sub.name)}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-medium text-[#ececec] max-w-[80px] truncate text-center group-hover:text-[#9bf73c]">
+                        {sub.name}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
 
+                {/* Danh sách chi tiết kênh đã đăng ký */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {subscriptions.map((sub) => (
+                    <Link
+                      key={sub.channelId}
+                      href={`/channel/${encodeURIComponent(sub.handle)}`}
+                      className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-4 flex items-center gap-4 hover:border-[#9bf73c]/60 transition-colors group"
+                    >
+                      <div className="w-14 h-14 rounded-full bg-[#1c1c1c] border border-[#525252] overflow-hidden shrink-0 flex items-center justify-center">
+                        {sub.avatarUrl ? (
+                          <img
+                            src={sub.avatarUrl}
+                            alt={sub.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-sm font-bold text-[#9bf73c]">
+                            {getChannelInitials(sub.name)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h2 className="text-sm font-bold text-[#ececec] truncate group-hover:text-[#9bf73c] transition-colors">
+                          {sub.name}
+                        </h2>
+                        <p className="text-xs font-mono text-[#8a8a8a] truncate">
+                          {sub.handle}
+                        </p>
+                        <div className="flex items-center gap-3 text-[11px] text-[#d4d4d4]">
+                          <span className="inline-flex items-center gap-1">
+                            <Users
+                              className="w-3.5 h-3.5 text-[#9bf73c]"
+                              aria-hidden="true"
+                            />
+                            {sub.followersCount.toLocaleString("vi-VN")}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Film
+                              className="w-3.5 h-3.5 text-[#8a8a8a]"
+                              aria-hidden="true"
+                            />
+                            {sub.totalVideos.toLocaleString("vi-VN")} video
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </main>
       </div>

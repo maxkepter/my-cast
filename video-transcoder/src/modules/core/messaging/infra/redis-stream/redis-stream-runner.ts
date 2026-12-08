@@ -167,16 +167,14 @@ export class RedisStreamRunner {
 
     const retryCount = pendingInfo.length > 0 ? pendingInfo[0][3] : 1;
 
-    if (retryCount > this.maxRetries) {
+    const outcome = await this.dispatch(id, fields);
+    if (outcome === 'failed' && retryCount > this.maxRetries) {
       await this.moveToDeadLetterQueue(
         id,
         fields,
         `Max delivery retries (${this.maxRetries}) exceeded`,
       );
-      return;
     }
-
-    await this.dispatch(id, fields);
   }
 
   private async moveToDeadLetterQueue(
@@ -200,7 +198,10 @@ export class RedisStreamRunner {
     await this.redisClient.xack(this.stream, this.group, id);
   }
 
-  private async dispatch(id: string, fields: string[]): Promise<void> {
+  private async dispatch(
+    id: string,
+    fields: string[],
+  ): Promise<'ack' | 'retain' | 'failed'> {
     const raw: Record<string, string> = {};
     for (let i = 0; i < fields.length; i += 2) {
       raw[fields[i]] = fields[i + 1];
@@ -212,7 +213,7 @@ export class RedisStreamRunner {
     if (!handler) {
       // Acknowledge unregistered events to avoid dead entries piling up in the PEL.
       await this.redisClient.xack(this.stream, this.group, id);
-      return;
+      return 'ack';
     }
 
     try {
@@ -221,11 +222,16 @@ export class RedisStreamRunner {
         : {};
       await handler(payload);
       await this.redisClient.xack(this.stream, this.group, id);
+      return 'ack';
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
         `Handler failed for event [${eventName}] (${id}): ${message}`,
       );
+      const code = (error as { code?: string } | null)?.code;
+      return code === 'INBOX_BUSY' || code === 'INBOX_OWNERSHIP_LOST'
+        ? 'retain'
+        : 'failed';
     }
   }
 

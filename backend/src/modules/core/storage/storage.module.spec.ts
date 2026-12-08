@@ -2,6 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { Global, Module } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { AuthModule } from '../../features/auth/auth.module';
+import { StorageModule } from './storage.module';
+import { StorageInternalController } from './infrastructure/controllers/storage-internal.controller';
+import { InternalTokenGuard } from '../internal-com';
+import { STORAGE_INTERNAL_CONTRACT } from './application/ports/storage-internal.port';
 import { StorageObject } from './domain/entities/storage.entity';
 import { StorageNode } from './domain/entities/storage-node.entity';
 import { STORAGE_CONTRACT } from './contracts/storage.contract';
@@ -29,6 +34,7 @@ import {
   TopologyRegistry,
 } from '../messaging';
 import { STORAGE_MESSAGING_TOPOLOGY } from './infrastructure/messaging/storage-messaging.topology';
+import { StorageKeyValidationPolicy } from './domain/policies/storage-key-validation.policy';
 
 describe('StorageModule Dependency Resolution', () => {
   it('resolves S3StorageService and STORAGE_CONTRACT without circular/unknown dependencies', async () => {
@@ -134,6 +140,58 @@ describe('StorageModule Dependency Resolution', () => {
       .mockResolvedValue(undefined);
     await deleteHandler.handle(new DeleteStorageEvent(['test-key-1']));
     expect(deleteSpy).toHaveBeenCalledWith('test-key-1');
+  });
+
+  it('resolves the full StorageModule DI wiring including StorageInternalController and STORAGE_INTERNAL_CONTRACT', async () => {
+    @Module({})
+    class MockAuthModule {}
+    @Global()
+    @Module({
+      providers: [
+        { provide: INBOX_SERVICE, useValue: { executeOnce: vi.fn() } },
+        { provide: TOPOLOGY_REGISTRY, useValue: { register: vi.fn() } },
+      ],
+      exports: [INBOX_SERVICE, TOPOLOGY_REGISTRY],
+    })
+    class MockMessagingModule {}
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [MockMessagingModule, StorageModule],
+    })
+      .overrideModule(AuthModule)
+      .useModule(MockAuthModule)
+      .overrideProvider(getRepositoryToken(StorageNode))
+      .useValue({ find: vi.fn().mockResolvedValue([]) })
+      .overrideProvider(getRepositoryToken(StorageObject))
+      .useValue({})
+      .compile();
+    await moduleRef.init();
+    const storage = moduleRef.select(StorageModule);
+    const s3Service = storage.get(S3StorageService, { strict: true });
+    expect(
+      storage.get(StorageKeyValidationPolicy, { strict: true }),
+    ).toBeInstanceOf(StorageKeyValidationPolicy);
+    expect(s3Service).toBeInstanceOf(S3StorageService);
+    expect(storage.get(STORAGE_CONTRACT, { strict: true })).toBe(s3Service);
+    expect(storage.get(STORAGE_INTERNAL_CONTRACT, { strict: true })).toBe(
+      s3Service,
+    );
+    expect(
+      storage.get(StorageInternalController, { strict: true }),
+    ).toBeInstanceOf(StorageInternalController);
+    expect(storage.get(InternalTokenGuard, { strict: false })).toBeInstanceOf(
+      InternalTokenGuard,
+    );
+    expect(
+      storage.get(STORAGE_NODE_ADMIN_SERVICE, { strict: true }),
+    ).toBeInstanceOf(StorageNodeAdminService);
+    expect(storage.get(StorageInterceptor, { strict: true })).toBeInstanceOf(
+      StorageInterceptor,
+    );
+    expect(
+      storage.get(StorageExceptionInterceptor, { strict: true }),
+    ).toBeInstanceOf(StorageExceptionInterceptor);
+    await moduleRef.close();
   });
 
   it('registers STORAGE_MESSAGING_TOPOLOGY via MessagingModule.forFeature in isolation', async () => {

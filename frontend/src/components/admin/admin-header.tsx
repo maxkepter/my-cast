@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useAuth } from '@/contexts/auth-context';
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/contexts/auth-context";
 
 interface BreadcrumbSegment {
   label: string;
@@ -15,46 +15,50 @@ export function AdminHeader() {
   const { user, logout } = useAuth();
 
   const getBreadcrumbs = (): BreadcrumbSegment[] => {
-    const base: BreadcrumbSegment[] = [{ label: 'Admin', href: '/admin' }];
+    const base: BreadcrumbSegment[] = [{ label: "Admin", href: "/admin" }];
 
-    if (pathname === '/admin' || pathname === '/admin/') {
-      return [...base, { label: 'Dashboard' }];
+    if (pathname === "/admin" || pathname === "/admin/") {
+      return [...base, { label: "Dashboard" }];
     }
 
-    if (pathname.startsWith('/admin/storage-nodes')) {
+    if (pathname.startsWith("/admin/storage-nodes")) {
       return [
         ...base,
-        { label: 'Storage Management', href: '/admin/storage-nodes' },
-        { label: 'Nodes' },
+        { label: "Storage Management", href: "/admin/storage-nodes" },
+        { label: "Nodes" },
       ];
     }
 
-    if (pathname.startsWith('/admin/videos')) {
-      return [...base, { label: 'Media Management' }, { label: 'Videos' }];
+    if (pathname.startsWith("/admin/videos")) {
+      return [...base, { label: "Media Management" }, { label: "Videos" }];
     }
 
-    if (pathname.startsWith('/admin/users')) {
-      return [...base, { label: 'Accounts' }, { label: 'Users' }];
+    if (pathname.startsWith("/admin/users")) {
+      return [...base, { label: "Accounts" }, { label: "Users" }];
     }
 
-    if (pathname.startsWith('/admin/settings')) {
-      return [...base, { label: 'Configuration' }, { label: 'Settings' }];
+    if (pathname.startsWith("/admin/settings")) {
+      return [...base, { label: "Configuration" }, { label: "Settings" }];
     }
 
-    const customSegment = pathname.replace('/admin/', '').split('/')[0];
-    return [...base, { label: customSegment || 'Section' }];
+    const customSegment = pathname.replace("/admin/", "").split("/")[0];
+    return [...base, { label: customSegment || "Section" }];
   };
 
   const breadcrumbs = getBreadcrumbs();
-  const displayName = user?.profile?.displayName || user?.username || 'Administrator';
-  const displayRole = user?.role || 'ADMIN';
+  const displayName =
+    user?.profile?.displayName || user?.username || "Administrator";
+  const displayRole = user?.role || "ADMIN";
   const initial = displayName.charAt(0).toUpperCase();
 
   return (
     <header className="sticky top-0 z-30 h-16 w-full border-b border-[#525252]/40 bg-[#1c1c1c]/90 backdrop-blur-md">
       <div className="flex h-full items-center justify-between px-4 sm:px-6">
         {/* Breadcrumbs */}
-        <nav aria-label="Breadcrumb" className="flex items-center space-x-1.5 text-xs sm:text-sm">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center space-x-1.5 text-xs sm:text-sm"
+        >
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
 
@@ -73,7 +77,7 @@ export function AdminHeader() {
                 ) : (
                   <span
                     className={`truncate max-w-[140px] sm:max-w-none ${
-                      isLast ? 'font-semibold text-[#ececec]' : 'text-[#8a8a8a]'
+                      isLast ? "font-semibold text-[#ececec]" : "text-[#8a8a8a]"
                     }`}
                   >
                     {crumb.label}
@@ -112,7 +116,7 @@ export function AdminHeader() {
                 {displayName}
               </span>
               <span className="text-[10px] text-[#8a8a8a] font-mono">
-                {user?.email || 'ops@mycast.vn'}
+                {user?.email || "ops@mycast.vn"}
               </span>
             </div>
 

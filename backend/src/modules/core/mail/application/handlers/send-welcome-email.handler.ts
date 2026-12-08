@@ -1,10 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Handler } from '../../../../../common/application/handler';
 import { UserCreatedEvent } from '../../../../features/user/domain/events/user-created.event';
-import {
-  MAIL_SERVICE,
-  MailService,
-} from '../interface/mail-service.interface';
+import { MAIL_SERVICE, MailService } from '../interface/mail-service.interface';
 
 @Injectable()
 export class SendWelcomeEmailHandler implements Handler<UserCreatedEvent> {

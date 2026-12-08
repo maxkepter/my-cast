@@ -1,4 +1,4 @@
-﻿import { Module } from '@nestjs/common';
+﻿import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 // Entities
@@ -9,9 +9,14 @@ import { UserBlock } from './domain/entities/user-block.entity';
 // Domain Services & Policies
 import { CommentAuthorizationPolicy } from './domain/services/comment-authorization.policy';
 
+// Contracts
+import { USER_BLOCK_QUERY_CONTRACT } from './contracts/user-block-query.contract';
+
 // Upstream Modules (Module CHỈ ĐƯỢC IMPORT MODULE)
 import { VideoModule } from '../video/video.module';
 import { AuthModule } from '../auth/auth.module';
+import { UserModule } from '../user/user.module';
+import { CacheModule } from '../../core/cache/cache.module';
 import { MessagingModule } from '../../core/messaging';
 import { INTERACTION_MESSAGING_TOPOLOGY } from './infra/messaging/interaction-messaging.topology';
 
@@ -35,8 +40,10 @@ import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Comment, ContentReport, UserBlock]),
-    VideoModule,
+    forwardRef(() => VideoModule),
     AuthModule,
+    UserModule,
+    CacheModule,
     MessagingModule.forFeature(INTERACTION_MESSAGING_TOPOLOGY),
   ],
   controllers: [
@@ -49,10 +56,15 @@ import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
     CommentService,
     ContentReportService,
     UserBlockService,
+    {
+      provide: USER_BLOCK_QUERY_CONTRACT,
+      useExisting: UserBlockService,
+    },
     OptionalJwtGuard,
   ],
   exports: [
     TypeOrmModule,
+    USER_BLOCK_QUERY_CONTRACT,
     CommentService,
     ContentReportService,
     UserBlockService,

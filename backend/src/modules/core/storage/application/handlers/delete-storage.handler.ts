@@ -25,17 +25,17 @@ export class DeleteStorageHandler implements Handler<DeleteStorageEvent> {
       `Handling storage delete for IDs: ${storageIds.join(', ')}`,
     );
 
-    await Promise.all(
-      storageIds.map(async (storageId) => {
-        try {
-          await this.storageService.delete(storageId);
-        } catch (error) {
-          this.logger.error(
-            `Failed to delete storage with ID: ${storageId}`,
-            error instanceof Error ? error.stack : error,
-          );
-        }
-      }),
+    const results = await Promise.allSettled(
+      storageIds.map((storageId) => this.storageService.delete(storageId)),
     );
+    const failures = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    if (failures.length) {
+      throw new AggregateError(
+        failures.map((failure) => failure.reason),
+        'Storage deletion failed',
+      );
+    }
   }
 }

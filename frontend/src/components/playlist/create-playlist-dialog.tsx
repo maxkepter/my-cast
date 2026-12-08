@@ -1,8 +1,16 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { videoService } from '@/services/video.service';
-import { CreatePlaylistReq, PlaylistRes, PlaylistVisibility } from '@/types/playlist';
+import React, { useState } from "react";
+import { X } from "lucide-react";
+import {
+  extractVideoErrorMessage,
+  videoService,
+} from "@/services/video.service";
+import {
+  CreatePlaylistReq,
+  PlaylistRes,
+  PlaylistVisibility,
+} from "@/types/playlist";
 
 interface CreatePlaylistDialogProps {
   isOpen: boolean;
@@ -15,9 +23,9 @@ export function CreatePlaylistDialog({
   onClose,
   onCreated,
 }: CreatePlaylistDialogProps) {
-  const [playlistName, setPlaylistName] = useState('');
-  const [playlistDescription, setPlaylistDescription] = useState('');
-  const [visibility, setVisibility] = useState<PlaylistVisibility>('PUBLIC');
+  const [playlistName, setPlaylistName] = useState("");
+  const [playlistDescription, setPlaylistDescription] = useState("");
+  const [visibility, setVisibility] = useState<PlaylistVisibility>("PUBLIC");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,14 +47,12 @@ export function CreatePlaylistDialog({
     try {
       const created = await videoService.createPlaylist(payload);
       onCreated?.(created);
-      setPlaylistName('');
-      setPlaylistDescription('');
-      setVisibility('PUBLIC');
+      setPlaylistName("");
+      setPlaylistDescription("");
+      setVisibility("PUBLIC");
       onClose();
     } catch (err: unknown) {
-      console.error('Failed to create playlist:', err);
-      const msg = err instanceof Error ? err.message : 'Tạo playlist thất bại';
-      setError(msg);
+      setError(extractVideoErrorMessage(err, "Tạo danh sách phát thất bại."));
     } finally {
       setSubmitting(false);
     }
@@ -60,16 +66,16 @@ export function CreatePlaylistDialog({
         aria-modal="true"
       >
         <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">Tạo danh sách phát mới</h3>
+          <h3 className="text-lg font-bold text-[#ececec]">
+            Tạo danh sách phát mới
+          </h3>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
+            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d] cursor-pointer"
             aria-label="Đóng"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -96,7 +102,9 @@ export function CreatePlaylistDialog({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">Mô tả (tùy chọn)</label>
+            <label className="block text-xs font-semibold text-[#8a8a8a] mb-1.5">
+              Mô tả (tùy chọn)
+            </label>
             <textarea
               rows={3}
               placeholder="Giới thiệu nội dung của danh sách phát này..."
@@ -112,12 +120,20 @@ export function CreatePlaylistDialog({
             </label>
             <select
               value={visibility}
-              onChange={(e) => setVisibility(e.target.value as PlaylistVisibility)}
+              onChange={(e) =>
+                setVisibility(e.target.value as PlaylistVisibility)
+              }
               className="w-full px-3 py-2 bg-[#1c1c1c] border border-[#525252] rounded-xl text-sm text-[#ececec] outline-hidden focus:border-[#9bf73c]"
             >
-              <option value="PUBLIC">Công khai (Mọi người đều có thể tìm và xem)</option>
-              <option value="UNLISTED">Không công khai (Chỉ người có link mới xem được)</option>
-              <option value="PRIVATE">Riêng tư (Chỉ bạn mới có quyền xem)</option>
+              <option value="PUBLIC">
+                Công khai (Mọi người đều có thể tìm và xem)
+              </option>
+              <option value="UNLISTED">
+                Không công khai (Chỉ người có link mới xem được)
+              </option>
+              <option value="PRIVATE">
+                Riêng tư (Chỉ bạn mới có quyền xem)
+              </option>
             </select>
           </div>
 
@@ -134,7 +150,7 @@ export function CreatePlaylistDialog({
               disabled={submitting || !playlistName.trim()}
               className="px-5 py-2 text-xs font-bold bg-[#9bf73c] text-[#1c1c1c] rounded-xl hover:bg-[#b6fa6b] disabled:opacity-50 transition-all cursor-pointer"
             >
-              {submitting ? 'Đang tạo...' : 'Tạo danh sách'}
+              {submitting ? "Đang tạo..." : "Tạo danh sách"}
             </button>
           </div>
         </form>

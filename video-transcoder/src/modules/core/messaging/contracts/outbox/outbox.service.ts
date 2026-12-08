@@ -34,10 +34,7 @@ export class OutboxService implements OutboxServiceContract {
     return this.publishMany([event], tx);
   }
 
-  async publishMany(
-    events: DomainEvent[],
-    tx?: unknown,
-  ): Promise<OutboxRes[]> {
+  async publishMany(events: DomainEvent[], tx?: unknown): Promise<OutboxRes[]> {
     if (events.length === 0) {
       return [];
     }

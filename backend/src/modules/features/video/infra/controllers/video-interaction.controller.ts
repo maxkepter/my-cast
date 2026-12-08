@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
 import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 import { VideoInteractionService } from '../../application/services/video-interaction.service';
@@ -14,9 +7,7 @@ import { ShareVideoResDto, VideoLikeResDto } from '../../dtos/res.dto';
 
 @Controller('videos')
 export class VideoInteractionController {
-  constructor(
-    private readonly interactionService: VideoInteractionService,
-  ) {}
+  constructor(private readonly interactionService: VideoInteractionService) {}
 
   @Post(':videoId/like')
   @UseGuards(JwtGuard)

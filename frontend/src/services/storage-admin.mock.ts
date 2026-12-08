@@ -6,44 +6,44 @@ import {
   StorageNodeListQuery,
   StorageNodeListRes,
   UpdateStorageNodeInput,
-} from '@/types/storage-admin';
+} from "@/types/storage-admin";
 
 export const mockStorageNodes: StorageNode[] = [
   {
-    nodeId: 'minio-primary',
-    name: 'MinIO Local Primary',
-    endpoint: 'http://localhost:9000',
-    region: 'us-east-1',
-    bucket: 'mycast-media',
+    nodeId: "minio-primary",
+    name: "MinIO Local Primary",
+    endpoint: "http://localhost:9000",
+    region: "us-east-1",
+    bucket: "mycast-media",
     quotaBytes: 107374182400, // 100 GB
     usedBytes: 34359738368, // 32 GB (32%)
     isActive: true,
     isHealthy: true,
-    createdAt: '2026-03-01T08:00:00.000Z',
+    createdAt: "2026-03-01T08:00:00.000Z",
   },
   {
-    nodeId: 's3-backup-sg',
-    name: 'AWS S3 Singapore Cold Storage',
-    endpoint: 'https://s3.ap-southeast-1.amazonaws.com',
-    region: 'ap-southeast-1',
-    bucket: 'mycast-archive-sg',
+    nodeId: "s3-backup-sg",
+    name: "AWS S3 Singapore Cold Storage",
+    endpoint: "https://s3.ap-southeast-1.amazonaws.com",
+    region: "ap-southeast-1",
+    bucket: "mycast-archive-sg",
     quotaBytes: 1099511627776, // 1 TB
     usedBytes: 879609302220, // ~819 GB (80%)
     isActive: true,
     isHealthy: true,
-    createdAt: '2026-03-05T10:30:00.000Z',
+    createdAt: "2026-03-05T10:30:00.000Z",
   },
   {
-    nodeId: 'edge-tokyo',
-    name: 'Wasabi Tokyo Edge',
-    endpoint: 'https://s3.ap-northeast-1.wasabisys.com',
-    region: 'ap-northeast-1',
-    bucket: 'mycast-tokyo',
+    nodeId: "edge-tokyo",
+    name: "Wasabi Tokyo Edge",
+    endpoint: "https://s3.ap-northeast-1.wasabisys.com",
+    region: "ap-northeast-1",
+    bucket: "mycast-tokyo",
     quotaBytes: 536870912000, // 500 GB
     usedBytes: 12000000000, // ~11.1 GB
     isActive: false,
     isHealthy: false,
-    createdAt: '2026-03-10T14:15:00.000Z',
+    createdAt: "2026-03-10T14:15:00.000Z",
   },
 ];
 
@@ -58,7 +58,7 @@ export class MockStorageHttpError extends Error {
 
   constructor(status: number, code: string, message: string) {
     super(message);
-    this.name = 'MockStorageHttpError';
+    this.name = "MockStorageHttpError";
     this.response = {
       status,
       data: { code, message },
@@ -77,7 +77,7 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
     let result = [...this.nodes];
 
     if (query?.status) {
-      const isHealthy = query.status === 'healthy';
+      const isHealthy = query.status === "healthy";
       result = result.filter((n) => n.isHealthy === isHealthy);
     }
 
@@ -87,7 +87,7 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
         (n) =>
           n.name.toLowerCase().includes(q) ||
           n.nodeId.toLowerCase().includes(q) ||
-          n.bucket.toLowerCase().includes(q)
+          n.bucket.toLowerCase().includes(q),
       );
     }
 
@@ -102,8 +102,8 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
     if (existing) {
       throw new MockStorageHttpError(
         409,
-        'STORAGE_NODE_ID_EXISTS',
-        'Mã Node lưu trữ (ID) đã tồn tại trong hệ thống.'
+        "STORAGE_NODE_ID_EXISTS",
+        "Mã Node lưu trữ (ID) đã tồn tại trong hệ thống.",
       );
     }
 
@@ -124,20 +124,25 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
     return { ...newNode };
   }
 
-  async update(id: string, input: UpdateStorageNodeInput): Promise<StorageNode> {
+  async update(
+    id: string,
+    input: UpdateStorageNodeInput,
+  ): Promise<StorageNode> {
     const index = this.nodes.findIndex((n) => n.nodeId === id);
     if (index === -1) {
       throw new MockStorageHttpError(
         404,
-        'STORAGE_NODE_NOT_FOUND',
-        'Không tìm thấy Node lưu trữ.'
+        "STORAGE_NODE_NOT_FOUND",
+        "Không tìm thấy Node lưu trữ.",
       );
     }
 
     const current = this.nodes[index];
     const updated: StorageNode = {
       ...current,
-      ...(input.quotaBytes !== undefined ? { quotaBytes: input.quotaBytes } : {}),
+      ...(input.quotaBytes !== undefined
+        ? { quotaBytes: input.quotaBytes }
+        : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
       ...(input.endpoint !== undefined ? { endpoint: input.endpoint } : {}),
       ...(input.region !== undefined ? { region: input.region } : {}),
@@ -153,16 +158,16 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
     if (index === -1) {
       throw new MockStorageHttpError(
         404,
-        'STORAGE_NODE_NOT_FOUND',
-        'Không tìm thấy Node lưu trữ.'
+        "STORAGE_NODE_NOT_FOUND",
+        "Không tìm thấy Node lưu trữ.",
       );
     }
 
     if (this.nodes[index].usedBytes > 0) {
       throw new MockStorageHttpError(
         409,
-        'STORAGE_NODE_HAS_DATA',
-        'Không thể xóa Node đang có dữ liệu hoặc object chưa dọn dẹp. Vui lòng di chuyển dữ liệu trước khi xóa.'
+        "STORAGE_NODE_HAS_DATA",
+        "Không thể xóa Node đang có dữ liệu hoặc object chưa dọn dẹp. Vui lòng di chuyển dữ liệu trước khi xóa.",
       );
     }
 
@@ -174,8 +179,8 @@ export class MockStorageAdminService implements StorageAdminServiceContract {
     if (!node) {
       throw new MockStorageHttpError(
         404,
-        'STORAGE_NODE_NOT_FOUND',
-        'Không tìm thấy Node lưu trữ.'
+        "STORAGE_NODE_NOT_FOUND",
+        "Không tìm thấy Node lưu trữ.",
       );
     }
 

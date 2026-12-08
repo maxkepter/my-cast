@@ -45,13 +45,17 @@ describe('MockVideoTranscodeService', () => {
       await expect(mockService.probe('/path/invalid.mp4')).rejects.toThrow(
         VideoTranscodeException,
       );
-      await expect(mockService.probe('/path/corrupt.mp4')).rejects.toMatchObject({
+      await expect(
+        mockService.probe('/path/corrupt.mp4'),
+      ).rejects.toMatchObject({
         code: 'PROBE_FAILED',
       });
     });
 
     it('should throw INVALID_MEDIA when path has no-video', async () => {
-      await expect(mockService.probe('/path/no-video.mp4')).rejects.toMatchObject({
+      await expect(
+        mockService.probe('/path/no-video.mp4'),
+      ).rejects.toMatchObject({
         code: 'INVALID_MEDIA',
       });
     });
@@ -162,11 +166,9 @@ describe('MockVideoTranscodeService', () => {
   describe('compress', () => {
     it('should return mock compression metrics', async () => {
       const onProgress = vi.fn();
-      const result = await mockService.compress(
-        '/video.mp4',
-        '/tmp/comp.mp4',
-        { onProgress },
-      );
+      const result = await mockService.compress('/video.mp4', '/tmp/comp.mp4', {
+        onProgress,
+      });
 
       expect(onProgress).toHaveBeenCalledWith(100);
       expect(result).toEqual({

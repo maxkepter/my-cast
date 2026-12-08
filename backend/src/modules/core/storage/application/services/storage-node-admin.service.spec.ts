@@ -21,7 +21,11 @@ describe('StorageNodeAdminService', () => {
       sumReadyBytesByNodeId: vi.fn().mockResolvedValue(0),
     };
     const probe = { headBucket: vi.fn().mockResolvedValue(true) };
-    const pool = { loadNode: vi.fn(), refreshNode: vi.fn(), removeNode: vi.fn() };
+    const pool = {
+      loadNode: vi.fn(),
+      refreshNode: vi.fn(),
+      removeNode: vi.fn(),
+    };
     const service = new StorageNodeAdminService(
       nodes as never,
       probe as never,
@@ -30,6 +34,56 @@ describe('StorageNodeAdminService', () => {
     );
     return { service, nodes, probe, pool };
   };
+
+  it.each(['http://localhost:9000', 'http://127.0.0.1:9000'])(
+    'allows loopback endpoint %s by default',
+    async (endpoint) => {
+      const { service, nodes, probe } = makeService();
+      nodes.save.mockImplementation(async (node) => node);
+      await expect(
+        service.create({
+          id: 'local',
+          name: 'Local',
+          endpoint,
+          region: 'us-east-1',
+          bucket: 'media',
+          forcePathStyle: true,
+          accessKeyId: 'key',
+          secretAccessKey: 'secret',
+          quotaBytes: 0,
+          isActive: true,
+        }),
+      ).resolves.toBeDefined();
+      expect(probe.headBucket).toHaveBeenCalledWith(
+        expect.objectContaining({ endpoint }),
+      );
+    },
+  );
+
+  it('rejects loopback endpoint when explicitly configured', async () => {
+    const nodes = { findById: vi.fn().mockResolvedValue(null) };
+    const service = new StorageNodeAdminService(
+      nodes as never,
+      { headBucket: vi.fn() } as never,
+      {} as never,
+      new StorageNodeDeletionPolicy(),
+      { get: vi.fn().mockReturnValue('true') } as never,
+    );
+    await expect(
+      service.create({
+        id: 'local',
+        name: 'Local',
+        endpoint: 'http://127.0.0.1:9000',
+        region: 'us-east-1',
+        bucket: 'media',
+        forcePathStyle: true,
+        accessKeyId: 'key',
+        secretAccessKey: 'secret',
+        quotaBytes: 0,
+        isActive: true,
+      }),
+    ).rejects.toThrow(InvalidStorageInputException);
+  });
 
   it('lists nodes from DB and excludes secret credentials', async () => {
     const { service, nodes } = makeService();
@@ -91,10 +145,13 @@ describe('StorageNodeAdminService', () => {
       quotaBytes: '1000',
       usedBytes: '0',
       isActive: true,
-      isHealthy: false,
+      isHealthy: true,
       createdAt: new Date('2026-01-01'),
     };
-    nodes.save.mockResolvedValue(createdNode);
+    nodes.save.mockImplementation(async (node) => ({
+      ...createdNode,
+      ...node,
+    }));
 
     const result = await service.create({
       id: 'node-1',
@@ -110,9 +167,14 @@ describe('StorageNodeAdminService', () => {
     });
 
     expect(probe.headBucket).toHaveBeenCalled();
-    expect(nodes.save).toHaveBeenCalled();
-    expect(pool.loadNode).toHaveBeenCalledWith(createdNode);
+    expect(nodes.save).toHaveBeenCalledWith(
+      expect.objectContaining({ nodeId: 'node-1', isHealthy: true }),
+    );
+    expect(pool.loadNode).toHaveBeenCalledWith(
+      expect.objectContaining({ nodeId: 'node-1', isHealthy: true }),
+    );
     expect(result.nodeId).toBe('node-1');
+    expect(result.isHealthy).toBe(true);
   });
 
   it('rejects create when node id already exists', async () => {
@@ -193,9 +255,39 @@ describe('StorageNodeAdminService', () => {
     const result = await service.update('node-1', { bucket: 'new-bucket' });
 
     expect(probe.headBucket).toHaveBeenCalled();
-    expect(nodes.update).toHaveBeenCalledWith('node-1', { bucket: 'new-bucket' });
+    expect(nodes.update).toHaveBeenCalledWith('node-1', {
+      bucket: 'new-bucket',
+    });
     expect(pool.refreshNode).toHaveBeenCalledWith(updated);
     expect(result.bucket).toBe('new-bucket');
+  });
+
+  it('marks an unhealthy node healthy when connection update probe succeeds', async () => {
+    const { service, nodes, probe, pool } = makeService();
+    const existing = {
+      nodeId: 'node-1',
+      name: 'Node 1',
+      endpoint: 'http://s3.test',
+      region: 'us-east-1',
+      bucket: 'bad-bucket',
+      quotaBytes: '1000',
+      usedBytes: '0',
+      isActive: true,
+      isHealthy: false,
+    };
+    nodes.findById.mockResolvedValue(existing);
+    const updated = { ...existing, bucket: 'my-cast', isHealthy: true };
+    nodes.update.mockResolvedValue(updated);
+
+    const result = await service.update('node-1', { bucket: 'my-cast' });
+
+    expect(probe.headBucket).toHaveBeenCalled();
+    expect(nodes.update).toHaveBeenCalledWith('node-1', {
+      bucket: 'my-cast',
+      isHealthy: true,
+    });
+    expect(pool.refreshNode).toHaveBeenCalledWith(updated);
+    expect(result.isHealthy).toBe(true);
   });
 
   it('removes node from pool when deactivated via update', async () => {

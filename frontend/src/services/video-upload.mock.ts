@@ -9,7 +9,7 @@ import {
   VideoStatusEventPayload,
   VideoStatusStreamHandlers,
   VideoUploadServiceContract,
-} from '@/types/video-upload';
+} from "@/types/video-upload";
 
 export class MockVideoUploadHttpError extends Error {
   response: {
@@ -22,7 +22,7 @@ export class MockVideoUploadHttpError extends Error {
 
   constructor(status: number, message: string, code?: string) {
     super(message);
-    this.name = 'MockVideoUploadHttpError';
+    this.name = "MockVideoUploadHttpError";
     this.response = {
       status,
       data: { code, message },
@@ -38,17 +38,19 @@ export interface MockVideoUploadOptions {
 }
 
 const DEFAULT_FAILURE_REASON =
-  'Corrupted video stream or unsupported codec (video.process.failed)';
+  "Corrupted video stream or unsupported codec (video.process.failed)";
 
 function createAbortError(): Error {
-  const err = new Error('Upload cancelled');
-  err.name = 'CanceledError';
+  const err = new Error("Upload cancelled");
+  err.name = "CanceledError";
   return err;
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) {
-    return signal?.aborted ? Promise.reject(createAbortError()) : Promise.resolve();
+    return signal?.aborted
+      ? Promise.reject(createAbortError())
+      : Promise.resolve();
   }
 
   return new Promise((resolve, reject) => {
@@ -58,7 +60,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
     }
 
     const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
+      signal?.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
 
@@ -67,7 +69,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
       reject(createAbortError());
     };
 
-    signal?.addEventListener('abort', onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -81,14 +83,14 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
   constructor(options: MockVideoUploadOptions = {}) {
     this.simulateFailure = options.simulateFailure ?? false;
     this.failureReason = options.failureReason ?? DEFAULT_FAILURE_REASON;
-    this.failureErrorCode = options.failureErrorCode ?? 'INVALID_MEDIA';
+    this.failureErrorCode = options.failureErrorCode ?? "INVALID_MEDIA";
     this.stepDelayMs = options.stepDelayMs ?? 350;
   }
 
   setSimulateFailure(
     enabled: boolean,
     reason = DEFAULT_FAILURE_REASON,
-    errorCode = 'INVALID_MEDIA'
+    errorCode = "INVALID_MEDIA",
   ): void {
     this.simulateFailure = enabled;
     this.failureReason = reason;
@@ -102,19 +104,19 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
   reset(): void {
     this.simulateFailure = false;
     this.failureReason = DEFAULT_FAILURE_REASON;
-    this.failureErrorCode = 'INVALID_MEDIA';
+    this.failureErrorCode = "INVALID_MEDIA";
     this.stepDelayMs = 350;
     this.sequence = 0;
   }
 
   async initiateUpload(
-    req: InitiateVideoUploadReq
+    req: InitiateVideoUploadReq,
   ): Promise<InitiateVideoUploadRes> {
     if (req.fileSize > MAX_VIDEO_FILE_SIZE_BYTES) {
       throw new MockVideoUploadHttpError(
         413,
-        'Tệp video vượt quá dung lượng tối đa cho phép (100 MB).',
-        'PAYLOAD_TOO_LARGE'
+        "Tệp video vượt quá dung lượng tối đa cho phép (100 MB).",
+        "PAYLOAD_TOO_LARGE",
       );
     }
 
@@ -124,14 +126,14 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
     if (!isSupportedMime) {
       throw new MockVideoUploadHttpError(
         415,
-        'Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.',
-        'UNSUPPORTED_MEDIA_TYPE'
+        "Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.",
+        "UNSUPPORTED_MEDIA_TYPE",
       );
     }
 
     this.sequence += 1;
     const isFailTrigger =
-      this.simulateFailure || req.title.toLowerCase().includes('[fail]');
+      this.simulateFailure || req.title.toLowerCase().includes("[fail]");
     const videoId = isFailTrigger
       ? `mock-video-fail-${this.sequence}`
       : `mock-video-${this.sequence}`;
@@ -148,7 +150,7 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
             thumbnailUploadUrl: `https://mock-s3.mycast.local/${storageKey}/thumbnail?X-Amz-Signature=mock`,
           }
         : {}),
-      status: 'UPLOADING',
+      status: "UPLOADING",
       expiresInSeconds: 900,
     };
   }
@@ -157,7 +159,7 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
     _uploadUrl: string,
     file: File | Blob,
     onProgress?: (progress: UploadProgressInfo) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> {
     const total = file.size || 1024;
     const steps = [0.25, 0.65, 1];
@@ -174,47 +176,47 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
   }
 
   async completeUpload(
-    req: CompleteVideoUploadReq
+    req: CompleteVideoUploadReq,
   ): Promise<CompleteVideoUploadRes> {
     return {
       videoId: req.videoId,
-      status: 'UPLOADED',
+      status: "UPLOADED",
       storageKey: `videos/${req.videoId}`,
       etag: '"mock-s3-etag-001"',
-      message: 'Video upload completed and queued for processing',
+      message: "Video upload completed and queued for processing",
     };
   }
 
   async subscribeStatusEvents(
     videoId: string,
     handlers: VideoStatusStreamHandlers,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> {
     const shouldFail =
       this.simulateFailure ||
-      videoId.includes('fail') ||
-      process.env.NEXT_PUBLIC_MOCK_VIDEO_FAIL === 'true';
+      videoId.includes("fail") ||
+      process.env.NEXT_PUBLIC_MOCK_VIDEO_FAIL === "true";
 
     const events: VideoStatusEventPayload[] = shouldFail
       ? [
           {
             videoId,
-            status: 'UPLOADED',
-            event: 'status',
-            message: 'Đã tải tệp lên S3, đang chờ xử lý.',
+            status: "UPLOADED",
+            event: "status",
+            message: "Đã tải tệp lên S3, đang chờ xử lý.",
             updatedAt: new Date().toISOString(),
           },
           {
             videoId,
-            status: 'PROCESSING',
-            event: 'processing',
-            message: 'Hệ thống đang chuyển mã video...',
+            status: "PROCESSING",
+            event: "processing",
+            message: "Hệ thống đang chuyển mã video...",
             updatedAt: new Date().toISOString(),
           },
           {
             videoId,
-            status: 'FAILED',
-            event: 'failed',
+            status: "FAILED",
+            event: "failed",
             message: this.failureReason,
             reason: this.failureReason,
             errorCode: this.failureErrorCode,
@@ -224,23 +226,23 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
       : [
           {
             videoId,
-            status: 'UPLOADED',
-            event: 'status',
-            message: 'Đã tải tệp lên S3, đang chờ xử lý.',
+            status: "UPLOADED",
+            event: "status",
+            message: "Đã tải tệp lên S3, đang chờ xử lý.",
             updatedAt: new Date().toISOString(),
           },
           {
             videoId,
-            status: 'PROCESSING',
-            event: 'processing',
-            message: 'Hệ thống đang chuyển mã video...',
+            status: "PROCESSING",
+            event: "processing",
+            message: "Hệ thống đang chuyển mã video...",
             updatedAt: new Date().toISOString(),
           },
           {
             videoId,
-            status: 'PROCESSED',
-            event: 'completed',
-            message: 'Video đã được xử lý và sẵn sàng phát.',
+            status: "PROCESSED",
+            event: "completed",
+            message: "Video đã được xử lý và sẵn sàng phát.",
             updatedAt: new Date().toISOString(),
           },
         ];
@@ -256,11 +258,14 @@ export class MockVideoUploadService implements VideoUploadServiceContract {
 
       handlers.onComplete?.();
     } catch (error) {
-      if (signal?.aborted || (error as { name?: string })?.name === 'CanceledError') {
+      if (
+        signal?.aborted ||
+        (error as { name?: string })?.name === "CanceledError"
+      ) {
         return;
       }
       const mapped =
-        error instanceof Error ? error : new Error('Mock SSE stream error');
+        error instanceof Error ? error : new Error("Mock SSE stream error");
       if (handlers.onError) {
         handlers.onError(mapped);
         return;

@@ -28,20 +28,35 @@ export class VideoProcessCompletedConsumer {
   ) {}
 
   @RedisStreamHandle(VideoProcessCompletedEvent.EVENT_NAME)
-  async handleVideoProcessCompleted(rawPayload: Record<string, unknown>): Promise<void> {
-    if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
-      throw new Error(`Malformed ${VideoProcessCompletedEvent.EVENT_NAME} payload: expected object`);
+  async handleVideoProcessCompleted(
+    rawPayload: Record<string, unknown>,
+  ): Promise<void> {
+    if (
+      !rawPayload ||
+      typeof rawPayload !== 'object' ||
+      Array.isArray(rawPayload)
+    ) {
+      throw new Error(
+        `Malformed ${VideoProcessCompletedEvent.EVENT_NAME} payload: expected object`,
+      );
     }
 
     const dto = plainToInstance(VideoProcessCompletedMessageDto, rawPayload);
-    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
     if (errors.length > 0) {
       const fields = errors.map((err) => err.property).join(', ');
-      throw new Error(`Malformed ${VideoProcessCompletedEvent.EVENT_NAME} payload: invalid [${fields}]`);
+      throw new Error(
+        `Malformed ${VideoProcessCompletedEvent.EVENT_NAME} payload: invalid [${fields}]`,
+      );
     }
 
     const event = Object.assign(
-      Object.create(VideoProcessCompletedEvent.prototype) as VideoProcessCompletedEvent,
+      Object.create(
+        VideoProcessCompletedEvent.prototype,
+      ) as VideoProcessCompletedEvent,
       {
         id: dto.id,
         occuredOn: new Date(dto.occuredOn),
@@ -74,7 +89,9 @@ export class VideoProcessCompletedConsumer {
     );
 
     if (!executed) {
-      this.logger.debug(`Skipped duplicate ${VideoProcessCompletedEvent.EVENT_NAME} eventId=${dto.id}`);
+      this.logger.debug(
+        `Skipped duplicate ${VideoProcessCompletedEvent.EVENT_NAME} eventId=${dto.id}`,
+      );
     }
   }
 }

@@ -7,4 +7,3 @@ export interface GetUserUsecase {
 
   getUser(req: UserFilterReq): Promise<Page<UserRes>> | Page<UserRes>;
 }
-

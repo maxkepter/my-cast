@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Clock,
@@ -10,13 +10,13 @@ import {
   Loader2,
   Lock,
   X,
-} from 'lucide-react';
-import { VideoVisibility } from '@/types/video';
+} from "lucide-react";
+import { VideoVisibility } from "@/types/video";
 import {
   MAX_THUMBNAIL_FILE_SIZE_BYTES,
   SUPPORTED_THUMBNAIL_MIME_TYPES,
-} from '@/types/video-upload';
-import { resolveVideoMimeType } from './upload-dropzone';
+} from "@/types/video-upload";
+import { resolveVideoMimeType } from "./upload-dropzone";
 
 export interface UploadMetadataDraft {
   title: string;
@@ -42,38 +42,38 @@ interface VisibilityOption {
   value: VideoVisibility;
   label: string;
   description: string;
-  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 }
 
 const VISIBILITY_OPTIONS: VisibilityOption[] = [
   {
-    value: 'PUBLIC',
-    label: 'Công khai',
-    description: 'Ai cũng xem được',
+    value: "PUBLIC",
+    label: "Công khai",
+    description: "Ai cũng xem được",
     icon: Globe,
   },
   {
-    value: 'UNLISTED',
-    label: 'Không công khai',
-    description: 'Chỉ qua liên kết',
+    value: "UNLISTED",
+    label: "Không công khai",
+    description: "Chỉ qua liên kết",
     icon: Link2,
   },
   {
-    value: 'PRIVATE',
-    label: 'Riêng tư',
-    description: 'Chỉ mình bạn',
+    value: "PRIVATE",
+    label: "Riêng tư",
+    description: "Chỉ mình bạn",
     icon: Lock,
   },
   {
-    value: 'SCHEDULED',
-    label: 'Lên lịch',
-    description: 'Chọn giờ phát hành',
+    value: "SCHEDULED",
+    label: "Lên lịch",
+    description: "Chọn giờ phát hành",
     icon: Clock,
   },
 ];
 
 export function stripFileExtension(fileName: string): string {
-  const lastDot = fileName.lastIndexOf('.');
+  const lastDot = fileName.lastIndexOf(".");
   if (lastDot <= 0) {
     return fileName;
   }
@@ -125,7 +125,7 @@ export function UploadMetadataForm({
     const objectUrl = URL.createObjectURL(videoFile);
     videoEl.src = objectUrl;
     return () => {
-      videoEl.removeAttribute('src');
+      videoEl.removeAttribute("src");
       videoEl.load();
       URL.revokeObjectURL(objectUrl);
     };
@@ -139,7 +139,7 @@ export function UploadMetadataForm({
     const objectUrl = URL.createObjectURL(draft.thumbnailFile);
     imgEl.src = objectUrl;
     return () => {
-      imgEl.removeAttribute('src');
+      imgEl.removeAttribute("src");
       URL.revokeObjectURL(objectUrl);
     };
   }, [draft.thumbnailFile]);
@@ -147,34 +147,34 @@ export function UploadMetadataForm({
   const titleError = useMemo(() => {
     const trimmed = draft.title.trim();
     if (!trimmed) {
-      return 'Vui lòng nhập tiêu đề video.';
+      return "Vui lòng nhập tiêu đề video.";
     }
     if (trimmed.length > 150) {
-      return 'Tiêu đề video không được vượt quá 150 ký tự.';
+      return "Tiêu đề video không được vượt quá 150 ký tự.";
     }
     return null;
   }, [draft.title]);
 
   const descriptionError = useMemo(() => {
     if (draft.description.length > 5000) {
-      return 'Mô tả video không được vượt quá 5000 ký tự.';
+      return "Mô tả video không được vượt quá 5000 ký tự.";
     }
     return null;
   }, [draft.description]);
 
   const scheduleError = useMemo(() => {
-    if (draft.visibility !== 'SCHEDULED') {
+    if (draft.visibility !== "SCHEDULED") {
       return null;
     }
     if (!draft.scheduleAt) {
-      return 'Vui lòng chọn ngày giờ phát hành cho video lên lịch.';
+      return "Vui lòng chọn ngày giờ phát hành cho video lên lịch.";
     }
     const parsedTime = new Date(draft.scheduleAt).getTime();
     if (
       Number.isNaN(parsedTime) ||
       (scheduleCheckNowMs > 0 && parsedTime <= scheduleCheckNowMs)
     ) {
-      return 'Thời gian phát hành phải nằm trong tương lai.';
+      return "Thời gian phát hành phải nằm trong tương lai.";
     }
     return null;
   }, [draft.visibility, draft.scheduleAt, scheduleCheckNowMs]);
@@ -190,7 +190,7 @@ export function UploadMetadataForm({
 
   const updateField = <K extends keyof UploadMetadataDraft>(
     key: K,
-    value: UploadMetadataDraft[K]
+    value: UploadMetadataDraft[K],
   ) => {
     onDraftChange({
       ...draft,
@@ -199,10 +199,10 @@ export function UploadMetadataForm({
   };
 
   const handleThumbnailChange = (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
-    event.target.value = '';
+    event.target.value = "";
     if (!file) {
       return;
     }
@@ -210,24 +210,22 @@ export function UploadMetadataForm({
     if (
       !(SUPPORTED_THUMBNAIL_MIME_TYPES as readonly string[]).includes(file.type)
     ) {
-      setThumbnailError(
-        'Ảnh bìa chỉ hỗ trợ định dạng PNG, JPG hoặc WEBP.'
-      );
+      setThumbnailError("Ảnh bìa chỉ hỗ trợ định dạng PNG, JPG hoặc WEBP.");
       return;
     }
 
     if (file.size > MAX_THUMBNAIL_FILE_SIZE_BYTES) {
-      setThumbnailError('Ảnh bìa vượt quá dung lượng tối đa 5 MB.');
+      setThumbnailError("Ảnh bìa vượt quá dung lượng tối đa 5 MB.");
       return;
     }
 
     setThumbnailError(null);
-    updateField('thumbnailFile', file);
+    updateField("thumbnailFile", file);
   };
 
   const handleClearThumbnail = () => {
     setThumbnailError(null);
-    updateField('thumbnailFile', null);
+    updateField("thumbnailFile", null);
   };
 
   const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -238,7 +236,7 @@ export function UploadMetadataForm({
     setTouched({ title: true, description: true, scheduleAt: true });
 
     const isScheduleValid =
-      draft.visibility !== 'SCHEDULED' ||
+      draft.visibility !== "SCHEDULED" ||
       (Boolean(draft.scheduleAt) &&
         !Number.isNaN(new Date(draft.scheduleAt).getTime()) &&
         new Date(draft.scheduleAt).getTime() > nowMs);
@@ -285,7 +283,10 @@ export function UploadMetadataForm({
             role="alert"
             className="rounded-xl border border-[#ff5c5c]/60 bg-[#ff5c5c]/10 px-4 py-3 text-xs sm:text-sm text-[#ff5c5c] flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span>{submitError}</span>
           </div>
         )}
@@ -311,17 +312,17 @@ export function UploadMetadataForm({
             maxLength={150}
             value={draft.title}
             disabled={isSubmitting}
-            onChange={(event) => updateField('title', event.target.value)}
+            onChange={(event) => updateField("title", event.target.value)}
             onBlur={() => setTouched((prev) => ({ ...prev, title: true }))}
             placeholder="Nhập tiêu đề video rõ ràng, thu hút người xem..."
             aria-invalid={Boolean(showTitleError)}
             aria-describedby={
-              showTitleError ? 'upload-video-title-error' : undefined
+              showTitleError ? "upload-video-title-error" : undefined
             }
             className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#141414] border text-sm text-[#ececec] placeholder-[#8a8a8a] focus:outline-none transition-colors motion-reduce:transition-none ${
               showTitleError
-                ? 'border-[#ff5c5c] focus:border-[#ff5c5c]'
-                : 'border-[#3d3d3d] focus:border-[#9bf73c]'
+                ? "border-[#ff5c5c] focus:border-[#ff5c5c]"
+                : "border-[#3d3d3d] focus:border-[#9bf73c]"
             }`}
           />
           {showTitleError && (
@@ -330,7 +331,10 @@ export function UploadMetadataForm({
               role="alert"
               className="mt-1.5 text-xs text-[#ff5c5c] flex items-center gap-1.5"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="w-3.5 h-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>{showTitleError}</span>
             </p>
           )}
@@ -356,7 +360,7 @@ export function UploadMetadataForm({
             maxLength={5000}
             value={draft.description}
             disabled={isSubmitting}
-            onChange={(event) => updateField('description', event.target.value)}
+            onChange={(event) => updateField("description", event.target.value)}
             onBlur={() =>
               setTouched((prev) => ({ ...prev, description: true }))
             }
@@ -364,13 +368,13 @@ export function UploadMetadataForm({
             aria-invalid={Boolean(showDescriptionError)}
             aria-describedby={
               showDescriptionError
-                ? 'upload-video-description-error'
+                ? "upload-video-description-error"
                 : undefined
             }
             className={`w-full px-4 py-3 rounded-xl bg-[#141414] border text-sm text-[#ececec] placeholder-[#8a8a8a] focus:outline-none resize-y transition-colors motion-reduce:transition-none ${
               showDescriptionError
-                ? 'border-[#ff5c5c] focus:border-[#ff5c5c]'
-                : 'border-[#3d3d3d] focus:border-[#9bf73c]'
+                ? "border-[#ff5c5c] focus:border-[#ff5c5c]"
+                : "border-[#3d3d3d] focus:border-[#9bf73c]"
             }`}
           />
           {showDescriptionError && (
@@ -379,7 +383,10 @@ export function UploadMetadataForm({
               role="alert"
               className="mt-1.5 text-xs text-[#ff5c5c] flex items-center gap-1.5"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="w-3.5 h-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>{showDescriptionError}</span>
             </p>
           )}
@@ -409,20 +416,20 @@ export function UploadMetadataForm({
                   aria-checked={isSelected}
                   disabled={isSubmitting}
                   onClick={() => {
-                    if (option.value === 'SCHEDULED') {
+                    if (option.value === "SCHEDULED") {
                       setScheduleCheckNowMs(Date.now());
                     }
-                    updateField('visibility', option.value);
+                    updateField("visibility", option.value);
                   }}
                   className={`min-h-[44px] w-full text-left p-3.5 rounded-xl border transition-all motion-reduce:transition-none flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9bf73c] ${
                     isSelected
-                      ? 'border-[#9bf73c] bg-[#9bf73c]/10 text-[#ececec]'
-                      : 'border-[#525252] bg-[#141414] text-[#d4d4d4] hover:border-[#8a8a8a]'
+                      ? "border-[#9bf73c] bg-[#9bf73c]/10 text-[#ececec]"
+                      : "border-[#525252] bg-[#141414] text-[#d4d4d4] hover:border-[#8a8a8a]"
                   }`}
                 >
                   <span
                     className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                      isSelected ? 'border-[#9bf73c]' : 'border-[#8a8a8a]'
+                      isSelected ? "border-[#9bf73c]" : "border-[#8a8a8a]"
                     }`}
                     aria-hidden="true"
                   >
@@ -434,7 +441,7 @@ export function UploadMetadataForm({
                     <span className="flex items-center gap-1.5 text-sm font-semibold text-[#ececec]">
                       <Icon
                         className={`w-4 h-4 shrink-0 ${
-                          isSelected ? 'text-[#9bf73c]' : 'text-[#8a8a8a]'
+                          isSelected ? "text-[#9bf73c]" : "text-[#8a8a8a]"
                         }`}
                         aria-hidden={true}
                       />
@@ -451,7 +458,7 @@ export function UploadMetadataForm({
         </div>
 
         {/* Conditional scheduleAt */}
-        {draft.visibility === 'SCHEDULED' && (
+        {draft.visibility === "SCHEDULED" && (
           <div>
             <label
               htmlFor="upload-schedule-at"
@@ -467,7 +474,7 @@ export function UploadMetadataForm({
               disabled={isSubmitting}
               onChange={(event) => {
                 setScheduleCheckNowMs(Date.now());
-                updateField('scheduleAt', event.target.value);
+                updateField("scheduleAt", event.target.value);
               }}
               onBlur={() => {
                 setScheduleCheckNowMs(Date.now());
@@ -475,12 +482,12 @@ export function UploadMetadataForm({
               }}
               aria-invalid={Boolean(showScheduleError)}
               aria-describedby={
-                showScheduleError ? 'upload-schedule-at-error' : undefined
+                showScheduleError ? "upload-schedule-at-error" : undefined
               }
               className={`w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-[#141414] border text-sm text-[#ececec] focus:outline-none transition-colors motion-reduce:transition-none ${
                 showScheduleError
-                  ? 'border-[#ff5c5c] focus:border-[#ff5c5c]'
-                  : 'border-[#3d3d3d] focus:border-[#9bf73c]'
+                  ? "border-[#ff5c5c] focus:border-[#ff5c5c]"
+                  : "border-[#3d3d3d] focus:border-[#9bf73c]"
               }`}
             />
             {showScheduleError && (
@@ -518,16 +525,16 @@ export function UploadMetadataForm({
             aria-checked={draft.allowComments}
             aria-labelledby="upload-allow-comments-label"
             disabled={isSubmitting}
-            onClick={() => updateField('allowComments', !draft.allowComments)}
+            onClick={() => updateField("allowComments", !draft.allowComments)}
             className={`relative inline-flex items-center w-12 h-7 rounded-full transition-colors motion-reduce:transition-none shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9bf73c] ${
-              draft.allowComments ? 'bg-[#9bf73c]' : 'bg-[#3d3d3d]'
+              draft.allowComments ? "bg-[#9bf73c]" : "bg-[#3d3d3d]"
             }`}
           >
             <span
               className={`inline-block w-5 h-5 rounded-full transition-transform motion-reduce:transition-none ${
                 draft.allowComments
-                  ? 'translate-x-6 bg-[#1c1c1c]'
-                  : 'translate-x-1 bg-[#ececec]'
+                  ? "translate-x-6 bg-[#1c1c1c]"
+                  : "translate-x-1 bg-[#ececec]"
               }`}
             />
           </button>
@@ -564,7 +571,9 @@ export function UploadMetadataForm({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8a8a8a] shrink-0">Dung lượng &amp; Loại:</span>
+            <span className="text-[#8a8a8a] shrink-0">
+              Dung lượng &amp; Loại:
+            </span>
             <span className="text-[#d4d4d4] font-mono">
               {formatFileSize(videoFile.size)} / {resolvedMime}
             </span>
@@ -613,7 +622,7 @@ export function UploadMetadataForm({
               disabled={isSubmitting}
               onClick={() => thumbnailInputRef.current?.click()}
               aria-describedby={
-                thumbnailError ? 'upload-thumbnail-error' : undefined
+                thumbnailError ? "upload-thumbnail-error" : undefined
               }
               className="min-h-[44px] w-full py-4 px-4 rounded-xl bg-[#141414] border border-dashed border-[#525252] hover:border-[#9bf73c] text-xs sm:text-sm text-[#d4d4d4] hover:text-[#ececec] flex items-center justify-center gap-2 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9bf73c]"
             >
@@ -631,7 +640,10 @@ export function UploadMetadataForm({
               role="alert"
               className="mt-1.5 text-xs text-[#ff5c5c] flex items-center gap-1.5"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <AlertCircle
+                className="w-3.5 h-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>{thumbnailError}</span>
             </p>
           )}
@@ -660,7 +672,7 @@ export function UploadMetadataForm({
               />
             )}
             <span>
-              {isSubmitting ? 'Đang khởi tạo...' : 'Tải lên & Xuất bản'}
+              {isSubmitting ? "Đang khởi tạo..." : "Tải lên & Xuất bản"}
             </span>
           </button>
         </div>

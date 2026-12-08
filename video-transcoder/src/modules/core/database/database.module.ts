@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AddInboxLeaseColumns1763000000000 } from './migrations/1763000000000-AddInboxLeaseColumns';
 
 @Module({
   imports: [
@@ -15,6 +16,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         password: config.get<string>('DB_PASSWORD', 'postgres'),
         database: config.get<string>('DB_DATABASE', 'my_cast_transcoder'),
         autoLoadEntities: true,
+        migrations: [AddInboxLeaseColumns1763000000000],
+        migrationsRun: config.get<string>('DB_MIGRATIONS_RUN') === 'true',
         synchronize:
           config.get<string>('DB_SYNCHRONIZE') !== undefined
             ? config.get<string>('DB_SYNCHRONIZE') === 'true'

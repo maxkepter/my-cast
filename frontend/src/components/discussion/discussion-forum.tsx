@@ -1,239 +1,340 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useAuth } from '@/contexts/auth-context';
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, Loader2, LogIn, MessageSquare, Send } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  getInteractionErrorMessage,
+  interactionService,
+} from "@/services/interaction.service";
+import { CommentItemRes, CommentStatus } from "@/types/interaction";
+import { CommentItem } from "./comment-item";
 
-export interface CommentItem {
-  id: string;
-  authorName: string;
-  authorAvatar?: string;
-  timestampSec: number;
-  timestampText: string;
-  content: string;
-  upvotes: number;
-  hasUpvoted?: boolean;
-  creatorReply?: {
-    authorName: string;
-    content: string;
-  };
-}
+const PAGE_SIZE = 20;
+const MAX_COMMENT_LENGTH = 2000;
+const BLOCKED_CHANNEL_MESSAGE =
+  "You are blocked from interacting with this channel";
 
 export interface DiscussionForumProps {
   videoId: string;
-  initialComments?: CommentItem[];
-  onSeekTimestamp?: (seconds: number) => void;
+  videoAuthorId?: string;
 }
 
-const DEFAULT_COMMENTS: CommentItem[] = [
-  {
-    id: 'c1',
-    authorName: 'Lê Trung Kiên',
-    timestampSec: 495,
-    timestampText: 'Mốc 08:15',
-    content: 'Làm thế nào để xử lý rollback trạng thái khi có một Domain Event phát sinh ngoại lệ giữa chừng?',
-    upvotes: 42,
-    hasUpvoted: true,
-    creatorReply: {
-      authorName: 'Trần Hoàng Minh (Người đăng)',
-      content: 'Nên dùng Transactional Outbox Pattern kết hợp de-duplication ID trên Consumer để đảm bảo Idempotency.',
-    },
-  },
-  {
-    id: 'c2',
-    authorName: 'Phạm Đức Duy',
-    timestampSec: 940,
-    timestampText: 'Mốc 15:40',
-    content: 'Việc gom nhiều usecase interface vào 1 class Service có làm vi phạm Single Responsibility Principle (SRP) không?',
-    upvotes: 28,
-    hasUpvoted: false,
-    creatorReply: {
-      authorName: 'Trần Hoàng Minh (Người đăng)',
-      content: 'SRP trong ngữ cảnh DDD nên xem xét theo Bounded Context và Aggregate. Gom các nghiệp vụ có chung phụ thuộc và cùng vòng đời dữ liệu vào 1 service giúp code sạch và dễ quản trị transaction hơn là phân mảnh quá nhỏ.',
-    },
-  },
-];
-
 export function DiscussionForum({
-  initialComments = DEFAULT_COMMENTS,
-  onSeekTimestamp,
+  videoId,
+  videoAuthorId,
 }: DiscussionForumProps) {
-  const { user } = useAuth();
-  const [comments, setComments] = useState<CommentItem[]>(initialComments);
-  const [newComment, setNewComment] = useState('');
-  const [newTimestamp, setNewTimestamp] = useState('08:15');
-  const [sortBy, setSortBy] = useState<'top' | 'newest'>('top');
+  const { user, isAuthenticated } = useAuth();
 
-  const displayName = user?.profile?.displayName || user?.username || 'Bạn';
-  const initial = displayName.charAt(0).toUpperCase();
+  const [prevVideoId, setPrevVideoId] = useState(videoId);
+  const [comments, setComments] = useState<CommentItemRes[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const handleAddComment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim()) return;
+  const [newComment, setNewComment] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [blockedBannerMessage, setBlockedBannerMessage] = useState<
+    string | null
+  >(null);
 
-    const item: CommentItem = {
-      id: `c_${Date.now()}`,
-      authorName: user?.profile?.displayName ? `Bạn (${user.profile.displayName})` : displayName,
-      authorAvatar: user?.profile?.avatar,
-      timestampSec: 495,
-      timestampText: `Mốc ${newTimestamp}`,
-      content: newComment.trim(),
-      upvotes: 1,
-      hasUpvoted: true,
+  if (prevVideoId !== videoId) {
+    setPrevVideoId(videoId);
+    setComments([]);
+    setPage(1);
+    setHasMore(false);
+    setIsLoading(true);
+    setLoadError(null);
+    setBlockedBannerMessage(null);
+    setSubmitError(null);
+  }
+
+  const fetchCommentsPage = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (append) {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoading(true);
+      }
+      setLoadError(null);
+
+      try {
+        const fetched = await interactionService.viewComments(
+          videoId,
+          undefined,
+          targetPage,
+          PAGE_SIZE,
+        );
+        setComments((prev) => (append ? [...prev, ...fetched] : fetched));
+        setHasMore(fetched.length === PAGE_SIZE);
+        setPage(targetPage);
+      } catch (error: unknown) {
+        setLoadError(getInteractionErrorMessage(error));
+      } finally {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+      }
+    },
+    [videoId],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    interactionService
+      .viewComments(videoId, undefined, 1, PAGE_SIZE)
+      .then((fetched) => {
+        if (!active) return;
+        setComments(fetched);
+        setHasMore(fetched.length === PAGE_SIZE);
+        setPage(1);
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(getInteractionErrorMessage(error));
+      })
+      .finally(() => {
+        if (!active) return;
+        setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
+  }, [videoId]);
 
-    setComments([item, ...comments]);
-    setNewComment('');
+  const handleLoadMore = () => {
+    if (isLoadingMore || !hasMore) return;
+    void fetchCommentsPage(page + 1, true);
   };
 
-  const handleVote = (id: string) => {
-    setComments(
-      comments.map((c) => {
-        if (c.id === id) {
-          const upvoted = !c.hasUpvoted;
-          return {
-            ...c,
-            hasUpvoted: upvoted,
-            upvotes: upvoted ? c.upvotes + 1 : c.upvotes - 1,
-          };
-        }
-        return c;
-      })
+  const handleCreateComment = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (!isAuthenticated || isSubmitting) return;
+
+    const trimmed = newComment.trim();
+    if (!trimmed || trimmed.length > MAX_COMMENT_LENGTH) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setBlockedBannerMessage(null);
+
+    try {
+      const created = await interactionService.createComment({
+        videoId,
+        content: trimmed,
+      });
+      setComments((prev) => [created, ...prev]);
+      setNewComment("");
+    } catch (error: unknown) {
+      const status = (error as { response?: { status?: number } })?.response
+        ?.status;
+      if (status === 403) {
+        setBlockedBannerMessage(BLOCKED_CHANNEL_MESSAGE);
+      } else {
+        setSubmitError(getInteractionErrorMessage(error));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCommentUpdated = (updated: CommentItemRes) => {
+    setComments((prev) =>
+      prev.map((item) =>
+        item.commentId === updated.commentId ? updated : item,
+      ),
     );
   };
 
+  const handleCommentDeleted = (
+    commentId: string,
+    deletedStatus: CommentStatus,
+  ) => {
+    setComments((prev) =>
+      prev.map((item) =>
+        item.commentId === commentId
+          ? { ...item, status: deletedStatus }
+          : item,
+      ),
+    );
+  };
+
+  const displayName = user?.profile?.displayName || user?.username || "You";
+  const initial = displayName.charAt(0).toUpperCase();
+
   return (
-    <div className="rounded-2xl border border-[#2d2d2d] bg-[#1a1a1a] p-4 sm:p-5 space-y-5 select-none">
-      {/* Header Diễn đàn */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#2d2d2d]">
+    <section
+      aria-label="Discussion and comments"
+      className="space-y-5 rounded-2xl border border-[#3d3d3d] bg-[#2d2d2d] p-4 sm:p-5"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-[#3d3d3d] pb-3">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-[#9bf73c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-          </svg>
-          <h3 className="text-xs font-bold text-[#ececec]">
-            Bình luận & Thảo luận ({comments.length} chủ đề)
+          <MessageSquare
+            className="h-4 w-4 text-[#9bf73c]"
+            aria-hidden="true"
+          />
+          <h3 className="text-sm font-semibold text-[#ececec]">
+            Discussion ({comments.length})
           </h3>
         </div>
-
-        <div className="flex items-center gap-2 text-[11px]">
-          <span className="text-[#8a8a8a]">Sắp xếp:</span>
-          <button
-            onClick={() => setSortBy('top')}
-            className={`font-mono transition-colors ${
-              sortBy === 'top' ? 'text-[#9bf73c] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec]'
-            }`}
-          >
-            Hàng đầu
-          </button>
-          <span className="text-[#333]">•</span>
-          <button
-            onClick={() => setSortBy('newest')}
-            className={`font-mono transition-colors ${
-              sortBy === 'newest' ? 'text-[#9bf73c] font-bold' : 'text-[#8a8a8a] hover:text-[#ececec]'
-            }`}
-          >
-            Mới nhất
-          </button>
-        </div>
       </div>
 
-      {/* Form Tạo Thảo Luận Mới Gắn Timestamp */}
-      <form onSubmit={handleAddComment} className="space-y-2.5">
-        <div className="flex items-start gap-3">
-          {user?.profile?.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={user.profile.avatar}
-              alt={displayName}
-              className="w-8 h-8 rounded-full object-cover border border-[#9bf73c]/40 shrink-0"
-            />
-          ) : (
-            <div className="w-8 h-8 rounded-full bg-[#262626] border border-[#3d3d3d] flex items-center justify-center font-bold text-xs text-[#9bf73c] shrink-0">
+      {/* 403 Blocked Channel Banner */}
+      {blockedBannerMessage && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-xl border border-[#ff5c5c]/50 bg-[#1c1c1c] px-4 py-3 text-sm text-[#ff5c5c]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{blockedBannerMessage}</span>
+        </div>
+      )}
+
+      {/* Top-Level Comment Composer */}
+      {isAuthenticated ? (
+        <form onSubmit={handleCreateComment} className="space-y-2.5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#525252] bg-[#1c1c1c] text-xs font-bold text-[#9bf73c]">
               {initial}
             </div>
-          )}
-          <div className="flex-1 space-y-2">
-            <textarea
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="Đặt câu hỏi phản biện hoặc đóng góp góc nhìn kỹ thuật..."
-              rows={2}
-              className="w-full p-2.5 rounded-xl bg-[#141414] border border-[#2d2d2d] focus:border-[#9bf73c] text-xs text-[#ececec] placeholder-[#717171] focus:outline-none resize-none transition-colors"
-            />
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-[#8a8a8a] text-[11px]">Gắn mốc:</span>
-                <input
-                  type="text"
-                  value={newTimestamp}
-                  onChange={(e) => setNewTimestamp(e.target.value)}
-                  className="w-16 px-2 py-0.5 rounded bg-[#141414] border border-[#333] text-[11px] font-mono text-[#9bf73c] text-center focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!newComment.trim()}
-                className="px-3.5 py-1.5 rounded-xl bg-[#9bf73c] text-[#141414] font-bold text-xs hover:bg-[#7ad81f] disabled:opacity-40 disabled:hover:bg-[#9bf73c] transition-all"
-              >
-                Gửi thảo luận
-              </button>
-            </div>
-          </div>
-        </div>
-      </form>
-
-      {/* Danh Sách Các Thread Thảo Luận */}
-      <div className="space-y-3 pt-2">
-        {comments.map((item) => (
-          <div
-            key={item.id}
-            className="p-3.5 rounded-xl bg-[#222222] border border-[#2d2d2d] hover:border-[#3d3d3d] space-y-2.5 text-xs transition-colors"
-          >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#ececec]">{item.authorName}</span>
-                <button
-                  type="button"
-                  onClick={() => onSeekTimestamp && onSeekTimestamp(item.timestampSec)}
-                  title="Nhấn để tua đến mốc này"
-                  className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#181818] text-[#9bf73c] border border-[#333] hover:border-[#9bf73c] transition-colors"
+            <div className="flex-1 space-y-2">
+              <textarea
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Add a comment..."
+                maxLength={MAX_COMMENT_LENGTH}
+                rows={3}
+                aria-label="Write a comment"
+                className="w-full resize-none rounded-xl border border-[#525252] bg-[#1a1a1a] p-3 text-sm text-[#ececec] placeholder-[#8a8a8a] transition-colors focus:border-[#9bf73c] focus:outline-none"
+              />
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 text-xs text-[#ff5c5c]"
                 >
-                  {item.timestampText}
+                  <AlertCircle
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{submitError}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[#8a8a8a]">
+                  {newComment.length}/{MAX_COMMENT_LENGTH}
+                </span>
+                <button
+                  type="submit"
+                  disabled={
+                    isSubmitting ||
+                    newComment.trim().length === 0 ||
+                    newComment.trim().length > MAX_COMMENT_LENGTH
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#9bf73c] px-4 py-2 text-xs font-semibold text-[#1c1c1c] transition-colors hover:bg-[#7ad81f] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>Post comment</span>
                 </button>
               </div>
-
-              {/* Upvote Button */}
-              <button
-                onClick={() => handleVote(item.id)}
-                className={`flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-lg border transition-colors ${
-                  item.hasUpvoted
-                    ? 'bg-[#9bf73c]/15 text-[#9bf73c] border-[#9bf73c]/40 font-bold'
-                    : 'bg-[#181818] text-[#8a8a8a] border-[#333] hover:text-[#ececec]'
-                }`}
-              >
-                <span>▲</span>
-                <span>{item.upvotes}</span>
-              </button>
             </div>
-
-            <p className="text-[#d4d4d4] font-medium leading-relaxed">
-              {item.content}
-            </p>
-
-            {/* Phản hồi chính thức từ Chủ kênh */}
-            {item.creatorReply && (
-              <div className="p-2.5 rounded-lg bg-[#181818] border-l-2 border-[#9bf73c] text-[11px] text-[#aaa] space-y-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
-                  <strong className="text-[#ececec]">{item.creatorReply.authorName}:</strong>
-                </div>
-                <p className="leading-relaxed pl-3 text-[#d4d4d4]">
-                  {item.creatorReply.content}
-                </p>
-              </div>
-            )}
           </div>
-        ))}
-      </div>
-    </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3d3d3d] bg-[#1c1c1c] px-4 py-3">
+          <p className="text-xs text-[#8a8a8a]">
+            Sign in to join the discussion and post comments.
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#9bf73c] px-3.5 py-1.5 text-xs font-semibold text-[#1c1c1c] transition-colors hover:bg-[#7ad81f]"
+          >
+            <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Sign in</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Comments List */}
+      {isLoading ? (
+        <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#8a8a8a]">
+          <Loader2
+            className="h-5 w-5 animate-spin text-[#9bf73c]"
+            aria-hidden="true"
+          />
+          <span>Loading comments...</span>
+        </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ff5c5c]/40 bg-[#1c1c1c] px-4 py-3 text-xs text-[#ff5c5c]"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchCommentsPage(1, false)}
+            className="rounded-lg border border-[#525252] bg-[#2d2d2d] px-3 py-1 text-xs font-medium text-[#ececec] transition-colors hover:bg-[#3d3d3d]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : comments.length === 0 ? (
+        <p className="py-6 text-center text-xs text-[#8a8a8a]">
+          No comments yet. Be the first to share your thoughts.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {comments.map((comment) => (
+            <CommentItem
+              key={comment.commentId}
+              comment={comment}
+              videoId={videoId}
+              videoAuthorId={videoAuthorId}
+              onCommentUpdated={handleCommentUpdated}
+              onCommentDeleted={handleCommentDeleted}
+              onBlockedError={(message) => setBlockedBannerMessage(message)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {hasMore && !isLoading && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={isLoadingMore}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#525252] bg-[#1c1c1c] px-4 py-2 text-xs font-medium text-[#ececec] transition-colors hover:border-[#9bf73c] hover:text-[#9bf73c] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isLoadingMore && (
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin"
+                aria-hidden="true"
+              />
+            )}
+            <span>Load more</span>
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

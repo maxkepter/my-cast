@@ -1,20 +1,38 @@
-import React from 'react';
+import React from "react";
 
 const features = [
   {
-    title: 'Ultra-Low Latency Streaming',
-    description: 'Giao thức RTMP/WebRTC tối ưu hóa, tương tác độ trễ dưới 1 giây trên toàn cầu, nâng cao trải nghiệm Livestream thời gian thực.',
+    title: "Ultra-Low Latency Streaming",
+    description:
+      "Giao thức RTMP/WebRTC tối ưu hóa, tương tác độ trễ dưới 1 giây trên toàn cầu, nâng cao trải nghiệm Livestream thời gian thực.",
     icon: (
-      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      <svg
+        className="h-6 w-6"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M13 10V3L4 14h7v7l9-11h-7z"
+        />
       </svg>
     ),
   },
   {
-    title: 'Studio-Quality Audio & Video',
-    description: 'Xử lý âm thanh đa luồng, hỗ trợ ghi hình độ phân giải cao 4K, chất lượng 320kbps như phòng thu chuyên nghiệp.',
+    title: "Studio-Quality Audio & Video",
+    description:
+      "Xử lý âm thanh đa luồng, hỗ trợ ghi hình độ phân giải cao 4K, chất lượng 320kbps như phòng thu chuyên nghiệp.",
     icon: (
-      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+      <svg
+        className="h-6 w-6"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -24,10 +42,17 @@ const features = [
     ),
   },
   {
-    title: 'Creator Studio & Storage CDN',
-    description: 'Tích hợp hệ thống lưu trữ S3/MinIO, xuất bản video theo yêu cầu (VOD), phân phối nội dung toàn cầu an toàn.',
+    title: "Creator Studio & Storage CDN",
+    description:
+      "Tích hợp hệ thống lưu trữ S3/MinIO, xuất bản video theo yêu cầu (VOD), phân phối nội dung toàn cầu an toàn.",
     icon: (
-      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+      <svg
+        className="h-6 w-6"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -37,10 +62,17 @@ const features = [
     ),
   },
   {
-    title: 'Real-time Analytics',
-    description: 'Đo lường mức độ tương tác, số người xem đồng thời, phân tích doanh thu chi tiết theo thời gian thực.',
+    title: "Real-time Analytics",
+    description:
+      "Đo lường mức độ tương tác, số người xem đồng thời, phân tích doanh thu chi tiết theo thời gian thực.",
     icon: (
-      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+      <svg
+        className="h-6 w-6"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -63,7 +95,8 @@ export function FeaturesSection() {
             Mọi công cụ Creator cần, gói gọn trong một Studio
           </h2>
           <p className="mt-4 text-[#8a8a8a] max-w-2xl mx-auto text-base sm:text-lg">
-            Từ Livestream tương tác, sản xuất Podcast, đến lưu trữ và phân tích dữ liệu — My-Cast giúp bạn tập trung vào nội dung.
+            Từ Livestream tương tác, sản xuất Podcast, đến lưu trữ và phân tích
+            dữ liệu — My-Cast giúp bạn tập trung vào nội dung.
           </p>
         </div>
 
@@ -73,13 +106,15 @@ export function FeaturesSection() {
               key={idx}
               className="group rounded-2xl border border-[#525252] bg-[#2d2d2d] p-6 hover:bg-[#3d3d3d] hover:border-[#9bf73c]/50 hover:-translate-y-1 transition-all duration-300"
             >
-              <div
-                className="h-12 w-12 rounded-xl bg-[#1c1c1c] border border-[#525252] flex items-center justify-center text-[#9bf73c] shadow-lg mb-5 group-hover:scale-110 group-hover:border-[#9bf73c] transition-all"
-              >
+              <div className="h-12 w-12 rounded-xl bg-[#1c1c1c] border border-[#525252] flex items-center justify-center text-[#9bf73c] shadow-lg mb-5 group-hover:scale-110 group-hover:border-[#9bf73c] transition-all">
                 {feature.icon}
               </div>
-              <h3 className="text-lg font-semibold text-[#ececec] mb-2">{feature.title}</h3>
-              <p className="text-sm text-[#8a8a8a] leading-relaxed">{feature.description}</p>
+              <h3 className="text-lg font-semibold text-[#ececec] mb-2">
+                {feature.title}
+              </h3>
+              <p className="text-sm text-[#8a8a8a] leading-relaxed">
+                {feature.description}
+              </p>
             </div>
           ))}
         </div>

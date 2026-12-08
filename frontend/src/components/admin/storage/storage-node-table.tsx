@@ -1,8 +1,11 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { StorageNode } from '@/types/storage-admin';
-import { formatBytes, getStorageNodeWebhookUrl } from '@/services/storage-admin.service';
+import React, { useState } from "react";
+import { StorageNode } from "@/types/storage-admin";
+import {
+  formatBytes,
+  getStorageNodeWebhookUrl,
+} from "@/services/storage-admin.service";
 
 interface StorageNodeTableProps {
   nodes: StorageNode[];
@@ -47,22 +50,24 @@ export function StorageNodeTable({
     setTimeout(() => setCopiedNodeId(null), 2000);
   };
   const getProgressBarColor = (ratio: number) => {
-    if (ratio > 0.9) return 'bg-[#ff5c5c]';
-    if (ratio >= 0.7) return 'bg-[#f7c93c]';
-    return 'bg-[#9bf73c]';
+    if (ratio > 0.9) return "bg-[#ff5c5c]";
+    if (ratio >= 0.7) return "bg-[#f7c93c]";
+    return "bg-[#9bf73c]";
   };
 
   const getProgressTextColor = (ratio: number) => {
-    if (ratio > 0.9) return 'text-[#ff5c5c]';
-    if (ratio >= 0.7) return 'text-[#f7c93c]';
-    return 'text-[#9bf73c]';
+    if (ratio > 0.9) return "text-[#ff5c5c]";
+    if (ratio >= 0.7) return "text-[#f7c93c]";
+    return "text-[#9bf73c]";
   };
 
   if (isLoading) {
     return (
       <div className="bg-[#2d2d2d] border border-[#525252]/60 rounded-xl p-8 text-center">
         <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-[#525252] border-t-[#9bf73c] mb-3" />
-        <p className="text-sm text-[#8a8a8a]">Đang tải danh sách Storage Node...</p>
+        <p className="text-sm text-[#8a8a8a]">
+          Đang tải danh sách Storage Node...
+        </p>
       </div>
     );
   }
@@ -71,7 +76,12 @@ export function StorageNodeTable({
     return (
       <div className="bg-[#2d2d2d] border border-[#525252]/60 rounded-xl p-12 text-center">
         <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-[#3d3d3d] flex items-center justify-center text-[#8a8a8a]">
-          <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-7 h-7"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <rect x="2" y="3" width="20" height="6" rx="2" strokeWidth="2" />
             <rect x="2" y="11" width="20" height="6" rx="2" strokeWidth="2" />
             <rect x="2" y="19" width="20" height="4" rx="1" strokeWidth="2" />
@@ -81,7 +91,8 @@ export function StorageNodeTable({
           Không tìm thấy Storage Node nào
         </h3>
         <p className="text-sm text-[#8a8a8a] max-w-sm mx-auto">
-          Chưa có cụm lưu trữ nào khớp với điều kiện tìm kiếm hoặc bộ lọc hiện tại.
+          Chưa có cụm lưu trữ nào khớp với điều kiện tìm kiếm hoặc bộ lọc hiện
+          tại.
         </p>
       </div>
     );
@@ -144,14 +155,27 @@ export function StorageNodeTable({
                     {/* S3 Endpoint & Bucket & Webhook URL */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs text-[#d4d4d4] truncate max-w-[200px]" title={node.endpoint}>
+                        <span
+                          className="font-mono text-xs text-[#d4d4d4] truncate max-w-[200px]"
+                          title={node.endpoint}
+                        >
                           {node.endpoint}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="text-xs text-[#8a8a8a] flex items-center gap-1">
-                          <svg className="w-3.5 h-3.5 text-[#8a8a8a]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                          <svg
+                            className="w-3.5 h-3.5 text-[#8a8a8a]"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                            />
                           </svg>
                           {node.bucket}
                         </span>
@@ -161,7 +185,9 @@ export function StorageNodeTable({
                       </div>
                       {/* Webhook Callback Link & Quick Copy */}
                       <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-[#525252]/30">
-                        <span className="text-[11px] text-[#8a8a8a] shrink-0">Webhook:</span>
+                        <span className="text-[11px] text-[#8a8a8a] shrink-0">
+                          Webhook:
+                        </span>
                         <span
                           className="font-mono text-[11px] text-[#9bf73c] truncate max-w-[150px]"
                           title={webhookUrl}
@@ -179,8 +205,18 @@ export function StorageNodeTable({
                               Đã copy!
                             </span>
                           ) : (
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                              />
                             </svg>
                           )}
                         </button>
@@ -193,14 +229,16 @@ export function StorageNodeTable({
                         <span className="text-[#ececec] font-medium">
                           {formatBytes(used)} / {formatBytes(quota)}
                         </span>
-                        <span className={`font-semibold ${getProgressTextColor(ratio)}`}>
+                        <span
+                          className={`font-semibold ${getProgressTextColor(ratio)}`}
+                        >
                           {percent}%
                         </span>
                       </div>
                       <div className="w-full bg-[#1c1c1c] h-1.5 rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${getProgressBarColor(
-                            ratio
+                            ratio,
                           )}`}
                           style={{ width: `${percent}%` }}
                         />
@@ -230,7 +268,7 @@ export function StorageNodeTable({
                           className="p-1 rounded-md text-[#8a8a8a] hover:text-[#9bf73c] hover:bg-[#3d3d3d] transition-colors disabled:opacity-50"
                         >
                           <svg
-                            className={`w-4 h-4 ${isProbing ? 'animate-spin text-[#9bf73c]' : ''}`}
+                            className={`w-4 h-4 ${isProbing ? "animate-spin text-[#9bf73c]" : ""}`}
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -255,13 +293,17 @@ export function StorageNodeTable({
                         disabled={isToggling}
                         onClick={() => onToggleActive(node)}
                         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-1 focus:ring-[#9bf73c] disabled:opacity-50 ${
-                          node.isActive ? 'bg-[#9bf73c]' : 'bg-[#525252]'
+                          node.isActive ? "bg-[#9bf73c]" : "bg-[#525252]"
                         }`}
-                        title={node.isActive ? 'Đang kích hoạt (Bấm để tắt)' : 'Đang tạm dừng (Bấm để bật)'}
+                        title={
+                          node.isActive
+                            ? "Đang kích hoạt (Bấm để tắt)"
+                            : "Đang tạm dừng (Bấm để bật)"
+                        }
                       >
                         <span
                           className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[#1c1c1c] shadow ring-0 transition duration-200 ease-in-out ${
-                            node.isActive ? 'translate-x-4' : 'translate-x-0'
+                            node.isActive ? "translate-x-4" : "translate-x-0"
                           }`}
                         />
                       </button>
@@ -278,8 +320,18 @@ export function StorageNodeTable({
                             className="p-1.5 text-[#8a8a8a] hover:text-[#9bf73c] hover:bg-[#3d3d3d] rounded-lg transition-colors cursor-pointer"
                             title="Hướng dẫn cấu hình Webhook"
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                              />
                             </svg>
                           </button>
                         )}
@@ -291,9 +343,24 @@ export function StorageNodeTable({
                           className="p-1.5 text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#3d3d3d] rounded-lg transition-colors cursor-pointer"
                           title="Xem chi tiết kỹ thuật"
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
                           </svg>
                         </button>
 
@@ -304,8 +371,18 @@ export function StorageNodeTable({
                           className="p-1.5 text-[#8a8a8a] hover:text-[#9bf73c] hover:bg-[#3d3d3d] rounded-lg transition-colors cursor-pointer"
                           title="Chỉnh sửa cấu hình"
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                            />
                           </svg>
                         </button>
 
@@ -316,8 +393,18 @@ export function StorageNodeTable({
                           className="p-1.5 text-[#8a8a8a] hover:text-[#ff5c5c] hover:bg-[#3d3d3d] rounded-lg transition-colors cursor-pointer"
                           title="Xóa node lưu trữ"
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                            />
                           </svg>
                         </button>
                       </div>
@@ -350,8 +437,12 @@ export function StorageNodeTable({
               {/* Header: Name + Badges */}
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h4 className="font-semibold text-[#ececec] text-base">{node.name}</h4>
-                  <p className="font-mono text-xs text-[#8a8a8a]">{node.nodeId}</p>
+                  <h4 className="font-semibold text-[#ececec] text-base">
+                    {node.name}
+                  </h4>
+                  <p className="font-mono text-xs text-[#8a8a8a]">
+                    {node.nodeId}
+                  </p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {node.isHealthy ? (
@@ -370,7 +461,10 @@ export function StorageNodeTable({
               <div className="bg-[#1c1c1c] p-2.5 rounded-lg text-xs space-y-1.5">
                 <div className="flex items-center justify-between text-[#8a8a8a]">
                   <span>Endpoint:</span>
-                  <span className="font-mono text-[#d4d4d4] truncate max-w-[200px]" title={node.endpoint}>
+                  <span
+                    className="font-mono text-[#d4d4d4] truncate max-w-[200px]"
+                    title={node.endpoint}
+                  >
                     {node.endpoint}
                   </span>
                 </div>
@@ -382,7 +476,9 @@ export function StorageNodeTable({
                 </div>
                 {/* Webhook URL row */}
                 <div className="flex items-center justify-between pt-1.5 border-t border-[#525252]/30">
-                  <span className="text-[#8a8a8a]" title={webhookUrl}>Webhook:</span>
+                  <span className="text-[#8a8a8a]" title={webhookUrl}>
+                    Webhook:
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -390,7 +486,9 @@ export function StorageNodeTable({
                       className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] border border-[#525252]/60 flex items-center gap-1 cursor-pointer"
                     >
                       {isCopied ? (
-                        <span className="text-[#9bf73c] font-semibold">Đã copy!</span>
+                        <span className="text-[#9bf73c] font-semibold">
+                          Đã copy!
+                        </span>
                       ) : (
                         <span>Sao chép URL</span>
                       )}
@@ -402,8 +500,18 @@ export function StorageNodeTable({
                         className="p-1 text-[#8a8a8a] hover:text-[#9bf73c] bg-[#3d3d3d] rounded cursor-pointer"
                         title="Hướng dẫn cấu hình Webhook"
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        <svg
+                          className="w-3.5 h-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                          />
                         </svg>
                       </button>
                     )}
@@ -438,12 +546,12 @@ export function StorageNodeTable({
                     disabled={isToggling}
                     onClick={() => onToggleActive(node)}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
-                      node.isActive ? 'bg-[#9bf73c]' : 'bg-[#525252]'
+                      node.isActive ? "bg-[#9bf73c]" : "bg-[#525252]"
                     }`}
                   >
                     <span
                       className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-[#1c1c1c] shadow ring-0 transition duration-200 ease-in-out ${
-                        node.isActive ? 'translate-x-4' : 'translate-x-0'
+                        node.isActive ? "translate-x-4" : "translate-x-0"
                       }`}
                     />
                   </button>
@@ -458,7 +566,7 @@ export function StorageNodeTable({
                     title="Probe Health"
                   >
                     <svg
-                      className={`w-4 h-4 ${isProbing ? 'animate-spin text-[#9bf73c]' : ''}`}
+                      className={`w-4 h-4 ${isProbing ? "animate-spin text-[#9bf73c]" : ""}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -477,9 +585,24 @@ export function StorageNodeTable({
                     className="p-2 text-[#8a8a8a] hover:text-[#ececec] bg-[#3d3d3d] rounded-lg text-xs"
                     title="Chi tiết"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                      />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                      />
                     </svg>
                   </button>
                   <button
@@ -488,8 +611,18 @@ export function StorageNodeTable({
                     className="p-2 text-[#8a8a8a] hover:text-[#9bf73c] bg-[#3d3d3d] rounded-lg text-xs"
                     title="Sửa"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                      />
                     </svg>
                   </button>
                   <button
@@ -498,8 +631,18 @@ export function StorageNodeTable({
                     className="p-2 text-[#8a8a8a] hover:text-[#ff5c5c] bg-[#3d3d3d] rounded-lg text-xs"
                     title="Xóa"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      />
                     </svg>
                   </button>
                 </div>

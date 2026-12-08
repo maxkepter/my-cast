@@ -10,6 +10,7 @@ export class VideoProcessFailedEvent extends DomainEvent {
     public readonly authorId?: string,
     public readonly videoKey?: string,
     public readonly errorCode?: VideoProcessErrorCode,
+    public readonly stage?: 'TRANSCODE' | 'UPLOAD' | 'DLQ',
   ) {
     super();
   }

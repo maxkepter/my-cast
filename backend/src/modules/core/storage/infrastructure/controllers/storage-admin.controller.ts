@@ -1,6 +1,27 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
-import { JwtGuard, Role, RoleGuard, Roles } from '../../../../features/auth/contracts/auth.contract';
-import { CreateStorageNodeReq, StorageNodeListQueryReq, UpdateStorageNodeReq } from '../../dtos/req.dto';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import {
+  JwtGuard,
+  Role,
+  RoleGuard,
+  Roles,
+} from '../../../../features/auth/contracts/auth.contract';
+import {
+  CreateStorageNodeReq,
+  StorageNodeListQueryReq,
+  UpdateStorageNodeReq,
+} from '../../dtos/req.dto';
 import { StorageNodeAdminService } from '../../application/services/storage-node-admin.service';
 import { StorageExceptionInterceptor } from '../interceptors/storage-exception.interceptor';
 

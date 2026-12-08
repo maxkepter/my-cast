@@ -24,6 +24,20 @@ export interface StoragePresignedUrlOptions {
   contentType?: string;
   originalName?: string;
   contentLength?: number;
+  nodeId?: string;
+  folderKey?: string;
+}
+
+export interface StorageFolderConfirmInput {
+  folderKey: string;
+  requiredKeys: string[];
+}
+
+export interface StorageFolderConfirmResult {
+  folderKey: string;
+  nodeId: string;
+  etag: string;
+  totalBytes: number;
 }
 
 export interface StoragePresignedDownloadResult {
@@ -39,6 +53,12 @@ export interface StoragePresignedUploadResult {
   url: string;
   nodeId?: string;
   options?: StoragePresignedUrlOptions;
+}
+
+export interface StorageBatchPublicPresignInput {
+  folderKey: string;
+  keys: string[];
+  expiresIn?: number;
 }
 
 export const STORAGE_CONTRACT = Symbol('STORAGE_CONTRACT');
@@ -122,6 +142,40 @@ export interface StorageContract {
     storageKey: string,
     status: StorageObjectStatus,
   ): Promise<StorageUploadResult>;
+  confirmFolderUpload(
+    input: StorageFolderConfirmInput,
+  ): Promise<StorageFolderConfirmResult>;
+
+  /**
+   * Đọc nội dung văn bản UTF-8 của một đối tượng lưu trữ qua kết nối nội bộ với giới hạn kích thước tối đa.
+   *
+   * @param storageId - Định danh hoặc khóa đối tượng lưu trữ.
+   * @param maxBytes - Giới hạn kích thước tối đa tính bằng byte (mặc định 2 MB).
+   * @returns Nội dung văn bản UTF-8 của đối tượng.
+   */
+  readObjectText(storageId: string, maxBytes?: number): Promise<string>;
+
+  /**
+   * Sinh URL presigned tải xuống theo endpoint công khai (`publicUrl || endpoint`) của storage node.
+   *
+   * @param storageId - Định danh đối tượng lưu trữ.
+   * @param expiresIn - Thời gian hiệu lực của URL tính bằng giây.
+   * @returns Thông tin presigned download URL công khai.
+   */
+  getPublicPresignedDownloadUrl(
+    storageId: string,
+    expiresIn?: number,
+  ): Promise<StoragePresignedDownloadResult>;
+
+  /**
+   * Ký lô song song các URL presigned tải xuống công khai cho danh sách khóa con trong cùng một thư mục.
+   *
+   * @param input - Thông tin thư mục gốc, danh sách khóa con và thời gian hiệu lực.
+   * @returns Bản đồ ánh xạ từ từng khóa con sang URL presigned công khai tương ứng.
+   */
+  batchGetPublicPresignedDownloadUrls(
+    input: StorageBatchPublicPresignInput,
+  ): Promise<Record<string, string>>;
 
   // Backwards compatibility aliases
   /**
@@ -186,6 +240,38 @@ export const MockStorageContract: StorageContract = {
     nodeId: 'mock-node-1',
     options,
   }),
+  confirmFolderUpload: async (
+    input: StorageFolderConfirmInput,
+  ): Promise<StorageFolderConfirmResult> => ({
+    folderKey: input.folderKey,
+    nodeId: 'mock-node-1',
+    etag: 'mock-etag-12345',
+    totalBytes: 1048576,
+  }),
+  readObjectText: async (
+    _storageId: string,
+    _maxBytes?: number,
+  ): Promise<string> => '',
+  getPublicPresignedDownloadUrl: async (
+    storageId: string,
+    expiresIn = 3600,
+  ): Promise<StoragePresignedDownloadResult> => ({
+    storageId,
+    key: storageId,
+    url: `https://mock-storage.local/${storageId}?expires=${expiresIn}`,
+    expiresIn,
+  }),
+  batchGetPublicPresignedDownloadUrls: async (
+    input: StorageBatchPublicPresignInput,
+  ): Promise<Record<string, string>> => {
+    const expiresIn = input.expiresIn ?? 3600;
+    return Object.fromEntries(
+      input.keys.map((key) => [
+        key,
+        `https://mock-storage.local/${key}?expires=${expiresIn}`,
+      ]),
+    );
+  },
   getUrlByStorageId: async (
     storageId: string,
   ): Promise<StoragePresignedDownloadResult> => ({

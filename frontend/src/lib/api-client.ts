@@ -1,13 +1,13 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { tokenService } from '@/lib/token';
-import { AuthRes } from '@/types/auth';
+import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { tokenService } from "@/lib/token";
+import { AuthRes } from "@/types/auth";
 
-const baseURL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
 export const apiClient = axios.create({
   baseURL,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
 });
 
@@ -36,24 +36,26 @@ apiClient.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-    const requestUrl = originalRequest?.url || '';
+    const originalRequest = error.config as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+    };
+    const requestUrl = originalRequest?.url || "";
 
     const isAuthRoute =
-      requestUrl.includes('/auth/google') ||
-      requestUrl.includes('/auth/refresh-token');
+      requestUrl.includes("/auth/google") ||
+      requestUrl.includes("/auth/refresh-token");
 
     if (error.response?.status === 401 && !isAuthRoute) {
       if (originalRequest._retry) {
         tokenService.clearTokens();
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login?expired=1';
+        if (typeof window !== "undefined") {
+          window.location.href = "/login?expired=1";
         }
         return Promise.reject(error);
       }
@@ -76,18 +78,25 @@ apiClient.interceptors.response.use(
       if (!refreshToken) {
         isRefreshing = false;
         tokenService.clearTokens();
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login?expired=1';
+        if (typeof window !== "undefined") {
+          window.location.href = "/login?expired=1";
         }
         return Promise.reject(error);
       }
 
       try {
-        const refreshResponse = await axios.post<AuthRes>(`${baseURL}/auth/refresh-token`, {
-          refreshToken,
-        });
+        const refreshResponse = await axios.post<AuthRes>(
+          `${baseURL}/auth/refresh-token`,
+          {
+            refreshToken,
+          },
+        );
 
-        const { accessToken, refreshToken: newRefreshToken, user } = refreshResponse.data;
+        const {
+          accessToken,
+          refreshToken: newRefreshToken,
+          user,
+        } = refreshResponse.data;
         tokenService.setTokens(accessToken, newRefreshToken, user);
 
         processQueue(null, accessToken);
@@ -96,8 +105,8 @@ apiClient.interceptors.response.use(
       } catch (refreshErr) {
         processQueue(refreshErr, null);
         tokenService.clearTokens();
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login?expired=1';
+        if (typeof window !== "undefined") {
+          window.location.href = "/login?expired=1";
         }
         return Promise.reject(refreshErr);
       } finally {
@@ -106,5 +115,5 @@ apiClient.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  }
+  },
 );

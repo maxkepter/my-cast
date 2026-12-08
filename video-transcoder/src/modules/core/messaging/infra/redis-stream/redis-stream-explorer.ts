@@ -67,7 +67,9 @@ export class RedisStreamExplorer implements OnModuleInit, OnModuleDestroy {
     const prototype = Object.getPrototypeOf(instance) as object | null;
     if (!prototype) return handlerMap;
 
-    for (const methodName of this.metadataScanner.getAllMethodNames(prototype)) {
+    for (const methodName of this.metadataScanner.getAllMethodNames(
+      prototype,
+    )) {
       const method = instance[methodName];
       if (typeof method !== 'function') continue;
 

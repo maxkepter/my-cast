@@ -1,6 +1,6 @@
-export type VideoVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED' | 'SCHEDULED';
-export type VideoReactionType = 'LIKE' | 'DISLIKE';
-export type SharePlatform = 'DIRECT_LINK' | 'FACEBOOK' | 'TWITTER' | 'EMBED';
+export type VideoVisibility = "PUBLIC" | "PRIVATE" | "UNLISTED" | "SCHEDULED";
+export type VideoReactionType = "LIKE" | "DISLIKE";
+export type SharePlatform = "DIRECT_LINK" | "FACEBOOK" | "TWITTER" | "EMBED";
 
 export interface VideoConfig {
   visibility: VideoVisibility;
@@ -51,4 +51,27 @@ export interface ShareVideoRes {
   shareUrl: string;
   embedCode: string;
   totalShares: number;
+}
+
+export interface StoryboardCue {
+  startSeconds: number;
+  endSeconds: number;
+  imageUrl: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface WatchVideoRes extends VideoRes {
+  videoFile: string;
+  storyboardVttUrl?: string;
+  previewUrl?: string;
+  renditions?: string[];
+  duration?: number | null;
+  width?: number | null;
+  height?: number | null;
+  visibility?: VideoVisibility;
+  allowComments?: boolean;
+  scheduledAt?: string | null;
 }

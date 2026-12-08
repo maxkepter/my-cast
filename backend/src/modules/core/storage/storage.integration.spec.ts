@@ -87,10 +87,43 @@ describe(
 
     const createInMemoryStorageRepo = () => {
       const store = new Map<string, StorageObject>();
+      const matchesClause = (key: string, matcher: unknown): boolean => {
+        if (typeof matcher === 'string') {
+          return key === matcher;
+        }
+        if (
+          matcher &&
+          typeof matcher === 'object' &&
+          'type' in matcher &&
+          (matcher as { type: string }).type === 'like' &&
+          'value' in matcher
+        ) {
+          const raw = String((matcher as { value: unknown }).value);
+          const prefix = raw.replace(/%$/, '').replace(/\\([%_\\])/g, '$1');
+          return key.startsWith(prefix);
+        }
+        return false;
+      };
       return {
         store,
         findOne: async ({ where }: { where: { storageKey: string } }) => {
           return store.get(where.storageKey) ?? null;
+        },
+        find: async ({
+          where,
+        }: {
+          where: { storageKey: unknown } | Array<{ storageKey: unknown }>;
+        }) => {
+          const clauses = Array.isArray(where) ? where : [where];
+          const matched: StorageObject[] = [];
+          for (const [key, entity] of store.entries()) {
+            if (
+              clauses.some((clause) => matchesClause(key, clause.storageKey))
+            ) {
+              matched.push(entity);
+            }
+          }
+          return matched;
         },
         save: async (entity: StorageObject) => {
           store.set(entity.storageKey, entity);
@@ -157,6 +190,15 @@ describe(
         },
         async sumReadyBytesByNodeId(nodeId: string): Promise<number> {
           return readyBytes[nodeId] ?? 0;
+        },
+        async syncUsedBytes(nodeId: string): Promise<number> {
+          const bytes = readyBytes[nodeId] ?? 0;
+          const existing = nodes.get(nodeId);
+          if (existing) {
+            existing.usedBytes = String(bytes);
+            nodes.set(nodeId, existing);
+          }
+          return bytes;
         },
       };
     };

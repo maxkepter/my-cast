@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { CATEGORIES } from './yt-mock-data';
+import React from "react";
+import { CATEGORIES } from "./yt-mock-data";
 
 interface YtCategoryChipsProps {
   selectedCategory: string;
@@ -22,8 +22,8 @@ export function YtCategoryChips({
             onClick={() => onSelectCategory(cat)}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 shrink-0 ${
               isActive
-                ? 'bg-[#ececec] text-[#141414] shadow-sm'
-                : 'bg-[#2d2d2d] text-[#ececec] hover:bg-[#3d3d3d] border border-transparent hover:border-[#525252]'
+                ? "bg-[#ececec] text-[#141414] shadow-sm"
+                : "bg-[#2d2d2d] text-[#ececec] hover:bg-[#3d3d3d] border border-transparent hover:border-[#525252]"
             }`}
           >
             {cat}

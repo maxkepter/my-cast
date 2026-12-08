@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { User } from './auth';
+import { ReactNode } from "react";
+import { User } from "./auth";
 
 export interface AdminAuthStatus {
   isAdmin: boolean;
@@ -14,17 +14,17 @@ export interface AdminGuardProps {
 }
 
 export const mockAdminUser: User = {
-  userId: 'admin-uuid-1',
-  username: 'admin',
-  email: 'admin@mycast.vn',
-  role: 'ADMIN',
-  profile: { displayName: 'System Administrator' },
+  userId: "admin-uuid-1",
+  username: "admin",
+  email: "admin@mycast.vn",
+  role: "ADMIN",
+  profile: { displayName: "System Administrator" },
 };
 
 export const mockNormalUser: User = {
-  userId: 'user-uuid-2',
-  username: 'creator01',
-  email: 'creator@mycast.vn',
-  role: 'USER',
-  profile: { displayName: 'Creator One' },
+  userId: "user-uuid-2",
+  username: "creator01",
+  email: "creator@mycast.vn",
+  role: "USER",
+  profile: { displayName: "Creator One" },
 };

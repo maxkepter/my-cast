@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Handler } from '../../../../../common/application/handler';
-import { Video, VideoProcessingMetadata } from '../../domain/entities/video.entity';
+import {
+  Video,
+  VideoProcessingMetadata,
+} from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoProcessCompletedEvent } from '../../domain/events/video-process-completed.event';
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
@@ -18,24 +21,43 @@ export class VideoProcessCompletedHandler implements Handler<VideoProcessComplet
   ) {}
 
   async handle(event: VideoProcessCompletedEvent): Promise<void> {
-    const video = await this.videoRepo.findOne({ where: { videoId: event.videoId } });
+    const video = await this.videoRepo.findOne({
+      where: { videoId: event.videoId },
+    });
     if (!video) {
-      this.logger.warn(`Received ${VideoProcessCompletedEvent.EVENT_NAME} for unknown videoId=${event.videoId}; skipping.`);
+      this.logger.warn(
+        `Received ${VideoProcessCompletedEvent.EVENT_NAME} for unknown videoId=${event.videoId}; skipping.`,
+      );
       return;
     }
 
-    if (video.authorId !== event.authorId || video.videoFile !== event.videoKey) {
-      this.logger.warn(`Rejected ${VideoProcessCompletedEvent.EVENT_NAME} for videoId=${event.videoId}: authorId or videoKey mismatch.`);
+    if (
+      video.authorId !== event.authorId ||
+      video.videoFile !== event.videoKey
+    ) {
+      this.logger.warn(
+        `Rejected ${VideoProcessCompletedEvent.EVENT_NAME} for videoId=${event.videoId}: authorId or videoKey mismatch.`,
+      );
       return;
     }
 
-    if (video.videoStatus === VideoStatus.PROCESSED || video.videoStatus === VideoStatus.FAILED) {
-      this.logger.warn(`Ignoring late ${VideoProcessCompletedEvent.EVENT_NAME} for terminal ${video.videoStatus} videoId=${event.videoId}.`);
+    if (
+      video.videoStatus === VideoStatus.PROCESSED ||
+      video.videoStatus === VideoStatus.FAILED
+    ) {
+      this.logger.warn(
+        `Ignoring late ${VideoProcessCompletedEvent.EVENT_NAME} for terminal ${video.videoStatus} videoId=${event.videoId}.`,
+      );
       return;
     }
 
-    if (video.videoStatus !== VideoStatus.UPLOADED && video.videoStatus !== VideoStatus.PROCESSING) {
-      this.logger.warn(`Ignoring ${VideoProcessCompletedEvent.EVENT_NAME} for videoId=${event.videoId} in status=${video.videoStatus}.`);
+    if (
+      video.videoStatus !== VideoStatus.UPLOADED &&
+      video.videoStatus !== VideoStatus.PROCESSING
+    ) {
+      this.logger.warn(
+        `Ignoring ${VideoProcessCompletedEvent.EVENT_NAME} for videoId=${event.videoId} in status=${video.videoStatus}.`,
+      );
       return;
     }
 
@@ -59,7 +81,8 @@ export class VideoProcessCompletedHandler implements Handler<VideoProcessComplet
         videoStatus: VideoStatus.PROCESSED,
         failureReason: null,
         processingMetadata,
-        thumbnail: () => `CASE WHEN TRIM(COALESCE("thumbnail", '')) = '' THEN :thumbnailKey ELSE "thumbnail" END`,
+        thumbnail: () =>
+          `CASE WHEN TRIM(COALESCE("thumbnail", '')) = '' THEN :thumbnailKey ELSE "thumbnail" END`,
       })
       .setParameter('thumbnailKey', event.thumbnailKey)
       .where('"videoId" = :videoId', { videoId: event.videoId })
@@ -71,7 +94,9 @@ export class VideoProcessCompletedHandler implements Handler<VideoProcessComplet
       .execute();
 
     if (!result.affected) {
-      this.logger.warn(`Skipped SSE emit for videoId=${event.videoId}: concurrent update transitioned state.`);
+      this.logger.warn(
+        `Skipped SSE emit for videoId=${event.videoId}: concurrent update transitioned state.`,
+      );
       return;
     }
 

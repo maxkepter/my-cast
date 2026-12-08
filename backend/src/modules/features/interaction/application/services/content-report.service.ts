@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ContentReport } from '../../domain/entities/content-report.entity';
@@ -13,6 +19,12 @@ import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
 } from '../../../../core/messaging';
+import {
+  CACHE_SERVICE,
+  CacheService,
+} from '../../../../core/cache/application/interface/cache-service.interface';
+
+const REPORT_RATELIMIT_TTL_SECONDS = 86400;
 
 @Injectable()
 export class ContentReportService implements CreateReportUseCase {
@@ -24,18 +36,22 @@ export class ContentReportService implements CreateReportUseCase {
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
     private readonly videoService: VideoService,
+    @Inject(CACHE_SERVICE)
+    private readonly cacheService: CacheService,
   ) {}
 
   async execute(
     reporterId: string | null,
     dto: CreateReportReqDto,
+    reporterIp?: string | null,
   ): Promise<ReportSubmissionResDto> {
-    return this.createReport(reporterId, dto);
+    return this.createReport(reporterId, dto, reporterIp);
   }
 
   async createReport(
     reporterId: string | null,
     dto: CreateReportReqDto,
+    reporterIp?: string | null,
   ): Promise<ReportSubmissionResDto> {
     if (dto.targetType === ReportTargetType.VIDEO) {
       const video = await this.videoService.getVideoBasicInfo(dto.targetId);
@@ -49,6 +65,18 @@ export class ContentReportService implements CreateReportUseCase {
       if (!comment) {
         throw new NotFoundException('Reported comment does not exist');
       }
+    }
+
+    const actorKey = reporterId
+      ? `user:${reporterId}`
+      : `ip:${reporterIp || 'unknown'}`;
+    const rateLimitKey = `report:ratelimit:${dto.targetType}:${dto.targetId}:${actorKey}`;
+    const alreadyReported = await this.cacheService.exists(rateLimitKey);
+    if (alreadyReported) {
+      throw new HttpException(
+        'You have already reported this content recently',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     const report = ContentReport.create(
@@ -70,6 +98,12 @@ export class ContentReportService implements CreateReportUseCase {
         saved.reporterId,
         saved.reason,
       ),
+    );
+
+    await this.cacheService.set(
+      rateLimitKey,
+      '1',
+      REPORT_RATELIMIT_TTL_SECONDS,
     );
 
     return ReportSubmissionResDto.of(

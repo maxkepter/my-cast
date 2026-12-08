@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsBoolean,
   IsDate,
   IsEnum,
@@ -8,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -21,10 +23,12 @@ import { PageReq } from '../../../../common/dtos/page.dto';
 export class CreatePlaylistReq {
   @IsNotEmpty({ message: 'Playlist name is required' })
   @IsString({ message: 'Playlist name must be a string' })
+  @MaxLength(255)
   playlistName!: string;
 
   @IsOptional()
   @IsString({ message: 'Playlist description must be a string' })
+  @MaxLength(2000)
   playlistDescription?: string;
 
   @IsOptional()
@@ -34,14 +38,40 @@ export class CreatePlaylistReq {
   visibility: PlaylistVisibility = PlaylistVisibility.PUBLIC;
 }
 
+@AtLeastNonEmpty(1, {
+  message: 'At least one field must be provided for playlist update',
+})
+export class UpdatePlaylistReq {
+  @IsOptional()
+  @IsString({ message: 'Playlist name must be a string' })
+  @MaxLength(255)
+  playlistName?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Playlist description must be a string' })
+  @MaxLength(2000)
+  playlistDescription?: string;
+
+  @IsOptional()
+  @IsEnum(PlaylistVisibility, {
+    message: 'Visibility must be one of PUBLIC, PRIVATE, UNLISTED',
+  })
+  visibility?: PlaylistVisibility;
+
+  @IsOptional()
+  @IsArray({ message: 'videoIds must be an array of video IDs' })
+  @IsString({ each: true })
+  videoIds?: string[];
+}
+
 export class AddVideoToPlaylistReq {
   @IsNotEmpty({ message: 'Video ID is required' })
   @IsString({ message: 'Video ID must be a string' })
   videoId!: string;
 
-  @IsNotEmpty({ message: 'Playlist ID is required' })
+  @IsOptional()
   @IsString({ message: 'Playlist ID must be a string' })
-  playlistId!: string;
+  playlistId?: string;
 }
 
 @AtLeastNonEmpty(1, {

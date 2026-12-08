@@ -10,14 +10,7 @@ import Redis from 'ioredis';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource, In, Repository } from 'typeorm';
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { TestEventConsumer } from '../src/test-event.consumer';
 import {
@@ -67,7 +60,11 @@ interface RabbitMqBindingInfo {
   routing_key: string;
 }
 
-const TEST_EXCHANGES = ['user.events', 'video.events', 'storage.events'] as const;
+const TEST_EXCHANGES = [
+  'user.events',
+  'video.events',
+  'storage.events',
+] as const;
 
 const TEST_QUEUES = [
   'mail.user-created.queue',
@@ -320,7 +317,10 @@ describe('Messaging Migration Real-Runtime E2E', () => {
       await expect(channel.checkQueue(queueName)).resolves.toBeDefined();
     }
 
-    const expectedBindings: Record<(typeof TEST_QUEUES)[number], RabbitMqBindingInfo> = {
+    const expectedBindings: Record<
+      (typeof TEST_QUEUES)[number],
+      RabbitMqBindingInfo
+    > = {
       'mail.user-created.queue': {
         source: 'user.events',
         destination: 'mail.user-created.queue',

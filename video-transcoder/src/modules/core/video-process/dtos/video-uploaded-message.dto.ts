@@ -12,12 +12,7 @@ export class VideoUploadedMessageDto {
   @IsUUID()
   id!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
-  @Matches(/^(?!.*\.\.)[^/\\\s]+$/, {
-    message: 'videoId must not contain path separators, whitespace, or ".."',
-  })
+  @IsUUID()
   videoId!: string;
 
   @IsString()

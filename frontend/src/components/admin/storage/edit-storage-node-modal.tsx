@@ -1,8 +1,16 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { StorageNode, StorageQuotaUnit, UpdateStorageNodeInput } from '@/types/storage-admin';
-import { getStorageErrorMessage, storageAdminService, toQuotaBytes } from '@/services/storage-admin.service';
+import React, { useState } from "react";
+import {
+  StorageNode,
+  StorageQuotaUnit,
+  UpdateStorageNodeInput,
+} from "@/types/storage-admin";
+import {
+  getStorageErrorMessage,
+  storageAdminService,
+  toQuotaBytes,
+} from "@/services/storage-admin.service";
 
 interface EditStorageNodeModalProps {
   isOpen: boolean;
@@ -24,19 +32,21 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
   const initialIsTb = bytes >= tbBytes && bytes % tbBytes === 0;
 
   const [quotaValue, setQuotaValue] = useState<number>(
-    initialIsTb ? bytes / tbBytes : Math.max(1, Math.round(bytes / gbBytes))
+    initialIsTb ? bytes / tbBytes : Math.max(1, Math.round(bytes / gbBytes)),
   );
-  const [quotaUnit, setQuotaUnit] = useState<StorageQuotaUnit>(initialIsTb ? 'TB' : 'GB');
+  const [quotaUnit, setQuotaUnit] = useState<StorageQuotaUnit>(
+    initialIsTb ? "TB" : "GB",
+  );
   const [isActive, setIsActive] = useState(node.isActive);
 
   // Optional S3 updates
-  const [endpoint, setEndpoint] = useState(node.endpoint || '');
-  const [region, setRegion] = useState(node.region || 'us-east-1');
-  const [bucket, setBucket] = useState(node.bucket || '');
+  const [endpoint, setEndpoint] = useState(node.endpoint || "");
+  const [region, setRegion] = useState(node.region || "us-east-1");
+  const [bucket, setBucket] = useState(node.bucket || "");
   const [forcePathStyle, setForcePathStyle] = useState(true);
   const [isForcePathStyleChanged, setIsForcePathStyleChanged] = useState(false);
-  const [accessKeyId, setAccessKeyId] = useState('');
-  const [secretAccessKey, setSecretAccessKey] = useState('');
+  const [accessKeyId, setAccessKeyId] = useState("");
+  const [secretAccessKey, setSecretAccessKey] = useState("");
   const [showSecret, setShowSecret] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,7 +63,7 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
     setError(null);
 
     if (quotaValue <= 0) {
-      setError('Hạn mức dung lượng (Quota) phải lớn hơn 0.');
+      setError("Hạn mức dung lượng (Quota) phải lớn hơn 0.");
       return;
     }
 
@@ -72,17 +82,17 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
       }
 
       const trimmedEndpoint = endpoint.trim();
-      if (trimmedEndpoint && trimmedEndpoint !== (node.endpoint || '')) {
+      if (trimmedEndpoint && trimmedEndpoint !== (node.endpoint || "")) {
         payload.endpoint = trimmedEndpoint;
       }
 
       const trimmedRegion = region.trim();
-      if (trimmedRegion && trimmedRegion !== (node.region || '')) {
+      if (trimmedRegion && trimmedRegion !== (node.region || "")) {
         payload.region = trimmedRegion;
       }
 
       const trimmedBucket = bucket.trim();
-      if (trimmedBucket && trimmedBucket !== (node.bucket || '')) {
+      if (trimmedBucket && trimmedBucket !== (node.bucket || "")) {
         payload.bucket = trimmedBucket;
       }
 
@@ -120,14 +130,27 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
       <div className="flex items-center justify-between px-6 py-4 border-b border-[#525252]/60 bg-[#1c1c1c]">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-[#9bf73c]/10 text-[#9bf73c] flex items-center justify-center">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+              />
             </svg>
           </div>
           <div>
-            <h3 className="text-base font-semibold text-[#ececec]">Chỉnh Sửa Storage Node</h3>
+            <h3 className="text-base font-semibold text-[#ececec]">
+              Chỉnh Sửa Storage Node
+            </h3>
             <p className="text-xs text-[#8a8a8a]">
-              Cập nhật cấu hình và hạn mức cho: <span className="font-mono text-[#9bf73c]">{node.nodeId}</span>
+              Cập nhật cấu hình và hạn mức cho:{" "}
+              <span className="font-mono text-[#9bf73c]">{node.nodeId}</span>
             </p>
           </div>
         </div>
@@ -137,8 +160,18 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
           disabled={isSubmitting}
           className="text-[#8a8a8a] hover:text-[#ececec] p-1.5 rounded-lg hover:bg-[#3d3d3d] transition-colors"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          <svg
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M6 18L18 6M6 6l12 12"
+            />
           </svg>
         </button>
       </div>
@@ -146,8 +179,18 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
       {/* Error Notification */}
       {error && (
         <div className="mx-6 mt-4 p-3 bg-[#ff5c5c]/10 border border-[#ff5c5c]/30 rounded-xl text-xs text-[#ff5c5c] flex items-start gap-2">
-          <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <svg
+            className="w-4 h-4 shrink-0 mt-0.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
           <span className="flex-1 font-medium">{error}</span>
         </div>
@@ -203,7 +246,9 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
                 />
                 <select
                   value={quotaUnit}
-                  onChange={(e) => setQuotaUnit(e.target.value as StorageQuotaUnit)}
+                  onChange={(e) =>
+                    setQuotaUnit(e.target.value as StorageQuotaUnit)
+                  }
                   className="w-24 px-3 py-2 bg-[#3d3d3d] border border-[#525252] rounded-lg text-sm text-[#ececec] focus:outline-none focus:border-[#9bf73c]"
                 >
                   <option value="GB">GB</option>
@@ -223,12 +268,12 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
                 />
                 <div
                   className={`w-9 h-5 rounded-full transition-colors relative ${
-                    isActive ? 'bg-[#9bf73c]' : 'bg-[#525252]'
+                    isActive ? "bg-[#9bf73c]" : "bg-[#525252]"
                   }`}
                 >
                   <div
                     className={`w-4 h-4 rounded-full bg-[#1c1c1c] absolute top-0.5 transition-transform ${
-                      isActive ? 'left-4' : 'left-0.5'
+                      isActive ? "left-4" : "left-0.5"
                     }`}
                   />
                 </div>
@@ -301,7 +346,7 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
               </label>
               <div className="relative">
                 <input
-                  type={showSecret ? 'text' : 'password'}
+                  type={showSecret ? "text" : "password"}
                   value={secretAccessKey}
                   onChange={(e) => setSecretAccessKey(e.target.value)}
                   placeholder="Giữ nguyên secret key hiện tại"
@@ -313,13 +358,38 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#8a8a8a] hover:text-[#ececec]"
                 >
                   {showSecret ? (
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"
+                      />
                     </svg>
                   ) : (
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                      />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                      />
                     </svg>
                   )}
                 </button>
@@ -340,17 +410,19 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
                 />
                 <div
                   className={`w-9 h-5 rounded-full transition-colors relative ${
-                    forcePathStyle ? 'bg-[#9bf73c]' : 'bg-[#525252]'
+                    forcePathStyle ? "bg-[#9bf73c]" : "bg-[#525252]"
                   }`}
                 >
                   <div
                     className={`w-4 h-4 rounded-full bg-[#1c1c1c] absolute top-0.5 transition-transform ${
-                      forcePathStyle ? 'left-4' : 'left-0.5'
+                      forcePathStyle ? "left-4" : "left-0.5"
                     }`}
                   />
                 </div>
                 <div className="text-xs">
-                  <span className="font-medium text-[#ececec]">Force Path Style</span>
+                  <span className="font-medium text-[#ececec]">
+                    Force Path Style
+                  </span>
                   <span className="text-[#8a8a8a] ml-1.5">
                     (Bật cho MinIO / Local, Tắt cho AWS S3 tiêu chuẩn)
                   </span>
@@ -378,7 +450,7 @@ function EditStorageNodeForm({ node, onClose, onSuccess }: EditFormProps) {
             {isSubmitting && (
               <div className="w-4 h-4 border-2 border-[#1c1c1c] border-t-transparent rounded-full animate-spin" />
             )}
-            <span>{isSubmitting ? 'Đang lưu...' : 'Lưu Thay Đổi'}</span>
+            <span>{isSubmitting ? "Đang lưu..." : "Lưu Thay Đổi"}</span>
           </button>
         </div>
       </form>

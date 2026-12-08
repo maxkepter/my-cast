@@ -13,26 +13,32 @@ import { TestEventConsumer, TestStreamEvent } from './test-event.consumer';
 describe('AppController', () => {
   let appController: AppController;
   let testEventConsumer: TestEventConsumer;
-  let publishMock: ReturnType<typeof vi.fn<EventStreamServiceContract['publish']>>;
+  let publishMock: ReturnType<
+    typeof vi.fn<EventStreamServiceContract['publish']>
+  >;
 
   beforeEach(async () => {
-    publishMock = vi.fn<EventStreamServiceContract['publish']>().mockResolvedValue([
-      {
-        id: 'outbox-1',
-        eventId: 'evt-1',
-        eventType: TestStreamEvent.EVENT_NAME,
-        payload: '{}',
-        transport: TransportType.REDIS_STREAM,
-        destination: TestStreamEvent.EVENT_NAME,
-        status: OutboxStatus.PENDING,
-        retryCount: 0,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    ]);
+    publishMock = vi
+      .fn<EventStreamServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: TestStreamEvent.EVENT_NAME,
+          payload: '{}',
+          transport: TransportType.REDIS_STREAM,
+          destination: TestStreamEvent.EVENT_NAME,
+          status: OutboxStatus.PENDING,
+          retryCount: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
     const eventStreamServiceMock: EventStreamServiceContract = {
       publish: publishMock,
-      publishMany: vi.fn<EventStreamServiceContract['publishMany']>().mockResolvedValue([]),
+      publishMany: vi
+        .fn<EventStreamServiceContract['publishMany']>()
+        .mockResolvedValue([]),
     };
 
     const app: TestingModule = await Test.createTestingModule({
@@ -87,4 +93,3 @@ describe('AppController', () => {
     });
   });
 });
-

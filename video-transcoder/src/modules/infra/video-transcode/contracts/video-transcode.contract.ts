@@ -13,13 +13,23 @@ export interface VideoMetadata {
   size: number; // bytes
 }
 
-export interface ThumbnailOptions {
+export interface TranscodeProgressHeartbeat {
+  stage: string;
+  timemark?: string;
+  percent?: number;
+}
+export interface TranscodeExecutionHooks {
+  signal?: AbortSignal;
+  onProgressHeartbeat?: (heartbeat: TranscodeProgressHeartbeat) => void;
+}
+
+export interface ThumbnailOptions extends TranscodeExecutionHooks {
   timestampSec?: number; // mặc định 1s hoặc giữa video
   width?: number;
   height?: number;
 }
 
-export interface StoryboardOptions {
+export interface StoryboardOptions extends TranscodeExecutionHooks {
   intervalSec: number; // chụp mỗi X giây (thường 2s-5s)
   width: number; // chiều rộng 1 frame (thường 160px)
   height: number; // chiều cao 1 frame (thường 90px)
@@ -39,13 +49,13 @@ export interface HlsRendition {
   audioBitrate: string; // vd: '128k'
 }
 
-export interface HlsOptions {
+export interface HlsOptions extends TranscodeExecutionHooks {
   segmentDuration?: number; // mặc định 4s - 6s
   renditions: HlsRendition[];
   onProgress?: (percent: number) => void;
 }
 
-export interface CompressionOptions {
+export interface CompressionOptions extends TranscodeExecutionHooks {
   codec?: 'h264' | 'h265' | 'av1'; // default 'h264'
   crf?: number; // 18 (gần lossless) - 28 (nén sâu), default 23
   preset?: 'ultrafast' | 'veryfast' | 'medium' | 'slow'; // default 'medium'
@@ -65,7 +75,10 @@ export interface CompressionResult {
 
 export interface VideoTranscodeContract {
   //1. Validate
-  probe(filePath: string): Promise<VideoMetadata>;
+  probe(
+    filePath: string,
+    options?: TranscodeExecutionHooks,
+  ): Promise<VideoMetadata>;
   validate(filePath: string): Promise<boolean>;
 
   // 2. Tạo ảnh bổ trợ
@@ -82,14 +95,14 @@ export interface VideoTranscodeContract {
   generatePreview(
     inputPath: string,
     outputPath: string,
-    opt?: { durationSec?: number; fps?: number },
+    opt?: { durationSec?: number; fps?: number } & TranscodeExecutionHooks,
   ): Promise<string>;
 
   // 3. Xử lý âm thanh
   extractAudio(
     inputPath: string,
     outputPath: string,
-    opt?: { format?: 'mp3' | 'aac' | 'wav' },
+    opt?: { format?: 'mp3' | 'aac' | 'wav' } & TranscodeExecutionHooks,
   ): Promise<string>;
 
   // 4. Mã hóa phân phối (Streaming & Fallback)

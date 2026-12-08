@@ -1,8 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -23,5 +26,16 @@ export class UserBlockController {
     @Body() dto: BlockUserReqDto,
   ): Promise<BlockStatusResDto> {
     return this.userBlockService.blockUser(blockerId, dto);
+  }
+
+  @Delete('blocks/:targetUserId')
+  @UseGuards(JwtGuard)
+  @HttpCode(HttpStatus.OK)
+  async unblockUser(
+    @CurrentUser('userId') blockerId: string,
+    @Param('targetUserId', new ParseUUIDPipe({ version: '4' }))
+    targetUserId: string,
+  ): Promise<BlockStatusResDto> {
+    return this.userBlockService.unblockUser(blockerId, targetUserId);
   }
 }

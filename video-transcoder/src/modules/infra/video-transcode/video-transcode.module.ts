@@ -1,17 +1,10 @@
 import { Module } from '@nestjs/common';
-import { VIDEO_TRANSCODE_CONTRACT } from './contracts/video-transcode.contract';
-import { FfmpegVideoTranscodeService } from './services/ffmpeg-video-transcode.service';
+import { FfmpegModule } from './infra/ffmpeg/ffmpeg.module';
 
 @Module({
-  imports: [],
+  imports: [FfmpegModule],
   controllers: [],
-  providers: [
-    FfmpegVideoTranscodeService,
-    {
-      provide: VIDEO_TRANSCODE_CONTRACT,
-      useExisting: FfmpegVideoTranscodeService,
-    },
-  ],
-  exports: [VIDEO_TRANSCODE_CONTRACT, FfmpegVideoTranscodeService],
+  providers: [],
+  exports: [FfmpegModule],
 })
 export class VideoTranscodeModule {}

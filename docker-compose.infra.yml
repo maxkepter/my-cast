@@ -30,6 +30,42 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rabbitmq-init:
+    image: rabbitmq:3-management-alpine
+    network_mode: "service:rabbitmq"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_MANAGEMENT_USER: ${RABBITMQ_MANAGEMENT_USER:-guest}
+      RABBITMQ_MANAGEMENT_PASS: ${RABBITMQ_MANAGEMENT_PASS:-guest}
+    entrypoint: ["python3", "-c"]
+    command:
+      - |
+        import base64, json, os, time, urllib.error, urllib.request
+        credentials = (os.environ['RABBITMQ_MANAGEMENT_USER'] + ':' + os.environ['RABBITMQ_MANAGEMENT_PASS']).encode()
+        request = urllib.request.Request(
+            'http://127.0.0.1:15672/api/policies/%2F/video-transcode-consumer-timeout',
+            data=json.dumps({'pattern': r'^video\.transcode\.queue' + chr(36), 'definition': {'consumer-timeout': 43200000}, 'apply-to': 'queues'}).encode(),
+            headers={'Authorization': 'Basic ' + base64.b64encode(credentials).decode(), 'Content-Type': 'application/json'},
+            method='PUT',
+        )
+        for attempt in range(30):
+            try:
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    break
+            except urllib.error.HTTPError:
+                raise
+            except urllib.error.URLError:
+                if attempt == 29:
+                    raise
+                time.sleep(2)
 
   minio:
     image: cgr.dev/chainguard/minio:latest

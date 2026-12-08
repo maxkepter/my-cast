@@ -15,7 +15,10 @@ export interface VideoProcessCompletedProps {
   height: number;
 }
 
-export class VideoProcessCompletedEvent extends DomainEvent implements VideoProcessCompletedProps {
+export class VideoProcessCompletedEvent
+  extends DomainEvent
+  implements VideoProcessCompletedProps
+{
   static readonly EVENT_NAME = 'video.process.completed';
   readonly videoId: string;
   readonly authorId: string;

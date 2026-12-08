@@ -138,8 +138,7 @@ describe('MailListener', () => {
       await mailListener.handleUserRegistered(serialized);
 
       expect(executeOnceMock).toHaveBeenCalledTimes(1);
-      const [req, passedPayload, passedHandler] =
-        executeOnceMock.mock.calls[0];
+      const [req, passedPayload, passedHandler] = executeOnceMock.mock.calls[0];
       expect(req).toEqual({
         eventId: event.id,
         consumer: 'MailListener.handleUserRegistered',
@@ -234,8 +233,7 @@ describe('MailListener', () => {
       await mailListener.handleUserCreated(serialized);
 
       expect(executeOnceMock).toHaveBeenCalledTimes(1);
-      const [req, passedPayload, passedHandler] =
-        executeOnceMock.mock.calls[0];
+      const [req, passedPayload, passedHandler] = executeOnceMock.mock.calls[0];
       expect(req).toEqual({
         eventId: event.id,
         consumer: 'MailListener.handleUserCreated',

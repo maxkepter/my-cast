@@ -1,49 +1,40 @@
-import { VideoVisibility } from '@/types/video';
+import { VideoVisibility } from "@/types/video";
 
 export const MAX_VIDEO_FILE_SIZE_BYTES = 104_857_600; // 100 MB
 export const MAX_THUMBNAIL_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export const SUPPORTED_VIDEO_MIME_TYPES = [
-  'video/mp4',
-  'video/x-matroska',
-  'video/quicktime',
-  'video/x-msvideo',
-  'video/webm',
-  'video/x-m4v',
+  "video/mp4",
+  "video/x-matroska",
+  "video/quicktime",
+  "video/x-msvideo",
+  "video/webm",
+  "video/x-m4v",
 ] as const;
 
 export const SUPPORTED_VIDEO_EXTENSIONS = [
-  '.mp4',
-  '.mkv',
-  '.mov',
-  '.avi',
-  '.webm',
-  '.m4v',
+  ".mp4",
+  ".mkv",
+  ".mov",
+  ".avi",
+  ".webm",
+  ".m4v",
 ] as const;
 
 export const SUPPORTED_THUMBNAIL_MIME_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
+  "image/png",
+  "image/jpeg",
+  "image/webp",
 ] as const;
 
 export type VideoUploadStatus =
-  | 'UPLOADING'
-  | 'UPLOADED'
-  | 'PROCESSING'
-  | 'PROCESSED'
-  | 'FAILED';
+  "UPLOADING" | "UPLOADED" | "PROCESSING" | "PROCESSED" | "FAILED";
 
 export type VideoStatusSseEventType =
-  | 'status'
-  | 'processing'
-  | 'completed'
-  | 'failed';
+  "status" | "processing" | "completed" | "failed";
 
 export type VideoProcessErrorCode =
-  | 'INVALID_MEDIA'
-  | 'PROBE_FAILED'
-  | 'TRANSCODE_ERROR';
+  "INVALID_MEDIA" | "PROBE_FAILED" | "TRANSCODE_ERROR";
 
 export interface VideoUploadConfigInput {
   visibility: VideoVisibility;
@@ -114,12 +105,12 @@ export interface VideoUploadServiceContract {
     uploadUrl: string,
     file: File | Blob,
     onProgress?: (progress: UploadProgressInfo) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void>;
   completeUpload(req: CompleteVideoUploadReq): Promise<CompleteVideoUploadRes>;
   subscribeStatusEvents(
     videoId: string,
     handlers: VideoStatusStreamHandlers,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void>;
 }

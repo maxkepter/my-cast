@@ -9,14 +9,16 @@ import {
   Query,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import {
   QUEUE_SERVICE,
   QueueServiceContract,
 } from '../../../../core/messaging';
+import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
 
 const RAW_VIDEO_EXTENSIONS = new Set([
   '.mp4',
@@ -48,6 +50,9 @@ export class VideoWebhookController {
     private readonly videoRepo: Repository<Video>,
     @Inject(QUEUE_SERVICE)
     private readonly queueService: QueueServiceContract,
+    @Inject(STORAGE_CONTRACT)
+    private readonly storageContract: StorageContract,
+    private readonly dataSource: DataSource,
   ) {}
 
   @Post('s3')
@@ -58,7 +63,11 @@ export class VideoWebhookController {
   ): Promise<{ processed: number; ignored: number; status?: string }> {
     let actualNodeId = nodeId;
     let actualPayload = payload;
-    if (typeof nodeId === 'object' && nodeId !== null && payload === undefined) {
+    if (
+      typeof nodeId === 'object' &&
+      nodeId !== null &&
+      payload === undefined
+    ) {
       actualPayload = nodeId as Record<string, any>;
       actualNodeId = undefined;
     }
@@ -108,7 +117,9 @@ export class VideoWebhookController {
       const key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
 
       if (!this.isRawUserVideo(key)) {
-        this.logger.debug(`Ignored non-user-video or transcoder artifact: ${key}`);
+        this.logger.debug(
+          `Ignored non-user-video or transcoder artifact: ${key}`,
+        );
         ignored++;
         continue;
       }
@@ -127,22 +138,60 @@ export class VideoWebhookController {
         continue;
       }
 
-      video.videoStatus = VideoStatus.UPLOADED;
-      await this.videoRepo.save(video);
+      const videoKeys = VideoStorageKeys.for(video.videoId);
+      const confirmResult = await this.storageContract.confirmFolderUpload({
+        folderKey: videoKeys.folderKey,
+        requiredKeys: [
+          video.videoFile,
+          ...(video.thumbnail ? [video.thumbnail] : []),
+        ],
+      });
+      const resolvedNodeId = confirmResult.nodeId || actualNodeId;
 
-      await this.queueService.publish(
-        new VideoUploadedEvent(
-          video.videoId,
-          video.authorId,
-          key,
-          true,
-          video.thumbnail || null,
-          actualNodeId,
-        ),
-      );
+      const transitioned = await this.dataSource.transaction(async (em) => {
+        const updateResult = await em
+          .getRepository(Video)
+          .createQueryBuilder()
+          .update(Video)
+          .set({ videoStatus: VideoStatus.UPLOADED })
+          .where('"videoId" = :videoId', { videoId: video.videoId })
+          .andWhere('"videoStatus" = :expectedStatus', {
+            expectedStatus: VideoStatus.UPLOADING,
+          })
+          .execute();
+
+        if (!updateResult.affected) {
+          return false;
+        }
+
+        video.videoStatus = VideoStatus.UPLOADED;
+
+        await this.queueService.publish(
+          new VideoUploadedEvent(
+            video.videoId,
+            video.authorId,
+            key,
+            true,
+            video.thumbnail || null,
+            resolvedNodeId,
+          ),
+          undefined,
+          em,
+        );
+
+        return true;
+      });
+
+      if (!transitioned) {
+        this.logger.debug(
+          `Ignored webhook for videoId=${video.videoId}: concurrent update transitioned state.`,
+        );
+        ignored++;
+        continue;
+      }
 
       this.logger.log(
-        `Published VideoUploadedEvent for videoId: ${video.videoId}${actualNodeId ? ` (nodeId: ${actualNodeId})` : ''}`,
+        `Published VideoUploadedEvent for videoId: ${video.videoId}${resolvedNodeId ? ` (nodeId: ${resolvedNodeId})` : ''}`,
       );
       processed++;
     }

@@ -1,39 +1,44 @@
-'use client';
+"use client";
 
-import React, { useEffect, Suspense } from 'react';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { useAuth } from '@/contexts/auth-context';
-import { tokenService } from '@/lib/token';
-import { AdminAuthStatus, AdminGuardProps } from '@/types/admin-auth';
+import React, { useEffect, Suspense } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/contexts/auth-context";
+import { tokenService } from "@/lib/token";
+import { AdminAuthStatus, AdminGuardProps } from "@/types/admin-auth";
 
 export { type AdminGuardProps };
-export { AdminShell } from './admin-shell';
+export { AdminShell } from "./admin-shell";
 
 export function useAdminAuth(): AdminAuthStatus {
   const { user, isAuthenticated, isLoading } = useAuth();
   return {
-    isAdmin: user?.role === 'ADMIN',
+    isAdmin: user?.role === "ADMIN",
     isAuthenticated,
     isLoading,
     user,
   };
 }
 
-function AdminGuardContent({ children, fallbackUrl = '/admin/login' }: AdminGuardProps) {
+function AdminGuardContent({
+  children,
+  fallbackUrl = "/admin/login",
+}: AdminGuardProps) {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const isRoleAdmin = user?.role === 'ADMIN';
+  const isRoleAdmin = user?.role === "ADMIN";
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       if (pathname && !pathname.startsWith(fallbackUrl)) {
         const query = searchParams?.toString();
         const fullPath = query ? `${pathname}?${query}` : pathname;
-        router.replace(`${fallbackUrl}?redirect=${encodeURIComponent(fullPath)}`);
+        router.replace(
+          `${fallbackUrl}?redirect=${encodeURIComponent(fullPath)}`,
+        );
       }
     }
   }, [isLoading, isAuthenticated, pathname, searchParams, fallbackUrl, router]);
@@ -44,7 +49,9 @@ function AdminGuardContent({ children, fallbackUrl = '/admin/login' }: AdminGuar
       <div className="flex min-h-screen w-full items-center justify-center bg-[#141414] text-[#ececec]">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#3d3d3d] border-t-[#9bf73c]" />
-          <p className="text-sm text-[#8a8a8a]">Đang xác thực quyền quản trị...</p>
+          <p className="text-sm text-[#8a8a8a]">
+            Đang xác thực quyền quản trị...
+          </p>
         </div>
       </div>
     );
@@ -61,7 +68,9 @@ function AdminGuardContent({ children, fallbackUrl = '/admin/login' }: AdminGuar
       <div className="flex min-h-screen w-full items-center justify-center bg-[#141414] text-[#ececec]">
         <div className="flex flex-col items-center gap-4">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#3d3d3d] border-t-[#9bf73c]" />
-          <p className="text-sm text-[#8a8a8a]">Đang chuyển hướng đến cổng đăng nhập...</p>
+          <p className="text-sm text-[#8a8a8a]">
+            Đang chuyển hướng đến cổng đăng nhập...
+          </p>
         </div>
       </div>
     );
@@ -79,7 +88,12 @@ function AdminGuardContent({ children, fallbackUrl = '/admin/login' }: AdminGuar
       <div className="flex min-h-screen w-full items-center justify-center bg-[#141414] p-4 text-[#ececec]">
         <div className="w-full max-w-md rounded-2xl border border-[#525252] bg-[#2d2d2d] p-8 shadow-2xl shadow-black/60 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#ff5c5c]/40 bg-[#ff5c5c]/10 text-[#ff5c5c]">
-            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg
+              className="h-7 w-7"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -93,17 +107,25 @@ function AdminGuardContent({ children, fallbackUrl = '/admin/login' }: AdminGuar
             403 Forbidden
           </div>
 
-          <h1 className="mt-2 text-xl font-bold text-[#ececec]">Quyền truy cập bị từ chối</h1>
+          <h1 className="mt-2 text-xl font-bold text-[#ececec]">
+            Quyền truy cập bị từ chối
+          </h1>
           <p className="mt-2 text-sm text-[#8a8a8a]">
             Tài khoản không có quyền truy cập Staff Portal.
           </p>
 
           <div className="my-5 rounded-xl border border-[#3d3d3d] bg-[#1c1c1c] p-3 text-left text-xs space-y-1">
             <div className="text-[#8a8a8a]">
-              Tài khoản hiện tại: <span className="font-medium text-[#ececec]">{user?.username}</span>
+              Tài khoản hiện tại:{" "}
+              <span className="font-medium text-[#ececec]">
+                {user?.username}
+              </span>
             </div>
             <div className="text-[#8a8a8a]">
-              Vai trò: <span className="font-semibold text-[#f7c93c]">{user?.role || 'UNKNOWN'}</span>
+              Vai trò:{" "}
+              <span className="font-semibold text-[#f7c93c]">
+                {user?.role || "UNKNOWN"}
+              </span>
             </div>
           </div>
 

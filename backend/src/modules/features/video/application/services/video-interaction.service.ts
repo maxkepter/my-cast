@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
@@ -18,6 +24,10 @@ import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
 } from '../../../../core/messaging';
+import {
+  USER_BLOCK_QUERY_CONTRACT,
+  UserBlockQueryContract,
+} from '../../../interaction/contracts/user-block-query.contract';
 
 @Injectable()
 export class VideoInteractionService
@@ -35,16 +45,13 @@ export class VideoInteractionService
     private readonly shareRepo: Repository<VideoShare>,
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
+    @Optional()
+    @Inject(USER_BLOCK_QUERY_CONTRACT)
+    private readonly userBlockQuery?: UserBlockQueryContract,
   ) {}
 
-  execute(
-    userId: string,
-    req: ToggleVideoLikeReqDto,
-  ): Promise<VideoLikeResDto>;
-  execute(
-    videoId: string,
-    userId?: string | null,
-  ): Promise<VideoLikeResDto>;
+  execute(userId: string, req: ToggleVideoLikeReqDto): Promise<VideoLikeResDto>;
+  execute(videoId: string, userId?: string | null): Promise<VideoLikeResDto>;
   execute(
     req: ShareVideoReqDto,
     userId?: string | null,
@@ -57,7 +64,12 @@ export class VideoInteractionService
       return this.shareVideo(arg1, (arg2 as string | null) ?? null);
     }
 
-    if (typeof arg1 === 'string' && typeof arg2 === 'object' && arg2 !== null && 'videoId' in arg2) {
+    if (
+      typeof arg1 === 'string' &&
+      typeof arg2 === 'object' &&
+      arg2 !== null &&
+      'videoId' in arg2
+    ) {
       return this.toggleLike(arg1, arg2);
     }
 
@@ -68,10 +80,14 @@ export class VideoInteractionService
     userId: string,
     req: ToggleVideoLikeReqDto,
   ): Promise<VideoLikeResDto> {
-    const video = await this.videoRepo.findOne({ where: { videoId: req.videoId } });
+    const video = await this.videoRepo.findOne({
+      where: { videoId: req.videoId },
+    });
     if (!video) {
       throw new NotFoundException('Video not found');
     }
+
+    await this.assertNotBlocked(video.authorId, userId);
 
     const existingReaction = await this.reactionRepo.findOne({
       where: { videoId: req.videoId, userId },
@@ -81,7 +97,9 @@ export class VideoInteractionService
       await this.reactionRepo.remove(existingReaction);
       video.decrementLikes();
       await this.videoRepo.save(video);
-      await this.eventStreamService.publish(new VideoUnlikedEvent(video.videoId, userId));
+      await this.eventStreamService.publish(
+        new VideoUnlikedEvent(video.videoId, userId),
+      );
       return VideoLikeResDto.of(video.videoId, false, video.likesCount);
     }
 
@@ -93,7 +111,9 @@ export class VideoInteractionService
     await this.reactionRepo.save(newReaction);
     video.incrementLikes();
     await this.videoRepo.save(video);
-    await this.eventStreamService.publish(new VideoLikedEvent(video.videoId, userId));
+    await this.eventStreamService.publish(
+      new VideoLikedEvent(video.videoId, userId),
+    );
 
     return VideoLikeResDto.of(video.videoId, true, video.likesCount);
   }
@@ -106,6 +126,8 @@ export class VideoInteractionService
     if (!video) {
       throw new NotFoundException('Video not found');
     }
+
+    await this.assertNotBlocked(video.authorId, userId);
 
     let isLiked = false;
     if (userId) {
@@ -122,10 +144,14 @@ export class VideoInteractionService
     req: ShareVideoReqDto,
     userId?: string | null,
   ): Promise<ShareVideoResDto> {
-    const video = await this.videoRepo.findOne({ where: { videoId: req.videoId } });
+    const video = await this.videoRepo.findOne({
+      where: { videoId: req.videoId },
+    });
     if (!video) {
       throw new NotFoundException('Video not found');
     }
+
+    await this.assertNotBlocked(video.authorId, userId);
 
     const platform = req.platform ?? SharePlatform.DIRECT_LINK;
     const share = VideoShare.create(req.videoId, userId ?? null, platform);
@@ -147,5 +173,21 @@ export class VideoInteractionService
       video.sharesCount,
       embedCode,
     );
+  }
+
+  private async assertNotBlocked(
+    authorId: string,
+    userId?: string | null,
+  ): Promise<void> {
+    if (!this.userBlockQuery || !userId || authorId === userId) {
+      return;
+    }
+
+    const isBlocked = await this.userBlockQuery.isUserBlocked(authorId, userId);
+    if (isBlocked) {
+      throw new ForbiddenException(
+        'You are blocked from interacting with this channel',
+      );
+    }
   }
 }

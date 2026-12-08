@@ -19,7 +19,7 @@ Automate reviewing working-tree changes, grouping them into logical atomic commi
   - `ci`: GitHub Actions, Docker, deployment pipelines.
   - `test`: Adding or updating tests.
   - `chore`: Dependencies, build tooling, repository maintenance.
-- **Verification First**: Run build/lint/test checks for affected packages before committing; never bypass hooks.
+- **Format & Verify First**: Automatically run Prettier to format modified/untracked files and run build/lint/test checks for affected packages before committing; never bypass hooks.
 - **Safety**: Never run blind `git add .`; stage explicit paths/hunks only, never stage `.env` or secrets, and never add `Co-authored-by:` trailers unless explicitly requested. Commit and push ONLY when explicitly authorized by the user.
 
 ---
@@ -43,20 +43,24 @@ git ls-files --others --exclude-standard
 7. **Frontend State / Clients**: API clients, auth context, hooks, shared types.
 8. **Frontend Components / UI**: Layouts, components, pages.
 
-### Step 3: Verify Affected Packages
+### Step 3: Format with Prettier & Verify Affected Packages
+Automatically run Prettier on modified/untracked files in each affected package **before** running verification checks (avoid formatting unrelated untouched files):
 - Backend:
   ```bash
+  npx --prefix backend prettier --write <changed-backend-files>
   npm --prefix backend run lint
   npm --prefix backend run build
   npm --prefix backend run test
   ```
 - Video Transcoder:
   ```bash
+  npx --prefix video-transcoder prettier --write <changed-transcoder-files>
   npm --prefix video-transcoder run build
   npm --prefix video-transcoder run test
   ```
 - Frontend:
   ```bash
+  npx --prefix frontend prettier --write <changed-frontend-files>
   npm --prefix frontend run lint
   npm --prefix frontend run build
   ```
@@ -85,5 +89,6 @@ git push origin <current-branch>
 ## 3. Pre-Push Checklist
 - [ ] Zero junk files or real `.env` credentials staged.
 - [ ] Commit messages follow Conventional Commits (imperative mood, lowercase, no trailing period).
+- [ ] Changed files formatted with Prettier before verification and commit.
 - [ ] Affected packages build and pass verification checks cleanly.
 - [ ] Working tree state and commit IDs reported accurately.

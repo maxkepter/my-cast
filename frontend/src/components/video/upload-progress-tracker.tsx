@@ -1,23 +1,13 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  RotateCcw,
-} from 'lucide-react';
-import { UploadProgressInfo, VideoUploadStatus } from '@/types/video-upload';
-import { formatFileSize } from './upload-metadata-form';
+import React from "react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, Loader2, RotateCcw } from "lucide-react";
+import { UploadProgressInfo, VideoUploadStatus } from "@/types/video-upload";
+import { formatFileSize } from "./upload-metadata-form";
 
 export type UploadPipelineStep =
-  | 'initiating'
-  | 'uploading'
-  | 'completing'
-  | 'sse'
-  | 'completed'
-  | 'failed';
+  "initiating" | "uploading" | "completing" | "sse" | "completed" | "failed";
 
 export interface UploadProgressTrackerProps {
   videoTitle: string;
@@ -37,12 +27,12 @@ export interface UploadProgressTrackerProps {
 interface StepItem {
   id: number;
   label: string;
-  state: 'pending' | 'active' | 'done' | 'error';
+  state: "pending" | "active" | "done" | "error";
 }
 
 function computeSteps(
   pipelineStep: UploadPipelineStep,
-  percentage: number
+  percentage: number,
 ): StepItem[] {
   const stepOrder: Record<UploadPipelineStep, number> = {
     initiating: 1,
@@ -54,59 +44,59 @@ function computeSteps(
   };
 
   const currentRank = stepOrder[pipelineStep];
-  const isFailed = pipelineStep === 'failed';
+  const isFailed = pipelineStep === "failed";
 
   return [
     {
       id: 1,
-      label: '1. Khởi tạo phiên tải',
+      label: "1. Khởi tạo phiên tải",
       state:
         currentRank > 1
-          ? 'done'
+          ? "done"
           : currentRank === 1
             ? isFailed
-              ? 'error'
-              : 'active'
-            : 'pending',
+              ? "error"
+              : "active"
+            : "pending",
     },
     {
       id: 2,
       label:
-        pipelineStep === 'uploading'
+        pipelineStep === "uploading"
           ? `2. Tải tệp lên S3 (${percentage}%)`
-          : '2. Tải tệp lên S3',
+          : "2. Tải tệp lên S3",
       state:
         currentRank > 2
-          ? 'done'
+          ? "done"
           : currentRank === 2
             ? isFailed
-              ? 'error'
-              : 'active'
-            : 'pending',
+              ? "error"
+              : "active"
+            : "pending",
     },
     {
       id: 3,
-      label: '3. Đưa vào hàng đợi',
+      label: "3. Đưa vào hàng đợi",
       state:
         currentRank > 3
-          ? 'done'
+          ? "done"
           : currentRank === 3
             ? isFailed
-              ? 'error'
-              : 'active'
-            : 'pending',
+              ? "error"
+              : "active"
+            : "pending",
     },
     {
       id: 4,
-      label: '4. Chuyển mã (SSE)',
+      label: "4. Chuyển mã (SSE)",
       state:
-        pipelineStep === 'completed'
-          ? 'done'
-          : pipelineStep === 'failed'
-            ? 'error'
-            : pipelineStep === 'sse'
-              ? 'active'
-              : 'pending',
+        pipelineStep === "completed"
+          ? "done"
+          : pipelineStep === "failed"
+            ? "error"
+            : pipelineStep === "sse"
+              ? "active"
+              : "pending",
     },
   ];
 }
@@ -127,16 +117,16 @@ export function UploadProgressTracker({
 }: UploadProgressTrackerProps) {
   const steps = computeSteps(pipelineStep, progress.percentage);
   const canCancel =
-    pipelineStep === 'initiating' || pipelineStep === 'uploading';
+    pipelineStep === "initiating" || pipelineStep === "uploading";
   const showSseCard =
-    pipelineStep === 'sse' ||
-    pipelineStep === 'completed' ||
-    pipelineStep === 'failed';
+    pipelineStep === "sse" ||
+    pipelineStep === "completed" ||
+    pipelineStep === "failed";
 
   const displayPercentage =
-    pipelineStep === 'completing' ||
-    pipelineStep === 'sse' ||
-    pipelineStep === 'completed'
+    pipelineStep === "completing" ||
+    pipelineStep === "sse" ||
+    pipelineStep === "completed"
       ? 100
       : progress.percentage;
 
@@ -144,7 +134,7 @@ export function UploadProgressTracker({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base sm:text-lg font-bold text-[#ececec]">
-          Tiến trình tải lên &amp; xử lý video:{' '}
+          Tiến trình tải lên &amp; xử lý video:{" "}
           <span className="text-[#9bf73c]">&ldquo;{videoTitle}&rdquo;</span>
         </h2>
       </div>
@@ -157,38 +147,38 @@ export function UploadProgressTracker({
         >
           {steps.map((step) => {
             const borderClass =
-              step.state === 'done'
-                ? 'border-[#9bf73c]/60 bg-[#9bf73c]/10'
-                : step.state === 'active'
-                  ? 'border-[#9bf73c] bg-[#141414]'
-                  : step.state === 'error'
-                    ? 'border-[#ff5c5c]/60 bg-[#ff5c5c]/10'
-                    : 'border-[#3d3d3d] bg-[#141414]';
+              step.state === "done"
+                ? "border-[#9bf73c]/60 bg-[#9bf73c]/10"
+                : step.state === "active"
+                  ? "border-[#9bf73c] bg-[#141414]"
+                  : step.state === "error"
+                    ? "border-[#ff5c5c]/60 bg-[#ff5c5c]/10"
+                    : "border-[#3d3d3d] bg-[#141414]";
 
             return (
               <li
                 key={step.id}
                 className={`rounded-xl border px-3.5 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-medium ${borderClass}`}
               >
-                {step.state === 'done' && (
+                {step.state === "done" && (
                   <CheckCircle2
                     className="w-4 h-4 text-[#9bf73c] shrink-0"
                     aria-hidden="true"
                   />
                 )}
-                {step.state === 'active' && (
+                {step.state === "active" && (
                   <Loader2
                     className="w-4 h-4 text-[#9bf73c] animate-spin motion-reduce:animate-none shrink-0"
                     aria-hidden="true"
                   />
                 )}
-                {step.state === 'error' && (
+                {step.state === "error" && (
                   <AlertCircle
                     className="w-4 h-4 text-[#ff5c5c] shrink-0"
                     aria-hidden="true"
                   />
                 )}
-                {step.state === 'pending' && (
+                {step.state === "pending" && (
                   <span
                     className="w-4 h-4 rounded-full border border-[#525252] shrink-0"
                     aria-hidden="true"
@@ -196,11 +186,11 @@ export function UploadProgressTracker({
                 )}
                 <span
                   className={
-                    step.state === 'pending'
-                      ? 'text-[#8a8a8a]'
-                      : step.state === 'error'
-                        ? 'text-[#ff5c5c]'
-                        : 'text-[#ececec]'
+                    step.state === "pending"
+                      ? "text-[#8a8a8a]"
+                      : step.state === "error"
+                        ? "text-[#ff5c5c]"
+                        : "text-[#ececec]"
                   }
                 >
                   {step.label}
@@ -217,7 +207,7 @@ export function UploadProgressTracker({
               Tiến trình truyền tải S3:
             </span>
             <span className="font-mono text-[#ececec]">
-              {displayPercentage}% ({formatFileSize(progress.loaded)} /{' '}
+              {displayPercentage}% ({formatFileSize(progress.loaded)} /{" "}
               {formatFileSize(progress.total)})
             </span>
           </div>
@@ -232,7 +222,7 @@ export function UploadProgressTracker({
           >
             <div
               className={`h-full transition-all duration-200 motion-reduce:transition-none ${
-                pipelineStep === 'failed' ? 'bg-[#ff5c5c]' : 'bg-[#9bf73c]'
+                pipelineStep === "failed" ? "bg-[#ff5c5c]" : "bg-[#9bf73c]"
               }`}
               style={{ width: `${displayPercentage}%` }}
             />
@@ -254,7 +244,7 @@ export function UploadProgressTracker({
 
       {/* LIVE SSE STATUS / TERMINAL CARD */}
       <div aria-live="polite" className="space-y-4">
-        {showSseCard && pipelineStep === 'failed' && (
+        {showSseCard && pipelineStep === "failed" && (
           <section
             role="alert"
             className="bg-[#2d2d2d] border border-[#ff5c5c]/60 rounded-2xl p-5 sm:p-6 space-y-4"
@@ -287,19 +277,19 @@ export function UploadProgressTracker({
             <div className="rounded-xl bg-[#141414] border border-[#ff5c5c]/30 p-4 space-y-2 text-sm">
               <p className="text-[#ececec]">
                 <span className="font-semibold text-[#ff5c5c]">
-                  Lý do từ hệ thống:{' '}
+                  Lý do từ hệ thống:{" "}
                 </span>
                 <span>
                   &ldquo;
                   {failureReason ||
                     sseMessage ||
-                    'Quá trình chuyển mã hoặc kiểm tra video gặp sự cố.'}
+                    "Quá trình chuyển mã hoặc kiểm tra video gặp sự cố."}
                   &rdquo;
                 </span>
               </p>
               <p className="text-xs text-[#8a8a8a]">
-                Gợi ý: Kiểm tra lại tệp nguồn (H.264/AAC MP4 hợp lệ) rồi thử
-                tải lên lại.
+                Gợi ý: Kiểm tra lại tệp nguồn (H.264/AAC MP4 hợp lệ) rồi thử tải
+                lên lại.
               </p>
             </div>
 
@@ -309,7 +299,10 @@ export function UploadProgressTracker({
                 onClick={onResetNewUpload}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] active:bg-[#5aa616] text-[#1c1c1c] font-bold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ececec]"
               >
-                <RotateCcw className="w-4 h-4 text-[#1c1c1c]" aria-hidden="true" />
+                <RotateCcw
+                  className="w-4 h-4 text-[#1c1c1c]"
+                  aria-hidden="true"
+                />
                 <span>Chọn &amp; Tải lên lại video khác</span>
               </button>
 
@@ -333,16 +326,16 @@ export function UploadProgressTracker({
           </section>
         )}
 
-        {showSseCard && pipelineStep !== 'failed' && (
+        {showSseCard && pipelineStep !== "failed" && (
           <section
             className={`bg-[#2d2d2d] rounded-2xl p-5 sm:p-6 space-y-4 border ${
-              pipelineStep === 'completed'
-                ? 'border-[#9bf73c]/60'
-                : 'border-[#525252]'
+              pipelineStep === "completed"
+                ? "border-[#9bf73c]/60"
+                : "border-[#525252]"
             }`}
           >
             <div className="flex items-start gap-3">
-              {pipelineStep === 'completed' ? (
+              {pipelineStep === "completed" ? (
                 <CheckCircle2
                   className="w-5 h-5 text-[#9bf73c] shrink-0 mt-0.5"
                   aria-hidden="true"
@@ -357,14 +350,14 @@ export function UploadProgressTracker({
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-[#ececec]">
                   {sseMessage ||
-                    (pipelineStep === 'completed'
-                      ? 'Video đã được xử lý và sẵn sàng phát.'
-                      : 'Đã tải tệp lên thành công. Hệ thống đang xử lý video (SSE trực tiếp).')}
+                    (pipelineStep === "completed"
+                      ? "Video đã được xử lý và sẵn sàng phát."
+                      : "Đã tải tệp lên thành công. Hệ thống đang xử lý video (SSE trực tiếp).")}
                 </h3>
                 <p className="text-xs font-mono text-[#8a8a8a]">
-                  Video ID: {videoId ?? '—'} | Trạng thái:{' '}
+                  Video ID: {videoId ?? "—"} | Trạng thái:{" "}
                   <span className="text-[#9bf73c] font-semibold">
-                    {sseStatus ?? 'UPLOADED'}
+                    {sseStatus ?? "UPLOADED"}
                   </span>
                 </p>
               </div>

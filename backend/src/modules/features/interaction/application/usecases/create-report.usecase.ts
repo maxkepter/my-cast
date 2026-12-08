@@ -12,5 +12,6 @@ export interface CreateReportUseCase {
   execute(
     reporterId: string | null,
     dto: CreateReportReqDto,
+    reporterIp?: string | null,
   ): Promise<ReportSubmissionResDto> | ReportSubmissionResDto;
 }

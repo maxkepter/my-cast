@@ -12,7 +12,11 @@ export interface CacheService {
 
 export const MockCacheService: CacheService = {
   get: async <T = string>(_key: string): Promise<T | null> => null,
-  set: async (_key: string, _value: unknown, _ttl?: number): Promise<void> => {},
+  set: async (
+    _key: string,
+    _value: unknown,
+    _ttl?: number,
+  ): Promise<void> => {},
   del: async (_key: string): Promise<void> => {},
   exists: async (_key: string): Promise<boolean> => false,
   ttl: async (_key: string): Promise<number> => -1,

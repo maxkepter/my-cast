@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { MOCK_SHORTS } from './yt-mock-data';
+import React from "react";
+import Link from "next/link";
+import { MOCK_SHORTS } from "./yt-mock-data";
 
 export function YtShortsShelf() {
   return (
@@ -15,7 +15,9 @@ export function YtShortsShelf() {
               <path d="M17.77 10.32L10.3 5.96a2 2 0 00-3 1.74v8.6a2 2 0 003 1.74l7.47-4.36a2 2 0 000-3.48z" />
             </svg>
           </div>
-          <h2 className="text-lg font-bold text-[#ececec] tracking-tight">MyCast Shorts</h2>
+          <h2 className="text-lg font-bold text-[#ececec] tracking-tight">
+            MyCast Shorts
+          </h2>
         </div>
 
         <Link

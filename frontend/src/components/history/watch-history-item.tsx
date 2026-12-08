@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { WatchVideoItem } from '@/types/history';
+import React from "react";
+import Link from "next/link";
+import { WatchVideoItem } from "@/types/history";
 
 interface WatchHistoryItemProps {
   item: WatchVideoItem;
@@ -12,22 +12,25 @@ interface WatchHistoryItemProps {
 export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
   const watchedSec = item.watchedSeconds || 0;
   const durationSec = item.durationSeconds || 600;
-  const progressRatio = Math.min(100, Math.round((watchedSec / durationSec) * 100));
+  const progressRatio = Math.min(
+    100,
+    Math.round((watchedSec / durationSec) * 100),
+  );
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
   const formatWatchedDate = (dateStr?: string) => {
-    if (!dateStr) return '';
+    if (!dateStr) return "";
     const date = new Date(dateStr);
-    return date.toLocaleDateString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: 'numeric',
-      month: 'short',
+    return date.toLocaleDateString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "numeric",
+      month: "short",
     });
   };
 
@@ -42,7 +45,7 @@ export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
         <img
           src={
             item.thumbnail ||
-            'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600'
+            "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600"
           }
           alt={item.title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -70,7 +73,9 @@ export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
           </h4>
         </Link>
         {item.description && (
-          <p className="text-xs text-[#8a8a8a] line-clamp-1">{item.description}</p>
+          <p className="text-xs text-[#8a8a8a] line-clamp-1">
+            {item.description}
+          </p>
         )}
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#8a8a8a] pt-1">
           <span>{item.views?.toLocaleString()} lượt xem</span>
@@ -81,7 +86,9 @@ export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
           {item.watchedAt && (
             <>
               <span>•</span>
-              <span className="text-[#9bf73c]">{formatWatchedDate(item.watchedAt)}</span>
+              <span className="text-[#9bf73c]">
+                {formatWatchedDate(item.watchedAt)}
+              </span>
             </>
           )}
         </div>
@@ -96,7 +103,12 @@ export function WatchHistoryItem({ item, onRemove }: WatchHistoryItemProps) {
           className="p-2 text-[#8a8a8a] hover:text-[#ff5c5c] hover:bg-[#3d3d3d] rounded-xl transition-all cursor-pointer"
           aria-label="Xóa video khỏi lịch sử"
         >
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg
+            className="w-5 h-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"

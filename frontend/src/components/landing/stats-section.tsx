@@ -1,10 +1,10 @@
-import React from 'react';
+import React from "react";
 
 const stats = [
-  { value: '10M+', label: 'Lượt xem hàng tháng' },
-  { value: '99.9%', label: 'Uptime máy chủ truyền phát' },
-  { value: '< 800ms', label: 'Độ trễ luồng phát toàn cầu' },
-  { value: '50,000+', label: 'Giờ podcast được xuất bản' },
+  { value: "10M+", label: "Lượt xem hàng tháng" },
+  { value: "99.9%", label: "Uptime máy chủ truyền phát" },
+  { value: "< 800ms", label: "Độ trễ luồng phát toàn cầu" },
+  { value: "50,000+", label: "Giờ podcast được xuất bản" },
 ];
 
 export function StatsSection() {
@@ -17,7 +17,8 @@ export function StatsSection() {
               Được tin dùng bởi cộng đồng Creator Việt Nam
             </h2>
             <p className="mt-3 text-[#8a8a8a] text-sm sm:text-base">
-              Hạ tầng truyền phát phân tán đa vùng, sẵn sàng cho mọi quy mô khán giả.
+              Hạ tầng truyền phát phân tán đa vùng, sẵn sàng cho mọi quy mô khán
+              giả.
             </p>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
@@ -26,7 +27,9 @@ export function StatsSection() {
                 <p className="text-3xl sm:text-4xl font-extrabold text-[#9bf73c]">
                   {stat.value}
                 </p>
-                <p className="text-sm text-[#8a8a8a] font-medium">{stat.label}</p>
+                <p className="text-sm text-[#8a8a8a] font-medium">
+                  {stat.label}
+                </p>
               </div>
             ))}
           </div>

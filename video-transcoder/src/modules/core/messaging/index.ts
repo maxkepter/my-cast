@@ -5,6 +5,7 @@ export * from './contracts/outbox/outbox';
 export * from './contracts/outbox/outbox.service';
 export * from './contracts/inbox/inbox';
 export * from './contracts/inbox/inbox.service';
+export * from './domain/exceptions/inbox.exception';
 export * from './contracts/queue/queue';
 export * from './contracts/queue/queue.service';
 export * from './contracts/event-stream/event-stream';

@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import React, { useRef, useState } from 'react';
-import { AlertCircle, Film, UploadCloud } from 'lucide-react';
+import React, { useRef, useState } from "react";
+import { AlertCircle, Film, UploadCloud } from "lucide-react";
 import {
   MAX_VIDEO_FILE_SIZE_BYTES,
   SUPPORTED_VIDEO_EXTENSIONS,
   SUPPORTED_VIDEO_MIME_TYPES,
-} from '@/types/video-upload';
+} from "@/types/video-upload";
 
 export interface UploadDropzoneProps {
   onFileSelected: (file: File) => void;
@@ -15,12 +15,12 @@ export interface UploadDropzoneProps {
 }
 
 const EXTENSION_MIME_MAP: Record<string, string> = {
-  '.mp4': 'video/mp4',
-  '.mkv': 'video/x-matroska',
-  '.mov': 'video/quicktime',
-  '.avi': 'video/x-msvideo',
-  '.webm': 'video/webm',
-  '.m4v': 'video/x-m4v',
+  ".mp4": "video/mp4",
+  ".mkv": "video/x-matroska",
+  ".mov": "video/quicktime",
+  ".avi": "video/x-msvideo",
+  ".webm": "video/webm",
+  ".m4v": "video/x-m4v",
 };
 
 export function resolveVideoMimeType(file: File): string {
@@ -32,39 +32,39 @@ export function resolveVideoMimeType(file: File): string {
   }
   const lowerName = file.name.toLowerCase();
   const matchedExt = SUPPORTED_VIDEO_EXTENSIONS.find((ext) =>
-    lowerName.endsWith(ext)
+    lowerName.endsWith(ext),
   );
   if (matchedExt) {
-    return EXTENSION_MIME_MAP[matchedExt] ?? 'video/mp4';
+    return EXTENSION_MIME_MAP[matchedExt] ?? "video/mp4";
   }
-  return file.type || 'application/octet-stream';
+  return file.type || "application/octet-stream";
 }
 
 export function validateSelectedVideoFile(file: File): string | null {
   if (file.size <= 0) {
-    return 'Tệp video trống hoặc không thể đọc được. Vui lòng chọn tệp khác.';
+    return "Tệp video trống hoặc không thể đọc được. Vui lòng chọn tệp khác.";
   }
 
   if (file.size > MAX_VIDEO_FILE_SIZE_BYTES) {
-    return 'Tệp video vượt quá dung lượng tối đa cho phép (100 MB).';
+    return "Tệp video vượt quá dung lượng tối đa cho phép (100 MB).";
   }
 
   const lowerName = file.name.toLowerCase();
   const hasSupportedExtension = SUPPORTED_VIDEO_EXTENSIONS.some((ext) =>
-    lowerName.endsWith(ext)
+    lowerName.endsWith(ext),
   );
   const hasSupportedMime = (
     SUPPORTED_VIDEO_MIME_TYPES as readonly string[]
   ).includes(file.type);
 
   const isAmbiguousBrowserMime =
-    !file.type || file.type === 'application/octet-stream';
+    !file.type || file.type === "application/octet-stream";
 
   if (hasSupportedMime || (isAmbiguousBrowserMime && hasSupportedExtension)) {
     return null;
   }
 
-  return 'Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.';
+  return "Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.";
 }
 
 export function UploadDropzone({
@@ -126,11 +126,11 @@ export function UploadDropzone({
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const pickedFile = event.target.files?.[0];
     handleCandidateFile(pickedFile);
-    event.target.value = '';
+    event.target.value = "";
   };
 
   const handleZoneKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       openFilePicker();
     }
@@ -145,7 +145,7 @@ export function UploadDropzone({
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
-        aria-describedby={displayError ? 'upload-dropzone-error' : undefined}
+        aria-describedby={displayError ? "upload-dropzone-error" : undefined}
         onClick={openFilePicker}
         onKeyDown={handleZoneKeyDown}
         onDragOver={handleDragOver}
@@ -154,11 +154,11 @@ export function UploadDropzone({
         onDrop={handleDrop}
         className={`bg-[#141414] border-2 border-dashed rounded-xl py-14 sm:py-16 px-6 flex flex-col items-center justify-center text-center cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9bf73c] ${
           isDragging
-            ? 'border-[#9bf73c] bg-[#9bf73c]/5'
+            ? "border-[#9bf73c] bg-[#9bf73c]/5"
             : displayError
-              ? 'border-[#ff5c5c]/70 hover:border-[#ff5c5c]'
-              : 'border-[#525252] hover:border-[#9bf73c]/80'
-        } ${disabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+              ? "border-[#ff5c5c]/70 hover:border-[#ff5c5c]"
+              : "border-[#525252] hover:border-[#9bf73c]/80"
+        } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
       >
         <input
           ref={fileInputRef}
@@ -172,7 +172,10 @@ export function UploadDropzone({
         />
 
         <div className="w-20 h-20 rounded-full bg-[#2d2d2d] border border-[#525252] flex items-center justify-center mb-5">
-          <UploadCloud className="w-10 h-10 text-[#9bf73c]" aria-hidden="true" />
+          <UploadCloud
+            className="w-10 h-10 text-[#9bf73c]"
+            aria-hidden="true"
+          />
         </div>
 
         <h2 className="text-lg sm:text-xl font-bold text-[#ececec] tracking-tight">

@@ -1,10 +1,16 @@
-'use client';
+"use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import { tokenService } from '@/lib/token';
-import { apiClient } from '@/lib/api-client';
-import { AuthRes, User } from '@/types/auth';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import { tokenService } from "@/lib/token";
+import { apiClient } from "@/lib/api-client";
+import { AuthRes, User } from "@/types/auth";
 
 interface AuthContextType {
   user: User | null;
@@ -29,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(savedUser);
       }
     } catch (err) {
-      console.error('Failed to restore auth state', err);
+      console.error("Failed to restore auth state", err);
     } finally {
       setIsLoading(false);
     }
@@ -44,12 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   const loginWithGoogle = async (idToken: string): Promise<User> => {
-    const response = await apiClient.post<AuthRes>('/auth/google', { idToken });
+    const response = await apiClient.post<AuthRes>("/auth/google", { idToken });
     const { accessToken, refreshToken, user: authUser } = response.data;
     tokenService.setTokens(accessToken, refreshToken, authUser);
     setUser(authUser);
@@ -59,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     tokenService.clearTokens();
     setUser(null);
-    router.push('/login');
+    router.push("/login");
   };
 
   const isAuthenticated = Boolean(user && tokenService.getAccessToken());
@@ -82,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 }

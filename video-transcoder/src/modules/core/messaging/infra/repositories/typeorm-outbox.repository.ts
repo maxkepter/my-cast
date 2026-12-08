@@ -36,27 +36,10 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     return this.repository;
   }
 
-  private toRes(entity: OutboxEntity): OutboxRes {
-    return {
-      id: entity.id,
-      eventId: entity.eventId,
-      eventType: entity.eventType,
-      payload: entity.payload,
-      transport: entity.transport,
-      destination: entity.destination,
-      status: entity.status,
-      retryCount: entity.retryCount,
-      lastError: entity.lastError ?? null,
-      processedAt: entity.processedAt ?? null,
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
-    };
-  }
-
   async save(req: OutboxCreateReq, tx?: unknown): Promise<OutboxRes> {
     const repo = this.getRepo(tx);
     const saved = await repo.save(OutboxEntity.create(req));
-    return this.toRes(saved);
+    return OutboxRes.of(saved);
   }
 
   async saveMany(reqs: OutboxCreateReq[], tx?: unknown): Promise<OutboxRes[]> {
@@ -66,7 +49,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     const repo = this.getRepo(tx);
     const entities = reqs.map((req) => OutboxEntity.create(req));
     const saved = await repo.save(entities);
-    return saved.map((entity) => this.toRes(entity));
+    return saved.map((entity) => OutboxRes.of(entity));
   }
 
   async markAsProcessed(eventId: string): Promise<OutboxRes | null> {
@@ -76,7 +59,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     }
     entity.markProcessed();
     const saved = await this.repository.save(entity);
-    return this.toRes(saved);
+    return OutboxRes.of(saved);
   }
 
   async markAsFailed(
@@ -89,7 +72,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     }
     entity.markFailed(error);
     const saved = await this.repository.save(entity);
-    return this.toRes(saved);
+    return OutboxRes.of(saved);
   }
 
   async markByIdAsProcessed(
@@ -103,7 +86,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     }
     entity.markProcessed();
     const saved = await repo.save(entity);
-    return this.toRes(saved);
+    return OutboxRes.of(saved);
   }
 
   async markByIdAsFailed(
@@ -118,7 +101,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
     }
     entity.markFailed(error);
     const saved = await repo.save(entity);
-    return this.toRes(saved);
+    return OutboxRes.of(saved);
   }
 
   async claimPendingOutboxMessages(
@@ -157,7 +140,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
       return entities.map((entity) => {
         entity.status = OutboxStatus.PROCESSING;
         entity.updatedAt = now;
-        return this.toRes(entity);
+        return OutboxRes.of(entity);
       });
     };
 
@@ -184,7 +167,7 @@ export class TypeOrmOutboxRepository implements OutboxRepository {
       .take(limit)
       .getMany();
 
-    return entities.map((entity) => this.toRes(entity));
+    return entities.map((entity) => OutboxRes.of(entity));
   }
 
   async releaseStuckMessages(olderThan: Date): Promise<number> {

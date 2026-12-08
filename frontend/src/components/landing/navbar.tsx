@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useAuth } from '@/contexts/auth-context';
+import React, { useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/contexts/auth-context";
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -35,16 +35,24 @@ export function Navbar() {
                 LIVE
               </span>
             </span>
-            <span className="text-[11px] text-[#8a8a8a] font-medium -mt-1">Studio Platform</span>
+            <span className="text-[11px] text-[#8a8a8a] font-medium -mt-1">
+              Studio Platform
+            </span>
           </div>
         </Link>
 
         {/* Desktop Nav Links */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[#8a8a8a]">
-          <a href="#features" className="hover:text-[#9bf73c] transition-colors">
+          <a
+            href="#features"
+            className="hover:text-[#9bf73c] transition-colors"
+          >
             Tính năng
           </a>
-          <a href="#live-preview" className="hover:text-[#9bf73c] transition-colors">
+          <a
+            href="#live-preview"
+            className="hover:text-[#9bf73c] transition-colors"
+          >
             Phòng thu Livestream
           </a>
           <a href="#stats" className="hover:text-[#9bf73c] transition-colors">
@@ -108,11 +116,26 @@ export function Navbar() {
             className="text-[#8a8a8a] hover:text-[#ececec] p-2"
             aria-label="Toggle Menu"
           >
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
               {mobileMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
               ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
               )}
             </svg>
           </button>
@@ -149,7 +172,10 @@ export function Navbar() {
             {isAuthenticated && user ? (
               <div className="flex flex-col gap-3">
                 <span className="text-sm text-[#8a8a8a]">
-                  Tài khoản: <strong className="text-[#ececec]">{user.profile?.displayName || user.username}</strong>
+                  Tài khoản:{" "}
+                  <strong className="text-[#ececec]">
+                    {user.profile?.displayName || user.username}
+                  </strong>
                 </span>
                 <button
                   type="button"

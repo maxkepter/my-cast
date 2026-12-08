@@ -44,13 +44,18 @@ describe('ContentReportController', () => {
     );
     service.createReport.mockResolvedValue(expectedRes);
 
-    const result = await controller.createReport(reporterId, dto);
+    const req = { ip: '192.0.2.1', headers: {} } as any;
+    const result = await controller.createReport(reporterId, dto, req);
 
-    expect(service.createReport).toHaveBeenCalledWith(reporterId, dto);
+    expect(service.createReport).toHaveBeenCalledWith(
+      reporterId,
+      dto,
+      '192.0.2.1',
+    );
     expect(result).toEqual(expectedRes);
   });
 
-  it('creates report with null reporterId when guest (reporterId is undefined)', async () => {
+  it('creates report with null reporterId and x-forwarded-for IP when guest (reporterId is undefined)', async () => {
     const dto: CreateReportReqDto = {
       targetType: ReportTargetType.COMMENT,
       targetId,
@@ -64,9 +69,12 @@ describe('ContentReportController', () => {
     );
     service.createReport.mockResolvedValue(expectedRes);
 
-    const result = await controller.createReport(undefined, dto);
+    const req = {
+      headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+    } as any;
+    const result = await controller.createReport(undefined, dto, req);
 
-    expect(service.createReport).toHaveBeenCalledWith(null, dto);
+    expect(service.createReport).toHaveBeenCalledWith(null, dto, '203.0.113.5');
     expect(result).toEqual(expectedRes);
   });
 });

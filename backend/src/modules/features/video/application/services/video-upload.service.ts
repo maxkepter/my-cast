@@ -8,10 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import {
-  STORAGE_CONTRACT,
-  StorageContract,
-} from '../../../../core/storage';
+import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
 import {
   QUEUE_SERVICE,
   QueueServiceContract,
@@ -22,6 +19,7 @@ import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
 import { VideoUploadPolicy } from '../../domain/policies/video-upload.policy';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
+import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
 import {
   CompleteVideoUploadReq,
   InitiateVideoUploadReq,
@@ -37,8 +35,6 @@ import {
   VideoStatusStreamService,
 } from './video-status-stream.service';
 
-type StorageStatusParam = Parameters<StorageContract['updateStorageEntityStatus']>[1];
-const STORAGE_STATUS_READY = 'READY' as StorageStatusParam;
 const PRESIGNED_UPLOAD_EXPIRES_IN = 3600;
 
 @Injectable()
@@ -82,14 +78,16 @@ export class VideoUploadService
     this.videoUploadPolicy.validateInitiateRequest(req);
 
     const videoId = randomUUID();
-    const storageKey = `videos/${videoId}`;
+    const videoKeys = VideoStorageKeys.for(videoId);
+    const storageKey = videoKeys.storagePrefix;
+    const folderKey = videoKeys.folderKey;
     const videoExt = this.videoUploadPolicy.extractExtension(req.fileName);
-    const videoKey = `${storageKey}/video${videoExt}`;
+    const videoKey = videoKeys.sourceVideoKey(videoExt);
 
     const hasThumbnail = Boolean(
       req.thumbnailFileName ||
-        req.thumbnailContentType ||
-        req.thumbnailSize !== undefined,
+      req.thumbnailContentType ||
+      req.thumbnailSize !== undefined,
     );
     const thumbnailExt = hasThumbnail
       ? this.videoUploadPolicy.resolveThumbnailExtension(
@@ -98,7 +96,7 @@ export class VideoUploadService
         )
       : '';
     const thumbnailKey = hasThumbnail
-      ? `${storageKey}/thumbnail${thumbnailExt}`
+      ? videoKeys.userThumbnailKey(thumbnailExt)
       : undefined;
 
     const videoPresign = await this.storageContract.getPresignedUploadUrl(
@@ -108,6 +106,7 @@ export class VideoUploadService
         contentType: req.contentType,
         originalName: req.fileName,
         contentLength: req.fileSize,
+        folderKey,
       },
     );
 
@@ -117,6 +116,8 @@ export class VideoUploadService
           contentType: req.thumbnailContentType,
           originalName: req.thumbnailFileName,
           contentLength: req.thumbnailSize,
+          folderKey,
+          nodeId: videoPresign.nodeId,
         })
       : undefined;
 
@@ -173,7 +174,8 @@ export class VideoUploadService
       throw new ForbiddenException('You are not the owner of this video');
     }
 
-    const storageKey = this.extractStorageFolder(video);
+    const videoKeys = VideoStorageKeys.for(video.videoId);
+    const storageKey = this.extractStorageFolder(video, videoKeys);
 
     if (video.videoStatus === VideoStatus.FAILED) {
       throw new ConflictException(
@@ -194,14 +196,33 @@ export class VideoUploadService
       });
     }
 
-    const storageResult = await this.storageContract.updateStorageEntityStatus(
+    const folderKey = videoKeys.folderKey;
+    const requiredKeys = [
       video.videoFile,
-      STORAGE_STATUS_READY,
-    );
+      ...(video.thumbnail ? [video.thumbnail] : []),
+    ];
+    const confirmResult = await this.storageContract.confirmFolderUpload({
+      folderKey,
+      requiredKeys,
+    });
 
-    await this.dataSource.transaction(async (em) => {
+    const transitioned = await this.dataSource.transaction(async (em) => {
+      const updateResult = await em
+        .getRepository(Video)
+        .createQueryBuilder()
+        .update(Video)
+        .set({ videoStatus: VideoStatus.UPLOADED })
+        .where('"videoId" = :videoId', { videoId: video.videoId })
+        .andWhere('"videoStatus" = :expectedStatus', {
+          expectedStatus: VideoStatus.UPLOADING,
+        })
+        .execute();
+
+      if (!updateResult.affected) {
+        return false;
+      }
+
       video.markUploaded();
-      await em.getRepository(Video).save(video);
 
       await this.queueService.publish(
         new VideoUploadedEvent(
@@ -210,12 +231,23 @@ export class VideoUploadService
           video.videoFile,
           true,
           video.thumbnail || null,
-          storageResult.nodeId,
+          confirmResult.nodeId,
         ),
         undefined,
         em,
       );
+
+      return true;
     });
+
+    if (!transitioned) {
+      return CompleteVideoUploadRes.of({
+        videoId: video.videoId,
+        status: VideoStatus.UPLOADED,
+        storageKey,
+        message: 'Video upload already completed',
+      });
+    }
 
     this.videoStatusStreamService.emitStatus({
       videoId: video.videoId,
@@ -229,7 +261,7 @@ export class VideoUploadService
       videoId: video.videoId,
       status: video.videoStatus,
       storageKey,
-      etag: storageResult.etag,
+      etag: confirmResult.etag,
       message: 'Video upload completed',
     });
   }
@@ -255,13 +287,16 @@ export class VideoUploadService
     };
   }
 
-  private extractStorageFolder(video: Video): string {
+  private extractStorageFolder(
+    video: Video,
+    videoKeys: VideoStorageKeys,
+  ): string {
     if (!video.videoFile) {
-      return `videos/${video.videoId}`;
+      return videoKeys.storagePrefix;
     }
     const lastSlash = video.videoFile.lastIndexOf('/');
     return lastSlash > 0
       ? video.videoFile.slice(0, lastSlash)
-      : `videos/${video.videoId}`;
+      : videoKeys.storagePrefix;
   }
 }

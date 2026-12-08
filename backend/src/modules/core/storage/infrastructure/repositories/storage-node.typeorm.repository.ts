@@ -98,6 +98,36 @@ export class StorageNodeTypeOrmRepository implements StorageNodeRepository {
     });
   }
 
+  async syncUsedBytes(nodeId: string): Promise<number> {
+    return this.repository.manager.transaction(async (manager) => {
+      const nodes = manager.getRepository(StorageNode);
+      const objects = manager.getRepository(StorageObject);
+      const node = await nodes
+        .createQueryBuilder('node')
+        .setLock('pessimistic_write')
+        .where('node.nodeId = :nodeId', { nodeId })
+        .getOneOrFail();
+      const result = await objects
+        .createQueryBuilder('storage')
+        .select('COALESCE(SUM(CAST(storage.size AS BIGINT)), 0)', 'total')
+        .where('storage.storageNodeId = :nodeId', { nodeId })
+        .andWhere('storage.status = :status', {
+          status: StorageObjectStatus.READY,
+        })
+        .getRawOne<{ total: string }>();
+      const usedBytes = Number(result?.total ?? 0);
+      if (!Number.isSafeInteger(usedBytes))
+        throw new RangeError(
+          'READY storage byte total exceeds safe integer range',
+        );
+      await nodes.update(
+        { nodeId: node.nodeId },
+        { usedBytes: String(usedBytes) },
+      );
+      return usedBytes;
+    });
+  }
+
   async sumReadyBytesByNodeId(nodeId: string): Promise<number> {
     const result: { total: string | null } | undefined =
       await this.objectRepository

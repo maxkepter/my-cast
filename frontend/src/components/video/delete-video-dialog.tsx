@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { videoService } from '@/services/video.service';
+import React, { useState } from "react";
+import { videoService } from "@/services/video.service";
 
 interface DeleteVideoDialogProps {
   videoId: string;
@@ -13,7 +13,7 @@ interface DeleteVideoDialogProps {
 
 export function DeleteVideoDialog({
   videoId,
-  videoTitle = 'video này',
+  videoTitle = "video này",
   isOpen,
   onClose,
   onDeleted,
@@ -31,8 +31,8 @@ export function DeleteVideoDialog({
       onDeleted?.(videoId);
       onClose();
     } catch (err: unknown) {
-      console.error('Failed to delete video:', err);
-      const msg = err instanceof Error ? err.message : 'Xóa video thất bại';
+      console.error("Failed to delete video:", err);
+      const msg = err instanceof Error ? err.message : "Xóa video thất bại";
       setError(msg);
     } finally {
       setDeleting(false);
@@ -48,7 +48,12 @@ export function DeleteVideoDialog({
       >
         <div className="flex items-center gap-3 pb-3 border-b border-[#525252]">
           <div className="w-10 h-10 rounded-full bg-[#ff5c5c]/10 text-[#ff5c5c] flex items-center justify-center shrink-0">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -58,8 +63,12 @@ export function DeleteVideoDialog({
             </svg>
           </div>
           <div>
-            <h3 className="text-base font-bold text-[#ececec]">Xóa video vĩnh viễn?</h3>
-            <p className="text-xs text-[#8a8a8a]">Hành động này không thể hoàn tác</p>
+            <h3 className="text-base font-bold text-[#ececec]">
+              Xóa video vĩnh viễn?
+            </h3>
+            <p className="text-xs text-[#8a8a8a]">
+              Hành động này không thể hoàn tác
+            </p>
           </div>
         </div>
 
@@ -70,8 +79,12 @@ export function DeleteVideoDialog({
         )}
 
         <p className="mt-4 text-xs leading-relaxed text-[#d4d4d4]">
-          Bạn có chắc chắn muốn xóa video <span className="font-semibold text-white">&quot;{videoTitle}&quot;</span>?
-          Toàn bộ lượt tương tác, bình luận và liên kết danh sách phát sẽ bị dọn dẹp.
+          Bạn có chắc chắn muốn xóa video{" "}
+          <span className="font-semibold text-white">
+            &quot;{videoTitle}&quot;
+          </span>
+          ? Toàn bộ lượt tương tác, bình luận và liên kết danh sách phát sẽ bị
+          dọn dẹp.
         </p>
 
         <div className="flex items-center justify-end gap-3 mt-6 pt-3 border-t border-[#525252]">
@@ -89,7 +102,7 @@ export function DeleteVideoDialog({
             disabled={deleting}
             className="px-5 py-2 text-xs font-bold bg-[#ff5c5c] text-white rounded-xl hover:bg-red-600 disabled:opacity-50 transition-all cursor-pointer shadow-lg shadow-[#ff5c5c]/20"
           >
-            {deleting ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+            {deleting ? "Đang xóa..." : "Xóa vĩnh viễn"}
           </button>
         </div>
       </div>

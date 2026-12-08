@@ -15,7 +15,17 @@ import { VideoTranscodeException } from '../domain/exceptions/video-transcode.ex
 
 @Injectable()
 export class MockVideoTranscodeService implements VideoTranscodeContract {
-  async probe(filePath: string): Promise<VideoMetadata> {
+  async probe(
+    filePath: string,
+    options?: import('../contracts/video-transcode.contract').TranscodeExecutionHooks,
+  ): Promise<VideoMetadata> {
+    if (options?.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        options.signal.reason,
+      );
+    options?.onProgressHeartbeat?.({ stage: 'probe' });
     if (filePath.includes('invalid') || filePath.includes('corrupt')) {
       throw new VideoTranscodeException(
         'Invalid or corrupted media file',
@@ -58,6 +68,12 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
     outputPath: string,
     options?: ThumbnailOptions,
   ): Promise<string> {
+    if (options?.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        options.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to generate thumbnail',
@@ -78,6 +94,12 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
     outputDir: string,
     opt: StoryboardOptions,
   ): Promise<StoryboardResult> {
+    if (opt.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        opt.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to generate storyboard',
@@ -113,8 +135,17 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
   async generatePreview(
     inputPath: string,
     outputPath: string,
-    opt?: { durationSec?: number; fps?: number },
+    opt?: {
+      durationSec?: number;
+      fps?: number;
+    } & import('../contracts/video-transcode.contract').TranscodeExecutionHooks,
   ): Promise<string> {
+    if (opt?.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        opt.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to generate preview',
@@ -133,8 +164,16 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
   async extractAudio(
     inputPath: string,
     outputPath: string,
-    opt?: { format?: 'mp3' | 'aac' | 'wav' },
+    opt?: {
+      format?: 'mp3' | 'aac' | 'wav';
+    } & import('../contracts/video-transcode.contract').TranscodeExecutionHooks,
   ): Promise<string> {
+    if (opt?.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        opt.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to extract audio',
@@ -155,6 +194,12 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
     outputDir: string,
     opt: HlsOptions,
   ): Promise<string> {
+    if (opt.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        opt.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to transcode HLS',
@@ -166,7 +211,15 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
 
     const renditions = opt.renditions?.length
       ? opt.renditions
-      : [{ resolution: '720p', width: 1280, height: 720, videoBitrate: '2000k', audioBitrate: '128k' as const }];
+      : [
+          {
+            resolution: '720p',
+            width: 1280,
+            height: 720,
+            videoBitrate: '2000k',
+            audioBitrate: '128k' as const,
+          },
+        ];
 
     for (const rendition of renditions) {
       const renditionDir = nodePath.join(outputDir, rendition.resolution);
@@ -182,7 +235,8 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
     }
 
     const masterPath = nodePath.join(outputDir, 'master.m3u8');
-    let masterContent = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n';
+    let masterContent =
+      '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n';
     for (const rendition of renditions) {
       masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=2128000,RESOLUTION=${rendition.width}x${rendition.height},NAME="${rendition.resolution}"\n`;
       masterContent += `${rendition.resolution}/playlist.m3u8\n`;
@@ -199,6 +253,12 @@ export class MockVideoTranscodeService implements VideoTranscodeContract {
     outputPath: string,
     opt?: CompressionOptions,
   ): Promise<CompressionResult> {
+    if (opt?.signal?.aborted)
+      throw new VideoTranscodeException(
+        'Transcode operation aborted',
+        'ABORTED',
+        opt.signal.reason,
+      );
     if (inputPath.includes('fail')) {
       throw new VideoTranscodeException(
         'Failed to compress video',

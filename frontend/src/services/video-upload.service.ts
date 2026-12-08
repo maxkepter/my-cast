@@ -1,5 +1,5 @@
-import axios, { AxiosProgressEvent } from 'axios';
-import { apiClient } from '@/lib/api-client';
+import axios, { AxiosProgressEvent } from "axios";
+import { apiClient } from "@/lib/api-client";
 import {
   CompleteVideoUploadReq,
   CompleteVideoUploadRes,
@@ -11,11 +11,11 @@ import {
   VideoStatusStreamHandlers,
   VideoUploadServiceContract,
   VideoUploadStatus,
-} from '@/types/video-upload';
-import { mockVideoUploadService } from './video-upload.mock';
+} from "@/types/video-upload";
+import { mockVideoUploadService } from "./video-upload.mock";
 
 export const isMockVideoUploadEnabled = (): boolean => {
-  return process.env.NEXT_PUBLIC_USE_MOCK_VIDEO === 'true';
+  return process.env.NEXT_PUBLIC_USE_MOCK_VIDEO === "true";
 };
 
 export class VideoUploadError extends Error {
@@ -24,7 +24,7 @@ export class VideoUploadError extends Error {
 
   constructor(message: string, status?: number, code?: string) {
     super(message);
-    this.name = 'VideoUploadError';
+    this.name = "VideoUploadError";
     this.status = status;
     this.code = code;
   }
@@ -49,15 +49,15 @@ export function isUploadCancelledError(error: unknown): boolean {
   }
   const err = error as HttpErrorShape | null | undefined;
   return (
-    err?.name === 'CanceledError' ||
-    err?.name === 'AbortError' ||
-    err?.code === 'ERR_CANCELED'
+    err?.name === "CanceledError" ||
+    err?.name === "AbortError" ||
+    err?.code === "ERR_CANCELED"
   );
 }
 
 export function getVideoUploadErrorMessage(error: unknown): string {
   if (!error) {
-    return 'Đã xảy ra lỗi không xác định khi tải video lên.';
+    return "Đã xảy ra lỗi không xác định khi tải video lên.";
   }
 
   const err = error as HttpErrorShape;
@@ -65,56 +65,59 @@ export function getVideoUploadErrorMessage(error: unknown): string {
   const backendMessage = err.response?.data?.message;
 
   if (status === 413) {
-    return 'Tệp video vượt quá dung lượng tối đa cho phép (100 MB).';
+    return "Tệp video vượt quá dung lượng tối đa cho phép (100 MB).";
   }
 
   if (status === 415) {
-    return 'Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.';
+    return "Định dạng tệp video không được hỗ trợ. Vui lòng chọn MP4, MKV, MOV, AVI, WEBM hoặc M4V.";
   }
 
   if (status === 507) {
-    return 'Hệ thống lưu trữ hiện không khả dụng hoặc đã hết dung lượng. Vui lòng thử lại sau.';
+    return "Hệ thống lưu trữ hiện không khả dụng hoặc đã hết dung lượng. Vui lòng thử lại sau.";
   }
 
   if (status === 400) {
     if (Array.isArray(backendMessage) && backendMessage.length > 0) {
-      return `Thông tin video không hợp lệ: ${backendMessage.join(', ')}`;
+      return `Thông tin video không hợp lệ: ${backendMessage.join(", ")}`;
     }
-    if (typeof backendMessage === 'string' && backendMessage.trim().length > 0) {
+    if (
+      typeof backendMessage === "string" &&
+      backendMessage.trim().length > 0
+    ) {
       return backendMessage;
     }
-    return 'Thông tin video không hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.';
+    return "Thông tin video không hợp lệ. Vui lòng kiểm tra lại các trường bắt buộc.";
   }
 
   if (status === 401) {
-    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   }
 
   if (status === 403) {
-    return 'Bạn không có quyền thực hiện thao tác tải lên cho video này.';
+    return "Bạn không có quyền thực hiện thao tác tải lên cho video này.";
   }
 
   if (status === 404) {
-    return 'Không tìm thấy phiên tải lên hoặc video được yêu cầu.';
+    return "Không tìm thấy phiên tải lên hoặc video được yêu cầu.";
   }
 
   if (status === 409) {
-    return 'Video đang ở trạng thái không thể hoàn tất tải lên.';
+    return "Video đang ở trạng thái không thể hoàn tất tải lên.";
   }
 
   if (Array.isArray(backendMessage) && backendMessage.length > 0) {
-    return backendMessage.join(', ');
+    return backendMessage.join(", ");
   }
 
-  if (typeof backendMessage === 'string' && backendMessage.trim().length > 0) {
+  if (typeof backendMessage === "string" && backendMessage.trim().length > 0) {
     return backendMessage;
   }
 
-  if (typeof err.message === 'string' && err.message.trim().length > 0) {
+  if (typeof err.message === "string" && err.message.trim().length > 0) {
     return err.message;
   }
 
-  return 'Đã xảy ra lỗi khi kết nối với máy chủ tải lên.';
+  return "Đã xảy ra lỗi khi kết nối với máy chủ tải lên.";
 }
 
 function toVideoUploadError(error: unknown): VideoUploadError {
@@ -125,42 +128,42 @@ function toVideoUploadError(error: unknown): VideoUploadError {
   return new VideoUploadError(
     getVideoUploadErrorMessage(error),
     err?.response?.status,
-    err?.response?.data?.code ?? err?.code
+    err?.response?.data?.code ?? err?.code,
   );
 }
 
 function inferSseEventType(
   eventName: string | undefined,
-  status: VideoUploadStatus | undefined
+  status: VideoUploadStatus | undefined,
 ): VideoStatusSseEventType | undefined {
   if (
-    eventName === 'status' ||
-    eventName === 'processing' ||
-    eventName === 'completed' ||
-    eventName === 'failed'
+    eventName === "status" ||
+    eventName === "processing" ||
+    eventName === "completed" ||
+    eventName === "failed"
   ) {
     return eventName;
   }
-  if (status === 'FAILED') return 'failed';
-  if (status === 'PROCESSED') return 'completed';
-  if (status === 'PROCESSING') return 'processing';
-  if (status === 'UPLOADING' || status === 'UPLOADED') return 'status';
+  if (status === "FAILED") return "failed";
+  if (status === "PROCESSED") return "completed";
+  if (status === "PROCESSING") return "processing";
+  if (status === "UPLOADING" || status === "UPLOADED") return "status";
   return undefined;
 }
 
 function parseSseFrame(rawFrame: string): VideoStatusEventPayload | null {
-  const lines = rawFrame.split('\n');
+  const lines = rawFrame.split("\n");
   let eventName: string | undefined;
   const dataLines: string[] = [];
 
   for (const rawLine of lines) {
-    const line = rawLine.replace(/\r$/, '');
-    if (!line || line.startsWith(':')) {
+    const line = rawLine.replace(/\r$/, "");
+    if (!line || line.startsWith(":")) {
       continue;
     }
-    if (line.startsWith('event:')) {
+    if (line.startsWith("event:")) {
       eventName = line.slice(6).trim();
-    } else if (line.startsWith('data:')) {
+    } else if (line.startsWith("data:")) {
       dataLines.push(line.slice(5).trimStart());
     }
   }
@@ -169,14 +172,17 @@ function parseSseFrame(rawFrame: string): VideoStatusEventPayload | null {
     return null;
   }
 
-  const rawData = dataLines.join('\n').trim();
+  const rawData = dataLines.join("\n").trim();
   if (!rawData) {
     return null;
   }
 
   try {
     const parsed = JSON.parse(rawData) as VideoStatusEventPayload;
-    const inferredEvent = inferSseEventType(eventName ?? parsed.event, parsed.status);
+    const inferredEvent = inferSseEventType(
+      eventName ?? parsed.event,
+      parsed.status,
+    );
     return {
       ...parsed,
       ...(inferredEvent ? { event: inferredEvent } : {}),
@@ -188,7 +194,7 @@ function parseSseFrame(rawFrame: string): VideoStatusEventPayload | null {
 
 export class VideoUploadService implements VideoUploadServiceContract {
   async initiateUpload(
-    req: InitiateVideoUploadReq
+    req: InitiateVideoUploadReq,
   ): Promise<InitiateVideoUploadRes> {
     if (isMockVideoUploadEnabled()) {
       return mockVideoUploadService.initiateUpload(req);
@@ -196,8 +202,8 @@ export class VideoUploadService implements VideoUploadServiceContract {
 
     try {
       const response = await apiClient.post<InitiateVideoUploadRes>(
-        '/videos/upload',
-        req
+        "/videos/upload",
+        req,
       );
       return response.data;
     } catch (error) {
@@ -209,14 +215,14 @@ export class VideoUploadService implements VideoUploadServiceContract {
     uploadUrl: string,
     file: File | Blob,
     onProgress?: (progress: UploadProgressInfo) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> {
     if (isMockVideoUploadEnabled()) {
       return mockVideoUploadService.uploadFileToS3(
         uploadUrl,
         file,
         onProgress,
-        signal
+        signal,
       );
     }
 
@@ -226,7 +232,7 @@ export class VideoUploadService implements VideoUploadServiceContract {
     try {
       await s3Client.put(uploadUrl, file, {
         headers: {
-          'Content-Type': file.type || 'application/octet-stream',
+          "Content-Type": file.type || "application/octet-stream",
         },
         signal,
         onUploadProgress: (progressEvent: AxiosProgressEvent) => {
@@ -249,7 +255,7 @@ export class VideoUploadService implements VideoUploadServiceContract {
   }
 
   async completeUpload(
-    req: CompleteVideoUploadReq
+    req: CompleteVideoUploadReq,
   ): Promise<CompleteVideoUploadRes> {
     if (isMockVideoUploadEnabled()) {
       return mockVideoUploadService.completeUpload(req);
@@ -257,8 +263,8 @@ export class VideoUploadService implements VideoUploadServiceContract {
 
     try {
       const response = await apiClient.post<CompleteVideoUploadRes>(
-        '/videos/completeUpload',
-        req
+        "/videos/completeUpload",
+        req,
       );
       return response.data;
     } catch (error) {
@@ -269,28 +275,28 @@ export class VideoUploadService implements VideoUploadServiceContract {
   async subscribeStatusEvents(
     videoId: string,
     handlers: VideoStatusStreamHandlers,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> {
     if (isMockVideoUploadEnabled()) {
       return mockVideoUploadService.subscribeStatusEvents(
         videoId,
         handlers,
-        signal
+        signal,
       );
     }
 
     let lastIndex = 0;
-    let buffer = '';
+    let buffer = "";
 
     const processDelta = (delta: string, flushTail: boolean): void => {
       if (delta.length > 0) {
         buffer += delta;
       }
 
-      const normalized = buffer.replace(/\r\n/g, '\n');
-      const frames = normalized.split('\n\n');
+      const normalized = buffer.replace(/\r\n/g, "\n");
+      const frames = normalized.split("\n\n");
       const completeFrames = flushTail ? frames : frames.slice(0, -1);
-      buffer = flushTail ? '' : (frames[frames.length - 1] ?? '');
+      buffer = flushTail ? "" : (frames[frames.length - 1] ?? "");
 
       for (const frame of completeFrames) {
         const trimmed = frame.trim();
@@ -309,27 +315,26 @@ export class VideoUploadService implements VideoUploadServiceContract {
         `/videos/${encodeURIComponent(videoId)}/status/events`,
         {
           headers: {
-            Accept: 'text/event-stream',
+            Accept: "text/event-stream",
           },
-          responseType: 'text',
+          responseType: "text",
           signal,
           onDownloadProgress: (progressEvent: AxiosProgressEvent) => {
             const target = progressEvent.event?.target as
-              | { responseText?: string }
-              | undefined;
-            const responseText = target?.responseText ?? '';
+              { responseText?: string } | undefined;
+            const responseText = target?.responseText ?? "";
             if (responseText.length > lastIndex) {
               const delta = responseText.slice(lastIndex);
               lastIndex = responseText.length;
               processDelta(delta, false);
             }
           },
-        }
+        },
       );
 
-      const finalText = typeof response?.data === 'string' ? response.data : '';
+      const finalText = typeof response?.data === "string" ? response.data : "";
       const tailDelta =
-        finalText.length > lastIndex ? finalText.slice(lastIndex) : '';
+        finalText.length > lastIndex ? finalText.slice(lastIndex) : "";
       lastIndex = Math.max(lastIndex, finalText.length);
 
       if (tailDelta.length > 0 || buffer.trim().length > 0) {

@@ -11,6 +11,10 @@ import {
   VIDEO_TRANSCODE_DLQ,
   VIDEO_TRANSCODE_QUEUE,
   VIDEO_TRANSCODE_QUEUE_ARGUMENTS,
+  VIDEO_TRANSCODE_RETRY_2M_QUEUE,
+  VIDEO_TRANSCODE_RETRY_5M_QUEUE,
+  VIDEO_TRANSCODE_RETRY_10M_QUEUE,
+  VIDEO_TRANSCODE_RETRY_30M_QUEUE,
 } from './video-process.topology';
 
 describe('video process topology', () => {
@@ -46,6 +50,25 @@ describe('video process topology', () => {
           { exchange: VIDEO_TRANSCODE_DLX, routingKey: VIDEO_TRANSCODE_DLQ },
         ],
       },
+      ...(
+        [
+          [VIDEO_TRANSCODE_RETRY_2M_QUEUE, 120_000],
+          [VIDEO_TRANSCODE_RETRY_5M_QUEUE, 300_000],
+          [VIDEO_TRANSCODE_RETRY_10M_QUEUE, 600_000],
+          [VIDEO_TRANSCODE_RETRY_30M_QUEUE, 1_800_000],
+        ] as const
+      ).map(([queueName, ttl]) => ({
+        queueName,
+        options: {
+          durable: true,
+          arguments: {
+            'x-message-ttl': ttl,
+            'x-dead-letter-exchange': 'video.events',
+            'x-dead-letter-routing-key': 'video.upload',
+          },
+        },
+        queueBindings: [],
+      })),
     ]);
   });
 

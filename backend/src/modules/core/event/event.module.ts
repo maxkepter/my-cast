@@ -9,11 +9,7 @@ import { RedisStreamEventBus } from './infrastructure/redis-stream/redis-stream-
 import { RedisStreamExplorer } from './infrastructure/redis-stream/redis-stream-explorer';
 
 @Module({
-  imports: [
-    EventEmitterModule.forRoot(),
-    DiscoveryModule,
-    RedisModule,
-  ],
+  imports: [EventEmitterModule.forRoot(), DiscoveryModule, RedisModule],
   controllers: [],
   providers: [
     EventEmitterService,
@@ -37,4 +33,3 @@ import { RedisStreamExplorer } from './infrastructure/redis-stream/redis-stream-
   ],
 })
 export class EventModule {}
-

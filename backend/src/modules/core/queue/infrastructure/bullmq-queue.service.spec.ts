@@ -5,7 +5,11 @@ import { BullmqQueueService } from './bullmq-queue.service';
 import { Handler } from '../../../../common/application/handler';
 
 vi.mock('bullmq', () => {
-  const QueueMock = vi.fn().mockImplementation(function (this: any, name: string, opts: any) {
+  const QueueMock = vi.fn().mockImplementation(function (
+    this: any,
+    name: string,
+    opts: any,
+  ) {
     this.name = name;
     this.opts = opts;
     this.add = vi.fn().mockResolvedValue({ id: 'job-1' });
@@ -71,7 +75,11 @@ describe('BullmqQueueService', () => {
 
     it('should reuse existing queue for repeated publish calls', async () => {
       await service.publish('cache-queue', { task: 1 });
-      await service.publish('cache-queue', { task: 2 }, { attempts: 3, deplayTime: 1000 });
+      await service.publish(
+        'cache-queue',
+        { task: 2 },
+        { attempts: 3, deplayTime: 1000 },
+      );
 
       expect(Queue).toHaveBeenCalledTimes(1);
       const queueInstance = vi.mocked(Queue).mock.results[0].value;
@@ -92,17 +100,13 @@ describe('BullmqQueueService', () => {
 
       await service.consume('job-queue', handler);
 
-      expect(Worker).toHaveBeenCalledWith(
-        'job-queue',
-        expect.any(Function),
-        {
-          connection: {
-            host: '127.0.0.1',
-            port: 6380,
-            password: 'secret',
-          },
+      expect(Worker).toHaveBeenCalledWith('job-queue', expect.any(Function), {
+        connection: {
+          host: '127.0.0.1',
+          port: 6380,
+          password: 'secret',
         },
-      );
+      });
 
       const workerInstance = vi.mocked(Worker).mock.results[0].value;
       await workerInstance.processor({ data: { id: 'item-10' } });

@@ -1,0 +1,85 @@
+sequenceDiagram
+    autonumber
+    actor Caller as Caller (executeOnce / Consumer)
+
+    box rgb(33, 66, 99) "Messaging Module - Contracts & Config"
+        participant InboxService as InboxService
+        participant ConfigService as ConfigService (Optional)
+    end
+
+    box rgb(40, 75, 55) "Messaging Module - Infra & Domain"
+        participant InboxRepo as TypeOrmInboxRepository
+        participant InboxEntity as InboxEntity / InboxRes
+        participant TxOrRepo as EntityManager (tx) / Repository
+    end
+
+    box rgb(70, 50, 85) "Persistence"
+        participant PostgresDB as PostgreSQL (inbox_messages)
+    end
+
+    Caller->>+InboxService: claimForExecution(req, options = {}, tx?)
+
+    Note over InboxService,ConfigService: 1. Resolve & normalize claim options
+    opt options.maxRetries is undefined
+        InboxService->>+ConfigService: get('MAX_INBOX_RETRIES')
+        ConfigService-->>-InboxService: envRetries | undefined
+    end
+    opt options.stalePendingSeconds is undefined
+        InboxService->>+ConfigService: get('INBOX_PENDING_STALE_SECONDS')
+        ConfigService-->>-InboxService: envSeconds | undefined
+    end
+    InboxService->>InboxService: retries = Number(options.maxRetries ?? envRetries ?? 3)<br/>maxRetries = isFinite(retries) ? clamp(floor(retries), 3, 5) : 3
+    InboxService->>InboxService: seconds = Number(options.stalePendingSeconds ?? envSeconds ?? 120)<br/>stalePendingSeconds = isFinite(seconds) && seconds > 0 ? seconds : 120
+
+    InboxService->>+InboxRepo: claimForExecution(req, { maxRetries, stalePendingSeconds }, tx)
+
+    Note over InboxRepo,TxOrRepo: 2. Resolve transactional or default TypeORM repository
+    alt tx is EntityManager or has getRepository()
+        InboxRepo->>+TxOrRepo: tx.getRepository(InboxEntity)
+        TxOrRepo-->>-InboxRepo: repo
+    else tx is undefined / invalid
+        InboxRepo->>InboxRepo: repo = this.repository
+    end
+
+    Note over InboxRepo,PostgresDB: 3. Step 1 - Atomic first-time insert (UQ_inbox_event_consumer)
+    InboxRepo->>+InboxEntity: InboxEntity.create(req)
+    InboxEntity-->>-InboxRepo: entity (status=PENDING, retryCount=0, lastError=null, processedAt=null)
+    InboxRepo->>+PostgresDB: INSERT INTO inbox_messages (...) VALUES (...)<br/>ON CONFLICT DO NOTHING RETURNING *
+    PostgresDB-->>-InboxRepo: insert.raw[0] (entity | undefined)
+
+    alt entity exists (first-time claim succeeded)
+        InboxRepo->>+InboxEntity: InboxRes.of(entity)
+        InboxEntity-->>-InboxRepo: record (InboxRes)
+        InboxRepo-->>InboxService: { status: 'CLAIMED', record, claimToken: entity.retryCount }
+    else !entity (row already exists for eventId + consumer)
+        Note over InboxRepo,PostgresDB: 4. Step 2 - Atomic conditional re-claim (FAILED or stale PENDING)
+        InboxRepo->>+PostgresDB: UPDATE inbox_messages SET<br/>status = 'PENDING',<br/>retryCount = CASE WHEN status='PENDING' THEN retryCount+1 ELSE retryCount END,<br/>lastError = NULL, updatedAt = now()<br/>WHERE eventId = :eventId AND consumer = :consumer<br/>AND retryCount < :maxRetries<br/>AND (status = 'FAILED' OR (status = 'PENDING' AND updatedAt <= now() - :stalePendingSeconds))<br/>RETURNING *
+        PostgresDB-->>-InboxRepo: result.raw[0] (entity | undefined)
+
+        alt entity exists (re-claim succeeded)
+            InboxRepo->>+InboxEntity: InboxRes.of(entity)
+            InboxEntity-->>-InboxRepo: record (InboxRes)
+            InboxRepo-->>InboxService: { status: 'CLAIMED', record, claimToken: entity.retryCount }
+        else !entity (cannot claim - inspect current row state)
+            Note over InboxRepo,PostgresDB: 5. Step 3 - Diagnostic SELECT to classify non-claimable reason
+            InboxRepo->>+PostgresDB: SELECT inbox.*,<br/>(inbox.updatedAt > now() - :stalePendingSeconds) AS active<br/>FROM inbox_messages inbox<br/>WHERE inbox.eventId = :eventId AND inbox.consumer = :consumer
+            PostgresDB-->>-InboxRepo: { entities: [row], raw: [{ active }] }
+
+            alt !row (deleted concurrently)
+                InboxRepo-->>InboxService: { status: 'BUSY' }
+            else row.status === 'PROCESSED'
+                InboxRepo-->>InboxService: { status: 'PROCESSED' }
+            else row.status === 'PENDING' && raw[0]?.active === true
+                InboxRepo-->>InboxService: { status: 'BUSY' }
+            else row.retryCount >= options.maxRetries
+                InboxRepo->>+InboxEntity: InboxRes.of(row)
+                InboxEntity-->>-InboxRepo: record (InboxRes)
+                InboxRepo-->>InboxService: { status: 'EXHAUSTED', record }
+            else race between UPDATE and SELECT
+                InboxRepo-->>InboxService: { status: 'BUSY' }
+            end
+        end
+    end
+    deactivate InboxRepo
+
+    InboxService-->>-Caller: Promise<InboxClaimResult>

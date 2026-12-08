@@ -1,7 +1,26 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
+
+@Entity('channel_followers')
+@Unique(['channelId', 'followerId'])
+@Index(['followerId'])
 export class ChannelFollower {
+  @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ type: 'uuid' })
   channelId!: string;
+
+  @Column({ type: 'uuid' })
   followerId!: string;
+
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 
   static create(params: {
