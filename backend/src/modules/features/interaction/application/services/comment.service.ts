@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
@@ -24,6 +25,14 @@ import {
 } from '../../../../core/messaging';
 import { Role } from '../../../auth/contracts/auth.contract';
 import { VideoService } from '../../../video/application/services/video.service';
+import {
+  USER_QUERY_CONTRACT,
+  UserQueryContract,
+} from '../../../user/contracts/user-query.contract';
+import {
+  CHANNEL_QUERY_CONTRACT,
+  ChannelQueryContract,
+} from '../../../channel/contracts/channel-query.contract';
 import { UserBlockService } from './user-block.service';
 
 @Injectable()
@@ -41,6 +50,12 @@ export class CommentService
     private readonly eventStreamService: EventStreamServiceContract,
     private readonly videoService: VideoService,
     private readonly userBlockService: UserBlockService,
+    @Optional()
+    @Inject(USER_QUERY_CONTRACT)
+    private readonly userQuery?: UserQueryContract,
+    @Optional()
+    @Inject(CHANNEL_QUERY_CONTRACT)
+    private readonly channelQuery?: ChannelQueryContract,
   ) {}
 
   execute(
@@ -115,7 +130,7 @@ export class CommentService
       take: limitNum,
     });
 
-    return comments.map((comment) => this.toDto(comment));
+    return this.hydrateAuthorMetadata(comments);
   }
 
   async createComment(
@@ -193,7 +208,8 @@ export class CommentService
       ),
     );
 
-    return this.toDto(saved);
+    const [hydrated] = await this.hydrateAuthorMetadata([saved]);
+    return hydrated;
   }
 
   async updateComment(
@@ -214,7 +230,8 @@ export class CommentService
     comment.editContent(dto.content);
     const saved = await this.commentRepo.save(comment);
 
-    return this.toDto(saved);
+    const [hydrated] = await this.hydrateAuthorMetadata([saved]);
+    return hydrated;
   }
 
   async deleteComment(
@@ -291,7 +308,49 @@ export class CommentService
     return true;
   }
 
-  private toDto(comment: Comment): CommentItemResDto {
+  private async hydrateAuthorMetadata(
+    comments: Comment[],
+  ): Promise<CommentItemResDto[]> {
+    if (comments.length === 0) {
+      return [];
+    }
+
+    const authorIds = Array.from(
+      new Set(comments.map((c) => c.authorId).filter(Boolean)),
+    );
+
+    const [channels, users] = await Promise.all([
+      this.channelQuery && authorIds.length > 0
+        ? this.channelQuery.getChannelsByOwnerIds(authorIds)
+        : Promise.resolve([]),
+      this.userQuery && authorIds.length > 0
+        ? this.userQuery.getUsersByIds(authorIds)
+        : Promise.resolve([]),
+    ]);
+
+    const channelMap = new Map(channels.map((ch) => [ch.ownerId, ch]));
+    const userMap = new Map(users.map((u) => [u.userId, u]));
+
+    return comments.map((comment) => {
+      const channel = channelMap.get(comment.authorId);
+      const user = userMap.get(comment.authorId);
+
+      return this.toDto(comment, {
+        authorDisplayName: channel?.name || user?.displayName || undefined,
+        authorAvatarUrl: channel?.avatarUrl || user?.avatar || undefined,
+        authorChannelHandle: channel?.handle ?? null,
+      });
+    });
+  }
+
+  private toDto(
+    comment: Comment,
+    authorMeta?: {
+      authorDisplayName?: string;
+      authorAvatarUrl?: string;
+      authorChannelHandle?: string | null;
+    },
+  ): CommentItemResDto {
     const content =
       comment.content instanceof CommentContent
         ? comment.content.getValue()
@@ -303,6 +362,9 @@ export class CommentService
       commentId: comment.commentId,
       videoId: comment.videoId,
       authorId: comment.authorId,
+      authorDisplayName: authorMeta?.authorDisplayName,
+      authorAvatarUrl: authorMeta?.authorAvatarUrl,
+      authorChannelHandle: authorMeta?.authorChannelHandle,
       content,
       parentId: comment.parentId ?? null,
       status: comment.status,

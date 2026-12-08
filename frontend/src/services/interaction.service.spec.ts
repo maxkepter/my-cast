@@ -1,15 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api-client";
 import {
   getInteractionErrorMessage,
   InteractionService,
   interactionService,
 } from "./interaction.service";
-import {
-  MockInteractionHttpError,
-  MockInteractionService,
-  mockComments,
-} from "./interaction.mock";
 import {
   BlockStatusRes,
   CommentItemRes,
@@ -24,6 +19,26 @@ vi.mock("@/lib/api-client", () => ({
     delete: vi.fn(),
   },
 }));
+
+const sampleComment: CommentItemRes = {
+  commentId: "c-1001",
+  videoId: "v-101",
+  authorId: "u-1",
+  parentId: null,
+  content: "Great video!",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  updatedAt: "2026-12-01T10:00:00.000Z",
+};
+
+const sampleReply: CommentItemRes = {
+  commentId: "c-1002",
+  videoId: "v-101",
+  authorId: "u-2",
+  parentId: "c-1001",
+  content: "Agreed!",
+  createdAt: "2026-12-01T10:05:00.000Z",
+  updatedAt: "2026-12-01T10:05:00.000Z",
+};
 
 describe("getInteractionErrorMessage", () => {
   it("handles 400 with backend string, array, and fallback", () => {
@@ -130,20 +145,10 @@ describe("getInteractionErrorMessage", () => {
 
 describe("InteractionService", () => {
   let service: InteractionService;
-  const originalEnv = process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION;
     service = new InteractionService();
-  });
-
-  afterEach(() => {
-    if (originalEnv !== undefined) {
-      process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION = originalEnv;
-    } else {
-      delete process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION;
-    }
   });
 
   it("exports a singleton interactionService instance", () => {
@@ -152,7 +157,7 @@ describe("InteractionService", () => {
 
   describe("Comments CRUD", () => {
     it("fetches top-level paginated comments without parentId", async () => {
-      const mockRes: CommentItemRes[] = [mockComments[0]];
+      const mockRes: CommentItemRes[] = [sampleComment];
       vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockRes });
 
       const result = await service.viewComments("v-101", undefined, 2, 10);
@@ -164,7 +169,7 @@ describe("InteractionService", () => {
     });
 
     it("fetches replies when parentId is provided", async () => {
-      const mockReplies: CommentItemRes[] = [mockComments[1], mockComments[2]];
+      const mockReplies: CommentItemRes[] = [sampleReply];
       vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockReplies });
 
       const result = await service.viewComments("v-101", "c-1001", 1, 20);
@@ -177,7 +182,7 @@ describe("InteractionService", () => {
 
     it("creates a comment or reply via POST /api/comments", async () => {
       const created: CommentItemRes = {
-        ...mockComments[1],
+        ...sampleReply,
         commentId: "c-new",
         content: "Great explanation!",
       };
@@ -199,7 +204,7 @@ describe("InteractionService", () => {
 
     it("updates own comment via PATCH /api/comments/:commentId", async () => {
       const updated: CommentItemRes = {
-        ...mockComments[0],
+        ...sampleComment,
         content: "Updated content",
       };
       vi.mocked(apiClient.patch).mockResolvedValueOnce({ data: updated });
@@ -329,38 +334,5 @@ describe("InteractionService", () => {
         selfBlockErr,
       );
     });
-  });
-
-  describe("Mock mode flag", () => {
-    it("delegates to mockInteractionService when NEXT_PUBLIC_USE_MOCK_INTERACTION=true", async () => {
-      process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION = "true";
-
-      const comments = await service.viewComments("v-101");
-
-      expect(apiClient.get).not.toHaveBeenCalled();
-      expect(comments.length).toBeGreaterThan(0);
-    });
-  });
-});
-
-describe("MockInteractionService", () => {
-  it("enforces 2-level reply nesting by attaching replies-to-replies to rootParentId", async () => {
-    const mockSvc = new MockInteractionService();
-    // c-1002 is already a reply whose parentId is c-1001
-    const nestedReply = await mockSvc.createComment({
-      videoId: "v-101",
-      content: "Replying to a reply",
-      parentId: "c-1002",
-    });
-
-    expect(nestedReply.parentId).toBe("c-1001");
-  });
-
-  it("throws 400 when attempting to block self", async () => {
-    const mockSvc = new MockInteractionService();
-
-    await expect(mockSvc.blockUser("u-current")).rejects.toBeInstanceOf(
-      MockInteractionHttpError,
-    );
   });
 });

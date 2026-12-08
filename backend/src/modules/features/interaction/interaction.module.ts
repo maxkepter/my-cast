@@ -16,6 +16,7 @@ import { USER_BLOCK_QUERY_CONTRACT } from './contracts/user-block-query.contract
 import { VideoModule } from '../video/video.module';
 import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
+import { ChannelModule } from '../channel/channel.module';
 import { CacheModule } from '../../core/cache/cache.module';
 import { MessagingModule } from '../../core/messaging';
 import { INTERACTION_MESSAGING_TOPOLOGY } from './infra/messaging/interaction-messaging.topology';
@@ -43,6 +44,7 @@ import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
     forwardRef(() => VideoModule),
     AuthModule,
     UserModule,
+    ChannelModule,
     CacheModule,
     MessagingModule.forFeature(INTERACTION_MESSAGING_TOPOLOGY),
   ],

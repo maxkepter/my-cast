@@ -1,15 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api-client";
 import {
   ChannelService,
   channelService,
   getChannelErrorMessage,
 } from "./channel.service";
-import {
-  MockChannelHttpError,
-  MockChannelService,
-  mockChannels,
-} from "./channel.mock";
 import {
   ChannelDetailRes,
   FollowStatusRes,
@@ -24,6 +19,38 @@ vi.mock("@/lib/api-client", () => ({
     delete: vi.fn(),
   },
 }));
+
+const sampleChannel: ChannelDetailRes = {
+  channelId: "ch-1001",
+  ownerId: "u-owner-1",
+  name: "MyCast Studio",
+  handle: "@mycaststudio",
+  bio: "Official MyCast engineering channel",
+  avatarUrl: "",
+  bannerUrl: "",
+  stats: {
+    followersCount: 12500,
+    videosCount: 48,
+    totalViews: 500000,
+  },
+  isFollowedByViewer: false,
+};
+
+const sampleOtherChannel: ChannelDetailRes = {
+  channelId: "ch-1002",
+  ownerId: "u-creator-1",
+  name: "Tech Architecture Lab",
+  handle: "@techarchlab",
+  bio: "Deep dive into NestJS and Next.js",
+  avatarUrl: "",
+  bannerUrl: "",
+  stats: {
+    followersCount: 8420,
+    videosCount: 42,
+    totalViews: 210000,
+  },
+  isFollowedByViewer: true,
+};
 
 describe("getChannelErrorMessage", () => {
   it("handles 400 with backend string, array, and fallback", () => {
@@ -88,20 +115,10 @@ describe("getChannelErrorMessage", () => {
 
 describe("ChannelService", () => {
   let service: ChannelService;
-  const originalEnv = process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL;
     service = new ChannelService();
-  });
-
-  afterEach(() => {
-    if (originalEnv !== undefined) {
-      process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL = originalEnv;
-    } else {
-      delete process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL;
-    }
   });
 
   it("exports a singleton channelService instance", () => {
@@ -109,13 +126,12 @@ describe("ChannelService", () => {
   });
 
   it("fetches own channel via GET /channels/me", async () => {
-    const myChannel: ChannelDetailRes = mockChannels[0];
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: myChannel });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: sampleChannel });
 
     const result = await service.getMyChannel();
 
     expect(apiClient.get).toHaveBeenCalledWith("/channels/me");
-    expect(result).toEqual(myChannel);
+    expect(result).toEqual(sampleChannel);
   });
 
   it("fetches subscribed channels via GET /channels/subscriptions", async () => {
@@ -140,18 +156,19 @@ describe("ChannelService", () => {
   });
 
   it("fetches channel by handle or id via GET /channels/:identifier", async () => {
-    const target = mockChannels[1];
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: target });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: sampleOtherChannel,
+    });
 
     const result = await service.getChannel("@techarchlab");
 
     expect(apiClient.get).toHaveBeenCalledWith("/channels/%40techarchlab");
-    expect(result).toEqual(target);
+    expect(result).toEqual(sampleOtherChannel);
   });
 
   it("updates channel via PATCH /channels/:channelId", async () => {
     const updated: ChannelDetailRes = {
-      ...mockChannels[0],
+      ...sampleChannel,
       name: "MyCast Updated",
       bio: "Updated bio",
     };
@@ -207,70 +224,5 @@ describe("ChannelService", () => {
     vi.mocked(apiClient.get).mockRejectedValueOnce(apiError);
 
     await expect(service.getChannel("@unknown")).rejects.toEqual(apiError);
-  });
-
-  it("delegates to mockChannelService when NEXT_PUBLIC_USE_MOCK_CHANNEL is true", async () => {
-    process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL = "true";
-
-    const result = await service.getMyChannel();
-
-    expect(apiClient.get).not.toHaveBeenCalled();
-    expect(result.channelId).toBe("ch-1001");
-  });
-});
-
-describe("MockChannelService", () => {
-  let mockService: MockChannelService;
-
-  beforeEach(() => {
-    mockService = new MockChannelService();
-  });
-
-  it("gets channel by handle case-insensitively and throws 404 when missing", async () => {
-    const found = await mockService.getChannel("@TechArchLab");
-    expect(found.channelId).toBe("ch-1002");
-
-    await expect(mockService.getChannel("@missing")).rejects.toBeInstanceOf(
-      MockChannelHttpError,
-    );
-  });
-
-  it("updates own channel and rejects updating someone else's channel", async () => {
-    const updated = await mockService.updateChannel("ch-1001", {
-      name: "Renamed Studio",
-      socialLinks: { website: "https://studio.mycast.dev" },
-    });
-
-    expect(updated.name).toBe("Renamed Studio");
-    expect(updated.socialLinks?.website).toBe("https://studio.mycast.dev");
-
-    await expect(
-      mockService.updateChannel("ch-1002", { name: "Hijack" }),
-    ).rejects.toMatchObject({
-      response: { status: 403 },
-    });
-  });
-
-  it("follows and unfollows channels statefully and prevents self-follow", async () => {
-    await expect(mockService.followChannel("ch-1001")).rejects.toMatchObject({
-      response: { status: 400 },
-    });
-
-    const followed = await mockService.followChannel("ch-1003");
-    expect(followed).toEqual({
-      channelId: "ch-1003",
-      isFollowing: true,
-      followersCount: 3151,
-    });
-
-    const subsAfterFollow = await mockService.getSubscriptions();
-    expect(subsAfterFollow.some((s) => s.channelId === "ch-1003")).toBe(true);
-
-    const unfollowed = await mockService.unfollowChannel("ch-1003");
-    expect(unfollowed).toEqual({
-      channelId: "ch-1003",
-      isFollowing: false,
-      followersCount: 3150,
-    });
   });
 });

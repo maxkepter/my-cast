@@ -63,6 +63,16 @@ export interface StoryboardCue {
   h: number;
 }
 
+export interface WatchVideoChannelRes {
+  channelId: string;
+  ownerId: string;
+  name: string;
+  handle: string;
+  avatarUrl: string;
+  followersCount: number;
+  isFollowedByViewer: boolean;
+}
+
 export interface WatchVideoRes extends VideoRes {
   videoFile: string;
   storyboardVttUrl?: string;
@@ -74,4 +84,19 @@ export interface WatchVideoRes extends VideoRes {
   visibility?: VideoVisibility;
   allowComments?: boolean;
   scheduledAt?: string | null;
+  channel?: WatchVideoChannelRes;
+}
+
+export interface LikedVideoItemRes extends VideoRes {
+  duration?: number | null;
+  likedAt?: string;
+  channel?: WatchVideoChannelRes;
+}
+
+export interface PaginatedLikedVideosRes {
+  data: LikedVideoItemRes[];
+  total: number;
+  page: number;
+  size: number;
+  hasMore: boolean;
 }

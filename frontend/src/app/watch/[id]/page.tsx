@@ -99,14 +99,34 @@ function WatchVideoContent() {
         if (!isMounted) return;
         setVideo(watched);
 
-        try {
-          const channelInfo = await channelService.getChannel(watched.authorId);
-          if (!isMounted) return;
-          setChannel(channelInfo);
-          setFollowersCount(channelInfo.stats.followersCount);
-        } catch {
-          if (!isMounted) return;
-          setChannel(null);
+        if (watched.channel) {
+          setChannel({
+            channelId: watched.channel.channelId,
+            ownerId: watched.channel.ownerId,
+            name: watched.channel.name,
+            handle: watched.channel.handle,
+            bio: "",
+            avatarUrl: watched.channel.avatarUrl,
+            bannerUrl: "",
+            stats: {
+              followersCount: watched.channel.followersCount,
+              videosCount: 0,
+            },
+            isFollowedByViewer: watched.channel.isFollowedByViewer,
+          });
+          setFollowersCount(watched.channel.followersCount);
+        } else {
+          try {
+            const channelInfo = await channelService.getChannel(
+              watched.authorId,
+            );
+            if (!isMounted) return;
+            setChannel(channelInfo);
+            setFollowersCount(channelInfo.stats.followersCount);
+          } catch {
+            if (!isMounted) return;
+            setChannel(null);
+          }
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -239,9 +259,6 @@ function WatchVideoContent() {
               {loading ? (
                 <div className="rounded-2xl border border-[#525252] bg-[#2d2d2d] aspect-video flex flex-col items-center justify-center gap-3">
                   <Loader2 className="w-8 h-8 text-[#9bf73c] animate-spin" />
-                  <span className="text-xs text-[#d4d4d4]">
-                    Đang tải luồng phát HLS...
-                  </span>
                 </div>
               ) : errorState || !video ? (
                 <div className="rounded-2xl border border-[#525252] bg-[#2d2d2d] p-8 sm:p-12 text-center space-y-4">
@@ -349,9 +366,21 @@ function WatchVideoContent() {
                                 channel.isFollowedByViewer,
                               )}
                               initialFollowersCount={followersCount}
-                              onFollowChange={(status: FollowStatusRes) =>
-                                setFollowersCount(status.followersCount)
-                              }
+                              onFollowChange={(status: FollowStatusRes) => {
+                                setFollowersCount(status.followersCount);
+                                setChannel((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        isFollowedByViewer: status.isFollowing,
+                                        stats: {
+                                          ...prev.stats,
+                                          followersCount: status.followersCount,
+                                        },
+                                      }
+                                    : prev,
+                                );
+                              }}
                               className="ml-2"
                             />
                           )}

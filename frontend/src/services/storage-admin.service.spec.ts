@@ -8,11 +8,6 @@ import {
   toQuotaBytes,
 } from "./storage-admin.service";
 import {
-  MockStorageAdminService,
-  mockStorageAdminService,
-  mockStorageNodes,
-} from "./storage-admin.mock";
-import {
   CreateStorageNodeInput,
   StorageNode,
   StorageNodeHealthRes,
@@ -28,6 +23,21 @@ vi.mock("@/lib/api-client", () => ({
     delete: vi.fn(),
   },
 }));
+
+const sampleStorageNodes: StorageNode[] = [
+  {
+    nodeId: "minio-primary",
+    name: "MinIO Primary",
+    endpoint: "http://localhost:9000",
+    region: "us-east-1",
+    bucket: "mycast-media",
+    quotaBytes: 107374182400,
+    usedBytes: 34359738368,
+    isActive: true,
+    isHealthy: true,
+    createdAt: "2026-03-24T00:00:00.000Z",
+  },
+];
 
 describe("Storage Admin Helpers", () => {
   describe("formatBytes", () => {
@@ -49,7 +59,7 @@ describe("Storage Admin Helpers", () => {
       expect(formatBytes(1099511627776)).toBe("1 TB");
     });
 
-    it("formats mock node sizes matching plan", () => {
+    it("formats typical storage node sizes", () => {
       expect(formatBytes(107374182400)).toBe("100 GB");
       expect(formatBytes(34359738368)).toBe("32 GB");
       expect(formatBytes(536870912000)).toBe("500 GB");
@@ -170,8 +180,8 @@ describe("StorageAdminService (API Client)", () => {
 
   it("calls GET /admin/storage-nodes with query params in list()", async () => {
     const mockRes: StorageNodeListRes = {
-      totalNodes: 3,
-      nodes: mockStorageNodes,
+      totalNodes: 1,
+      nodes: sampleStorageNodes,
     };
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: mockRes });
 
@@ -223,7 +233,7 @@ describe("StorageAdminService (API Client)", () => {
       isActive: false,
     };
     const updatedNode: StorageNode = {
-      ...mockStorageNodes[0],
+      ...sampleStorageNodes[0],
       quotaBytes: 214748364800,
       isActive: false,
     };
@@ -266,99 +276,10 @@ describe("StorageAdminService (API Client)", () => {
     );
     expect(result).toEqual(mockHealth);
   });
-});
 
-describe("MockStorageAdminService", () => {
-  let mockService: MockStorageAdminService;
+  it("propagates network errors without mock fallback", async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce(new Error("ECONNREFUSED"));
 
-  beforeEach(() => {
-    mockService = new MockStorageAdminService();
-    mockStorageAdminService.reset();
-  });
-
-  it("exports singleton mockStorageAdminService", async () => {
-    expect(mockStorageAdminService).toBeInstanceOf(MockStorageAdminService);
-    const res = await mockStorageAdminService.list();
-    expect(res.totalNodes).toBe(3);
-  });
-
-  it("initializes with mockStorageNodes", async () => {
-    const res = await mockService.list();
-    expect(res.totalNodes).toBe(3);
-    expect(res.nodes).toHaveLength(3);
-  });
-
-  it("filters nodes by health status and search query", async () => {
-    const healthyRes = await mockService.list({ status: "healthy" });
-    expect(healthyRes.nodes.every((n) => n.isHealthy)).toBe(true);
-
-    const unhealthyRes = await mockService.list({ status: "unhealthy" });
-    expect(unhealthyRes.nodes.every((n) => !n.isHealthy)).toBe(true);
-    expect(unhealthyRes.nodes[0].nodeId).toBe("edge-tokyo");
-
-    const searchRes = await mockService.list({ search: "wasabi" });
-    expect(searchRes.nodes).toHaveLength(1);
-    expect(searchRes.nodes[0].nodeId).toBe("edge-tokyo");
-  });
-
-  it("creates new node and prevents duplicate id", async () => {
-    const input: CreateStorageNodeInput = {
-      id: "new-mock-node",
-      name: "New Mock Node",
-      endpoint: "http://localhost:9000",
-      region: "us-east-1",
-      bucket: "mock-bucket",
-      forcePathStyle: true,
-      accessKeyId: "key",
-      secretAccessKey: "sec",
-      quotaBytes: 107374182400,
-      isActive: true,
-    };
-
-    const created = await mockService.create(input);
-    expect(created.nodeId).toBe("new-mock-node");
-
-    await expect(mockService.create(input)).rejects.toThrow();
-  });
-
-  it("updates an existing node", async () => {
-    const updated = await mockService.update("minio-primary", {
-      isActive: false,
-      quotaBytes: 200000000000,
-    });
-    expect(updated.isActive).toBe(false);
-    expect(updated.quotaBytes).toBe(200000000000);
-  });
-
-  it("refuses deletion when node has data", async () => {
-    await expect(mockService.remove("minio-primary")).rejects.toThrow();
-  });
-
-  it("allows deletion when node has 0 used bytes", async () => {
-    const input: CreateStorageNodeInput = {
-      id: "empty-node",
-      name: "Empty Node",
-      endpoint: "http://localhost:9000",
-      region: "us-east-1",
-      bucket: "empty-bucket",
-      forcePathStyle: true,
-      accessKeyId: "key",
-      secretAccessKey: "sec",
-      quotaBytes: 107374182400,
-      isActive: true,
-    };
-    await mockService.create(input);
-
-    await expect(mockService.remove("empty-node")).resolves.toBeUndefined();
-    const res = await mockService.list({ search: "empty-node" });
-    expect(res.nodes).toHaveLength(0);
-  });
-
-  it("performs healthCheck and updates node status", async () => {
-    const health = await mockService.healthCheck("edge-tokyo");
-    expect(health.isHealthy).toBe(true);
-
-    const res = await mockService.list({ search: "edge-tokyo" });
-    expect(res.nodes[0].isHealthy).toBe(true);
+    await expect(storageAdminService.list()).rejects.toThrow("ECONNREFUSED");
   });
 });

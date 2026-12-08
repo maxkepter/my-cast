@@ -9,11 +9,6 @@ import {
   ReportSubmissionRes,
   UpdateCommentReq,
 } from "@/types/interaction";
-import { mockInteractionService } from "./interaction.mock";
-
-export const isMockInteractionEnabled = (): boolean => {
-  return process.env.NEXT_PUBLIC_USE_MOCK_INTERACTION === "true";
-};
 
 interface HttpErrorShape {
   response?: {
@@ -93,15 +88,6 @@ export class InteractionService implements InteractionServiceContract {
     page = 1,
     limit = 20,
   ): Promise<CommentItemRes[]> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.viewComments(
-        videoId,
-        parentId,
-        page,
-        limit,
-      );
-    }
-
     const params: Record<string, string | number> = { page, limit };
     if (parentId) {
       params.parentId = parentId;
@@ -115,10 +101,6 @@ export class InteractionService implements InteractionServiceContract {
   }
 
   async createComment(req: CreateCommentReq): Promise<CommentItemRes> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.createComment(req);
-    }
-
     const response = await apiClient.post<CommentItemRes>("/api/comments", req);
     return response.data;
   }
@@ -127,10 +109,6 @@ export class InteractionService implements InteractionServiceContract {
     commentId: string,
     req: UpdateCommentReq,
   ): Promise<CommentItemRes> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.updateComment(commentId, req);
-    }
-
     const response = await apiClient.patch<CommentItemRes>(
       `/api/comments/${commentId}`,
       req,
@@ -139,18 +117,10 @@ export class InteractionService implements InteractionServiceContract {
   }
 
   async deleteComment(commentId: string): Promise<void> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.deleteComment(commentId);
-    }
-
     await apiClient.delete(`/api/comments/${commentId}`);
   }
 
   async submitReport(req: CreateReportReq): Promise<ReportSubmissionRes> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.submitReport(req);
-    }
-
     const response = await apiClient.post<ReportSubmissionRes>(
       "/api/reports",
       req,
@@ -159,10 +129,6 @@ export class InteractionService implements InteractionServiceContract {
   }
 
   async blockUser(targetUserId: string): Promise<BlockStatusRes> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.blockUser(targetUserId);
-    }
-
     const body: BlockUserReq = { targetUserId };
     const response = await apiClient.post<BlockStatusRes>(
       "/api/users/blocks",
@@ -172,10 +138,6 @@ export class InteractionService implements InteractionServiceContract {
   }
 
   async unblockUser(targetUserId: string): Promise<BlockStatusRes> {
-    if (isMockInteractionEnabled()) {
-      return mockInteractionService.unblockUser(targetUserId);
-    }
-
     const response = await apiClient.delete<BlockStatusRes>(
       `/api/users/blocks/${targetUserId}`,
     );

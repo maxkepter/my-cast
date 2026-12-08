@@ -1,17 +1,55 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RotateCcw, ThumbsUp } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { channelService } from "@/services/channel.service";
+import { SubscribedChannelRes } from "@/types/channel";
 
 interface YtSidebarProps {
   collapsed?: boolean;
 }
 
+function getChannelInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "MC";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function YtSidebar({ collapsed = false }: YtSidebarProps) {
   const pathname = usePathname();
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const [subscriptions, setSubscriptions] = useState<SubscribedChannelRes[]>([]);
+  const [subsLoading, setSubsLoading] = useState(false);
+  const [subsError, setSubsError] = useState(false);
+
+  const loadSubscriptions = useCallback(async () => {
+    if (!isAuthenticated) {
+      setSubscriptions([]);
+      setSubsError(false);
+      return;
+    }
+    setSubsLoading(true);
+    setSubsError(false);
+    try {
+      const data = await channelService.getSubscriptions();
+      setSubscriptions(Array.isArray(data) ? data : []);
+    } catch {
+      setSubsError(true);
+    } finally {
+      setSubsLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadSubscriptions();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSubscriptions]);
 
   if (collapsed) {
     return (
@@ -43,7 +81,7 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
 
         <Link
           href="/subscriptions"
-          className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors relative ${
+          className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors ${
             pathname === "/subscriptions"
               ? "text-[#9bf73c] bg-[#222222] font-bold"
               : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
@@ -64,7 +102,6 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             />
           </svg>
           <span>Đăng ký</span>
-          <span className="absolute top-2 right-3 w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
         </Link>
 
         <Link
@@ -115,6 +152,19 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             />
           </svg>
           <span>Playlist</span>
+        </Link>
+
+        <Link
+          href={isAuthenticated ? "/liked" : "/login"}
+          className={`flex flex-col items-center gap-1.5 p-2 rounded-xl text-[10px] w-14 transition-colors ${
+            pathname === "/liked"
+              ? "text-[#9bf73c] bg-[#222222] font-bold"
+              : "text-[#8a8a8a] hover:text-[#ececec] hover:bg-[#1f1f1f]"
+          }`}
+          title="Video đã thích"
+        >
+          <ThumbsUp className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>Đã thích</span>
         </Link>
       </aside>
     );
@@ -170,7 +220,6 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
             />
           </svg>
           <span>Kênh đăng ký</span>
-          <span className="ml-auto w-2 h-2 rounded-full bg-[#9bf73c]"></span>
         </Link>
       </div>
 
@@ -232,9 +281,7 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         </Link>
 
         <Link
-          href={
-            isAuthenticated ? `/channel/${user?.username || "me"}` : "/login"
-          }
+          href={isAuthenticated ? "/channel/me" : "/login"}
           className={`flex items-center gap-4 px-3 py-2 rounded-xl transition-colors ${
             pathname?.startsWith("/channel")
               ? "bg-[#222222] text-[#9bf73c]"
@@ -306,11 +353,23 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
         </Link>
 
         <Link
+          href={isAuthenticated ? "/liked" : "/login"}
+          className={`flex items-center gap-4 px-3 py-2 rounded-xl transition-colors ${
+            pathname === "/liked"
+              ? "bg-[#222222] text-[#9bf73c]"
+              : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec]"
+          }`}
+        >
+          <ThumbsUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Video đã thích</span>
+        </Link>
+
+        <Link
           href="/library#discussions"
           className="flex items-center gap-4 px-3 py-2 rounded-xl text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#ececec] transition-colors"
         >
           <svg
-            className="w-4 h-4 shrink-0 text-[#9bf73c]"
+            className="w-4 h-4 shrink-0"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -330,46 +389,76 @@ export function YtSidebar({ collapsed = false }: YtSidebarProps) {
 
       {/* SECTION 3: Kênh đã đăng ký */}
       <div className="space-y-2">
-        <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#717171]">
-          Kênh Đăng Ký
-        </span>
+        <div className="flex items-center justify-between px-3">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#717171]">
+            Kênh Đăng Ký
+          </span>
+          {isAuthenticated && subscriptions.length > 0 && (
+            <Link
+              href="/subscriptions"
+              className="text-[11px] font-medium text-[#8a8a8a] hover:text-[#9bf73c] transition-colors"
+            >
+              Xem tất cả
+            </Link>
+          )}
+        </div>
+
         <div className="space-y-0.5 text-xs">
-          <Link
-            href="/channel/tranhoangminh"
-            className="flex items-center gap-3 px-3 py-1.5 rounded-xl hover:bg-[#1f1f1f] transition-colors group"
-          >
-            <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#9bf73c] shrink-0">
-              TM
+          {!isAuthenticated ? (
+            <p className="px-3 py-1.5 text-[11px] text-[#717171]">
+              Đăng nhập để xem kênh đã đăng ký.
+            </p>
+          ) : subsLoading ? (
+            <div className="space-y-1.5 px-3 py-1" aria-label="Đang tải kênh đăng ký">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="flex items-center gap-3 py-1">
+                  <div className="w-6 h-6 rounded-full bg-[#2d2d2d] animate-pulse shrink-0" />
+                  <div className="h-3 flex-1 rounded bg-[#2d2d2d] animate-pulse" />
+                </div>
+              ))}
             </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
-              Trần Hoàng Minh
-            </span>
-            <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#9bf73c]"></span>
-          </Link>
-
-          <Link
-            href="/channel/mycasttech"
-            className="flex items-center gap-3 px-3 py-1.5 rounded-xl hover:bg-[#1f1f1f] transition-colors group"
-          >
-            <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#3cc8f7] shrink-0">
-              MC
+          ) : subsError ? (
+            <div className="px-3 py-1.5 space-y-1.5">
+              <p className="text-[11px] text-[#8a8a8a]">
+                Không tải được kênh đăng ký.
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadSubscriptions()}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9bf73c] hover:underline"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Thử lại
+              </button>
             </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
-              MyCast Tech
-            </span>
-          </Link>
-
-          <Link
-            href="/channel/studiodesign"
-            className="flex items-center gap-3 px-3 py-1.5 rounded-xl hover:bg-[#1f1f1f] transition-colors group"
-          >
-            <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#f7c93c] shrink-0">
-              SD
-            </div>
-            <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
-              Studio Design Lab
-            </span>
-          </Link>
+          ) : subscriptions.length === 0 ? (
+            <p className="px-3 py-1.5 text-[11px] text-[#717171]">
+              Bạn chưa đăng ký kênh nào.
+            </p>
+          ) : (
+            subscriptions.slice(0, 8).map((sub) => (
+              <Link
+                key={sub.channelId}
+                href={`/channel/${encodeURIComponent(sub.handle)}`}
+                className="flex items-center gap-3 px-3 py-1.5 rounded-xl hover:bg-[#1f1f1f] transition-colors group"
+              >
+                {sub.avatarUrl ? (
+                  <img
+                    src={sub.avatarUrl}
+                    alt={sub.name}
+                    className="w-6 h-6 rounded-full object-cover border border-[#333] shrink-0"
+                  />
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-[#222] border border-[#333] flex items-center justify-center font-bold text-[10px] text-[#9bf73c] shrink-0">
+                    {getChannelInitials(sub.name)}
+                  </div>
+                )}
+                <span className="truncate text-[#d4d4d4] group-hover:text-[#ececec]">
+                  {sub.name}
+                </span>
+              </Link>
+            ))
+          )}
         </div>
       </div>
 

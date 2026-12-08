@@ -1,36 +1,167 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
+import {
+  SearchAutocomplete,
+  getRecentSearches,
+  removeRecentSearch,
+  saveRecentSearch,
+} from "@/components/search/search-autocomplete";
+import { searchService } from "@/services/search.service";
+import { SearchSuggestionItem } from "@/types/search";
 
 interface YtNavbarProps {
   onToggleSidebar?: () => void;
   onSearch?: (query: string) => void;
+  initialQuery?: string;
 }
 
-export function YtNavbar({ onToggleSidebar, onSearch }: YtNavbarProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+export function YtNavbar({
+  onToggleSidebar,
+  onSearch,
+  initialQuery = "",
+}: YtNavbarProps) {
+  const router = useRouter();
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const { user, isAuthenticated, isLoading, logout } = useAuth();
 
-  // Đóng dropdown menu người dùng khi click ra ngoài
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setSearchQuery(initialQuery);
+  }
+
+  // Đóng dropdown menu người dùng & dropdown tìm kiếm khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
+      }
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setIsSearchOpen(false);
+        setActiveIndex(-1);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Debounce fetch gợi ý tìm kiếm khi người dùng gõ từ khóa
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = window.setTimeout(async () => {
+      setSuggestionsLoading(true);
+      try {
+        const res = await searchService.getSuggestions(
+          trimmed,
+          8,
+          controller.signal,
+        );
+        if (!controller.signal.aborted) {
+          setSuggestions(res.suggestions ?? []);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setSuggestions([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSuggestionsLoading(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  const executeSearch = useCallback(
+    (rawQuery: string) => {
+      const trimmed = rawQuery.trim();
+      if (!trimmed) return;
+      setRecentSearches(saveRecentSearch(trimmed));
+      setSearchQuery(trimmed);
+      setIsSearchOpen(false);
+      setActiveIndex(-1);
+      if (onSearch) {
+        onSearch(trimmed);
+      } else {
+        router.push(`/results?search_query=${encodeURIComponent(trimmed)}`);
+      }
+    },
+    [onSearch, router],
+  );
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (onSearch && searchQuery.trim()) {
-      onSearch(searchQuery.trim());
+    executeSearch(searchQuery);
+  };
+
+  const handleSelectSuggestion = (item: SearchSuggestionItem) => {
+    setRecentSearches(saveRecentSearch(item.text));
+    setSearchQuery(item.text);
+    setIsSearchOpen(false);
+    setActiveIndex(-1);
+    router.push(item.targetHref);
+  };
+
+  const handleRemoveRecent = (queryToRemove: string) => {
+    setRecentSearches(removeRecentSearch(queryToRemove));
+    setActiveIndex(-1);
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const isRecentMode = searchQuery.trim().length === 0;
+    const itemCount = isRecentMode ? recentSearches.length : suggestions.length;
+
+    if (e.key === "Escape") {
+      setIsSearchOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+
+    if (!isSearchOpen || itemCount === 0) {
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % itemCount);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? itemCount - 1 : prev - 1));
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      if (isRecentMode) {
+        const selected = recentSearches[activeIndex];
+        if (selected) executeSearch(selected);
+      } else {
+        const selected = suggestions[activeIndex];
+        if (selected) handleSelectSuggestion(selected);
+      }
     }
   };
 
@@ -82,60 +213,97 @@ export function YtNavbar({ onToggleSidebar, onSearch }: YtNavbarProps) {
 
       {/* KHỐI GIỮA: Thanh tìm kiếm chuẩn phong cách YouTube */}
       <div className="flex-1 max-w-2xl mx-auto flex items-center justify-center gap-2">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-1 items-center max-w-xl"
-        >
-          <div className="relative flex-1 flex items-center">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm kiếm video, podcast, livestream..."
-              className="w-full h-10 pl-4 pr-10 rounded-l-full bg-[#141414] border border-[#3d3d3d] focus:border-[#9bf73c] text-sm text-[#ececec] placeholder-[#8a8a8a] focus:outline-none transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 text-[#8a8a8a] hover:text-[#ececec]"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="h-10 px-5 rounded-r-full bg-[#2d2d2d] border border-l-0 border-[#3d3d3d] hover:bg-[#3d3d3d] text-[#d4d4d4] hover:text-[#ececec] flex items-center justify-center transition-colors"
-            title="Tìm kiếm"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        <div ref={searchContainerRef} className="relative flex-1 max-w-xl">
+          <form onSubmit={handleSearchSubmit} className="flex items-center">
+            <div className="relative flex-1 flex items-center">
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => {
+                  setRecentSearches(getRecentSearches());
+                  setIsSearchOpen(true);
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchQuery(val);
+                  if (!val.trim()) {
+                    setSuggestions([]);
+                    setSuggestionsLoading(false);
+                  }
+                  setIsSearchOpen(true);
+                  setActiveIndex(-1);
+                }}
+                onKeyDown={handleInputKeyDown}
+                placeholder="Tìm kiếm video, podcast, livestream..."
+                role="combobox"
+                aria-label="Tìm kiếm"
+                aria-expanded={isSearchOpen}
+                aria-autocomplete="list"
+                className="w-full h-10 pl-4 pr-10 rounded-l-full bg-[#141414] border border-[#3d3d3d] focus:border-[#9bf73c] text-sm text-[#ececec] placeholder-[#8a8a8a] focus:outline-none transition-colors"
               />
-            </svg>
-          </button>
-        </form>
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSuggestions([]);
+                    setActiveIndex(-1);
+                    setRecentSearches(getRecentSearches());
+                    setIsSearchOpen(true);
+                  }}
+                  className="absolute right-3 text-[#8a8a8a] hover:text-[#ececec]"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="h-10 px-5 rounded-r-full bg-[#2d2d2d] border border-l-0 border-[#3d3d3d] hover:bg-[#3d3d3d] text-[#d4d4d4] hover:text-[#ececec] flex items-center justify-center transition-colors"
+              title="Tìm kiếm"
+              aria-label="Tìm kiếm"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+            </button>
+          </form>
+
+          <SearchAutocomplete
+            query={searchQuery}
+            isOpen={isSearchOpen}
+            recentSearches={recentSearches}
+            suggestions={suggestions}
+            isLoading={suggestionsLoading}
+            activeIndex={activeIndex}
+            onSelectRecent={(q) => executeSearch(q)}
+            onRemoveRecent={handleRemoveRecent}
+            onSelectSuggestion={handleSelectSuggestion}
+          />
+        </div>
 
         {/* Nút tìm kiếm bằng giọng nói */}
         <button
@@ -181,30 +349,6 @@ export function YtNavbar({ onToggleSidebar, onSearch }: YtNavbarProps) {
           </svg>
           <span>Tạo</span>
         </Link>
-
-        {/* Chuông thông báo */}
-        <button
-          type="button"
-          className="relative p-2 rounded-full hover:bg-[#2d2d2d] text-[#ececec] transition-colors"
-          title="Thông báo"
-        >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-            />
-          </svg>
-          <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff5c5c] text-[9px] font-bold text-white">
-            3
-          </span>
-        </button>
 
         {/* Trạng thái xác thực */}
         {isLoading ? (

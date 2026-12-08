@@ -2,56 +2,78 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { videoService } from "@/services/video.service";
+import { AlertCircle, RotateCcw } from "lucide-react";
+import { extractVideoErrorMessage, videoService } from "@/services/video.service";
 import { WatchVideoItem } from "@/types/history";
 import { WatchHistoryItem } from "@/components/history/watch-history-item";
 
 export default function WatchHistoryPage() {
   const [historyItems, setHistoryItems] = useState<WatchVideoItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [clearing, setClearing] = useState(false);
   const [showConfirmClear, setShowConfirmClear] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
 
-    videoService
-      .getWatchHistory(1, 30)
-      .then((res) => {
+    const loadHistory = async () => {
+      setLoading(true);
+      setErrorMessage(null);
+      try {
+        const res = await videoService.getWatchHistory(1, 30);
         if (!isMounted) return;
-        setHistoryItems(res.data);
-      })
-      .catch((err) => {
-        console.error("Failed to load watch history:", err);
-      })
-      .finally(() => {
+        setHistoryItems(Array.isArray(res.data) ? res.data : []);
+      } catch (err: unknown) {
+        if (!isMounted) return;
+        setErrorMessage(
+          extractVideoErrorMessage(err, "Không thể tải lịch sử xem video."),
+        );
+      } finally {
         if (isMounted) setLoading(false);
-      });
+      }
+    };
+
+    void loadHistory();
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadNonce]);
 
   const handleRemoveItem = async (videoId: string) => {
+    setErrorMessage(null);
     try {
       await videoService.removeFromWatchHistory(videoId);
       setHistoryItems((prev) =>
         prev.filter((item) => item.videoId !== videoId),
       );
-    } catch (err) {
-      console.error("Failed to remove item from history:", err);
+    } catch (err: unknown) {
+      setErrorMessage(
+        extractVideoErrorMessage(
+          err,
+          "Không thể xóa video khỏi lịch sử xem.",
+        ),
+      );
     }
   };
 
   const handleClearAll = async () => {
     setClearing(true);
+    setErrorMessage(null);
     try {
       await videoService.clearWatchHistory();
       setHistoryItems([]);
       setShowConfirmClear(false);
-    } catch (err) {
-      console.error("Failed to clear watch history:", err);
+    } catch (err: unknown) {
+      setErrorMessage(
+        extractVideoErrorMessage(
+          err,
+          "Không thể xóa toàn bộ lịch sử xem.",
+        ),
+      );
+      setShowConfirmClear(false);
     } finally {
       setClearing(false);
     }
@@ -133,6 +155,27 @@ export default function WatchHistoryPage() {
           </div>
         </div>
 
+        {/* Error Banner */}
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#ff5c5c]/40 bg-[#2d2d2d] px-4 py-3"
+          >
+            <div className="flex items-center gap-2.5 text-xs text-[#ececec]">
+              <AlertCircle className="w-4 h-4 text-[#ff5c5c] shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        )}
+
         {/* History List */}
         {loading ? (
           <div className="space-y-4">
@@ -143,7 +186,7 @@ export default function WatchHistoryPage() {
               />
             ))}
           </div>
-        ) : historyItems.length === 0 ? (
+        ) : historyItems.length === 0 && !errorMessage ? (
           <div className="py-20 text-center bg-[#2d2d2d] border border-[#3d3d3d] rounded-2xl p-8 space-y-4 max-w-lg mx-auto">
             <div className="w-16 h-16 rounded-full bg-[#1c1c1c] text-[#9bf73c] flex items-center justify-center mx-auto border border-[#3d3d3d]">
               <svg

@@ -139,6 +139,16 @@ export class VideoStatusEventDto {
   updatedAt?: string;
 }
 
+export class WatchVideoChannelRes {
+  channelId!: string;
+  ownerId!: string;
+  name!: string;
+  handle!: string;
+  avatarUrl!: string;
+  followersCount!: number;
+  isFollowedByViewer!: boolean;
+}
+
 export interface WatchVideoResExtras {
   storyboardVttUrl?: string | null;
   previewUrl?: string | null;
@@ -150,6 +160,7 @@ export interface WatchVideoResExtras {
   allowComments?: boolean;
   scheduledAt?: Date | null;
   createdAt?: Date;
+  channel?: WatchVideoChannelRes;
 }
 
 export class WatchVideoRes {
@@ -172,6 +183,7 @@ export class WatchVideoRes {
   allowComments?: boolean;
   scheduledAt?: Date | null;
   createdAt?: Date;
+  channel?: WatchVideoChannelRes;
 
   static of(
     videoId: string,
@@ -225,6 +237,9 @@ export class WatchVideoRes {
       }
       if (extras.createdAt !== undefined) {
         res.createdAt = extras.createdAt;
+      }
+      if (extras.channel !== undefined) {
+        res.channel = extras.channel;
       }
     }
     return res;
@@ -318,6 +333,52 @@ export class VideoLikeResDto {
     res.videoId = videoId;
     res.isLiked = isLiked;
     res.totalLikes = totalLikes;
+    return res;
+  }
+}
+
+export class LikedVideoChannelRes {
+  channelId!: string;
+  ownerId!: string;
+  name!: string;
+  handle!: string;
+  avatarUrl!: string;
+}
+
+export class LikedVideoItemRes {
+  videoId!: string;
+  authorId!: string;
+  title!: string;
+  description!: string;
+  thumbnail!: string;
+  views!: number;
+  likesCount!: number;
+  sharesCount!: number;
+  duration?: number | null;
+  createdAt?: Date;
+  likedAt!: Date;
+  channel?: LikedVideoChannelRes;
+}
+
+export class PaginatedLikedVideosRes {
+  data!: LikedVideoItemRes[];
+  total!: number;
+  page!: number;
+  size!: number;
+  hasMore!: boolean;
+
+  static of(
+    data: LikedVideoItemRes[],
+    total: number,
+    page: number,
+    size: number,
+  ): PaginatedLikedVideosRes {
+    const res = new PaginatedLikedVideosRes();
+    res.data = data;
+    res.total = total;
+    res.page = page;
+    res.size = size;
+    res.hasMore = page * size < total;
     return res;
   }
 }

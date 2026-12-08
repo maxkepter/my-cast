@@ -9,6 +9,14 @@ import { CommentDeletedEvent } from '../../domain/events/comment-deleted.event';
 import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
 import { Role } from '../../../auth/contracts/auth.contract';
+import {
+  MockUserQueryContract,
+  UserQueryContract,
+} from '../../../user/contracts/user-query.contract';
+import {
+  ChannelQueryContract,
+  MockChannelQueryContract,
+} from '../../../channel/contracts/channel-query.contract';
 
 describe('CommentService', () => {
   let service: CommentService;
@@ -491,6 +499,127 @@ describe('CommentService', () => {
 
       const res = await service.execute(commentId, authorId);
       expect(res).toBe(true);
+    });
+  });
+
+  describe('author metadata hydration', () => {
+    let hydratedService: CommentService;
+    let userQuery: UserQueryContract;
+    let channelQuery: ChannelQueryContract;
+
+    beforeEach(() => {
+      userQuery = {
+        getUserSummary: vi.fn(MockUserQueryContract.getUserSummary),
+        getUsersByIds: vi.fn(MockUserQueryContract.getUsersByIds),
+      };
+      channelQuery = {
+        ...MockChannelQueryContract,
+        getChannelsByOwnerIds: vi.fn(
+          MockChannelQueryContract.getChannelsByOwnerIds,
+        ),
+      };
+      hydratedService = new CommentService(
+        commentRepo as any,
+        eventStreamService,
+        videoService as any,
+        userBlockService as any,
+        userQuery,
+        channelQuery,
+      );
+    });
+
+    it('batch-hydrates viewComments without N+1 queries and falls back to user avatar when channel avatarUrl is empty', async () => {
+      const c1 = Comment.create('c-1', videoId, authorId, 'First');
+      const c2 = Comment.create('c-2', videoId, otherUserId, 'Second');
+      const c3 = Comment.create('c-3', videoId, authorId, 'Third');
+      commentRepo.find.mockResolvedValue([c1, c2, c3]);
+
+      const result = await hydratedService.viewComments(videoId);
+
+      expect(channelQuery.getChannelsByOwnerIds).toHaveBeenCalledTimes(1);
+      expect(channelQuery.getChannelsByOwnerIds).toHaveBeenCalledWith([
+        authorId,
+        otherUserId,
+      ]);
+      expect(userQuery.getUsersByIds).toHaveBeenCalledTimes(1);
+      expect(userQuery.getUsersByIds).toHaveBeenCalledWith([
+        authorId,
+        otherUserId,
+      ]);
+
+      expect(result).toHaveLength(3);
+      expect(result[0].authorDisplayName).toBe('Sample Channel 1');
+      expect(result[0].authorAvatarUrl).toBe(
+        'https://cdn.example.com/avatar.png',
+      );
+      expect(result[0].authorChannelHandle).toBe('@samplechannel1');
+      expect(result[1].authorDisplayName).toBe('Sample Channel 2');
+      expect(result[1].authorChannelHandle).toBe('@samplechannel2');
+      expect(result[2].authorDisplayName).toBe('Sample Channel 1');
+    });
+
+    it('prefers channel.avatarUrl over user.avatar and falls back to user when channel is absent', async () => {
+      vi.mocked(channelQuery.getChannelsByOwnerIds).mockResolvedValue([
+        {
+          channelId: 'ch-1',
+          ownerId: authorId,
+          name: 'Creator Studio',
+          handle: '@creatorstudio',
+          avatarUrl: 'https://cdn.example.com/channel-avatar.png',
+          isActive: true,
+        },
+      ]);
+      const c1 = Comment.create('c-1', videoId, authorId, 'Has channel');
+      const c2 = Comment.create('c-2', videoId, otherUserId, 'No channel');
+      commentRepo.find.mockResolvedValue([c1, c2]);
+
+      const result = await hydratedService.viewComments(videoId);
+
+      expect(result[0].authorDisplayName).toBe('Creator Studio');
+      expect(result[0].authorAvatarUrl).toBe(
+        'https://cdn.example.com/channel-avatar.png',
+      );
+      expect(result[0].authorChannelHandle).toBe('@creatorstudio');
+
+      expect(result[1].authorDisplayName).toBe('Sample User 2');
+      expect(result[1].authorAvatarUrl).toBe(
+        'https://cdn.example.com/avatar.png',
+      );
+      expect(result[1].authorChannelHandle).toBeNull();
+    });
+
+    it('hydrates author metadata on createComment', async () => {
+      const dto: CreateCommentReqDto = { videoId, content: 'Hydrated create' };
+
+      const result = await hydratedService.createComment(authorId, dto);
+
+      expect(channelQuery.getChannelsByOwnerIds).toHaveBeenCalledWith([
+        authorId,
+      ]);
+      expect(userQuery.getUsersByIds).toHaveBeenCalledWith([authorId]);
+      expect(result.authorDisplayName).toBe('Sample Channel 1');
+      expect(result.authorAvatarUrl).toBe('https://cdn.example.com/avatar.png');
+      expect(result.authorChannelHandle).toBe('@samplechannel1');
+    });
+
+    it('hydrates author metadata on updateComment', async () => {
+      const existing = Comment.create(commentId, videoId, authorId, 'Old');
+      commentRepo.findOne.mockResolvedValue(existing);
+      const dto: UpdateCommentReqDto = { content: 'Updated' };
+
+      const result = await hydratedService.updateComment(
+        commentId,
+        authorId,
+        dto,
+      );
+
+      expect(channelQuery.getChannelsByOwnerIds).toHaveBeenCalledWith([
+        authorId,
+      ]);
+      expect(userQuery.getUsersByIds).toHaveBeenCalledWith([authorId]);
+      expect(result.authorDisplayName).toBe('Sample Channel 1');
+      expect(result.authorAvatarUrl).toBe('https://cdn.example.com/avatar.png');
+      expect(result.authorChannelHandle).toBe('@samplechannel1');
     });
   });
 });

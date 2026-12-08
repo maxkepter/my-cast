@@ -6,9 +6,7 @@ import {
   Film,
   Flame,
   RefreshCw,
-  Search,
   Sparkles,
-  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
@@ -52,7 +50,6 @@ function getFeedSectionMeta(feedMode: HomeFeedMode): {
 export default function HomePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [recommendationData, setRecommendationData] =
     useState<HomeRecommendationRes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,22 +104,6 @@ export default function HomePage() {
     [isAuthenticated, recommendationData],
   );
 
-  const filteredVideos = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return feedItems;
-
-    return feedItems.filter((item) => {
-      const titleMatch = item.title.toLowerCase().includes(query);
-      const channelNameMatch = (item.channel?.name ?? "")
-        .toLowerCase()
-        .includes(query);
-      const channelHandleMatch = (item.channel?.handle ?? "")
-        .toLowerCase()
-        .includes(query);
-      return titleMatch || channelNameMatch || channelHandleMatch;
-    });
-  }, [feedItems, searchQuery]);
-
   const feedMeta = getFeedSectionMeta(
     recommendationData?.feedMode ?? "GUEST_TRENDING_7D",
   );
@@ -132,7 +113,6 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
       <YtNavbar
         onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-        onSearch={(q) => setSearchQuery(q)}
       />
 
       <div className="flex-1 flex overflow-hidden">
@@ -207,64 +187,33 @@ export default function HomePage() {
                         </p>
                       </div>
                     </div>
-
-                    {searchQuery.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery("")}
-                        className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-full bg-[#2d2d2d] hover:bg-[#3d3d3d] border border-[#525252] text-xs font-medium text-[#ececec] transition-colors cursor-pointer"
-                      >
-                        <Search className="w-3.5 h-3.5 text-[#9bf73c]" />
-                        <span>Lọc: &quot;{searchQuery.trim()}&quot;</span>
-                        <X className="w-3.5 h-3.5 text-[#8a8a8a]" />
-                      </button>
-                    )}
                   </div>
 
-                  {filteredVideos.length > 0 ? (
+                  {feedItems.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-                      {filteredVideos.map((video) => (
+                      {feedItems.map((video) => (
                         <YtVideoCard key={video.videoId} video={video} />
                       ))}
                     </div>
                   ) : (
                     <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] text-center py-16 px-6 space-y-3">
                       <div className="w-14 h-14 mx-auto rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center text-[#8a8a8a]">
-                        {searchQuery.trim() ? (
-                          <Search className="w-6 h-6" />
-                        ) : (
-                          <Film className="w-6 h-6" />
-                        )}
+                        <Film className="w-6 h-6" />
                       </div>
                       <h3 className="text-base font-semibold text-[#ececec]">
-                        {searchQuery.trim()
-                          ? "Không tìm thấy video phù hợp"
-                          : "Chưa có video đề xuất"}
+                        Chưa có video đề xuất
                       </h3>
                       <p className="text-xs text-[#8a8a8a]">
-                        {searchQuery.trim()
-                          ? "Hãy thử từ khóa khác hoặc xóa bộ lọc tìm kiếm hiện tại."
-                          : "Hãy khám phá thêm hoặc tải lại trang để cập nhật đề xuất mới."}
+                        Hãy khám phá thêm hoặc tải lại trang để cập nhật đề xuất mới.
                       </p>
-                      {searchQuery.trim() ? (
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery("")}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>Xóa bộ lọc</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setReloadNonce((n) => n + 1)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          <span>Tải lại</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setReloadNonce((n) => n + 1)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Tải lại</span>
+                      </button>
                     </div>
                   )}
                 </section>

@@ -2,15 +2,19 @@ import {
   Controller,
   Get,
   Header,
+  Optional,
   Param,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { Page } from '../../../../../common/dtos/page.dto';
 import { CurrentUser } from '../../../auth/contracts/auth.contract';
 import { PlaybackTokenService } from '../../application/services/playback-token.service';
 import { VideoPlaybackService } from '../../application/services/video-playback.service';
+import { VideoSearchQueryService } from '../../application/services/video-search-query.service';
+import { SearchVideoCandidate } from '../../contracts/video-search.contract';
 import { WatchVideoRes } from '../../dtos/res.dto';
 import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 
@@ -19,7 +23,35 @@ export class VideoPlaybackController {
   constructor(
     private readonly videoPlaybackService: VideoPlaybackService,
     private readonly playbackTokenService: PlaybackTokenService,
+    @Optional()
+    private readonly videoSearchQueryService?: VideoSearchQueryService,
   ) {}
+
+  @Get('author/:authorId')
+  @UseGuards(OptionalJwtGuard)
+  async getAuthorPublicVideos(
+    @Param('authorId') authorId: string,
+    @Query('page') page = '1',
+    @Query('size') size = '20',
+  ): Promise<Page<SearchVideoCandidate>> {
+    const parsedPage = Number.parseInt(page, 10);
+    const parsedSize = Number.parseInt(size, 10);
+    const safePage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+    const safeSize =
+      Number.isFinite(parsedSize) && parsedSize > 0
+        ? Math.min(50, parsedSize)
+        : 20;
+
+    if (!this.videoSearchQueryService) {
+      return Page.of([], 0, { page: safePage, size: safeSize });
+    }
+
+    return this.videoSearchQueryService.getAuthorPublicVideos(
+      authorId,
+      safePage,
+      safeSize,
+    );
+  }
 
   @Get(':videoId/watch')
   @UseGuards(OptionalJwtGuard)

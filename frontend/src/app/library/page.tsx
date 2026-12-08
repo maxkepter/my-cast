@@ -2,12 +2,28 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ListVideo, Loader2, Plus } from "lucide-react";
+import {
+  AlertCircle,
+  Clock,
+  Film,
+  ListVideo,
+  Loader2,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import {
+  formatRelativeTimeVi,
+  formatViewCount,
+} from "@/components/youtube/yt-video-card";
 import { useAuth } from "@/contexts/auth-context";
-import { videoService } from "@/services/video.service";
+import {
+  extractVideoErrorMessage,
+  videoService,
+} from "@/services/video.service";
 import { PlaylistRes } from "@/types/playlist";
+import { WatchVideoItem } from "@/types/history";
 import { PlaylistCard } from "@/components/playlist/playlist-card";
 import { CreatePlaylistDialog } from "@/components/playlist/create-playlist-dialog";
 
@@ -19,6 +35,12 @@ export default function UserLibraryPage() {
   const [playlistsTotal, setPlaylistsTotal] = useState(0);
   const [playlistsLoading, setPlaylistsLoading] = useState(false);
   const [isCreatePlaylistOpen, setIsCreatePlaylistOpen] = useState(false);
+
+  const [historyItems, setHistoryItems] = useState<WatchVideoItem[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyReloadNonce, setHistoryReloadNonce] = useState(0);
 
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
@@ -45,8 +67,40 @@ export default function UserLibraryPage() {
     };
   }, [isLoading, isAuthenticated]);
 
+  useEffect(() => {
+    if (isLoading || !isAuthenticated) return;
+
+    let isMounted = true;
+    const loadHistory = async () => {
+      setHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        const res = await videoService.getWatchHistory(1, 4);
+        if (!isMounted) return;
+        setHistoryItems(Array.isArray(res.data) ? res.data : []);
+        setHistoryTotal(typeof res.total === "number" ? res.total : 0);
+      } catch (err: unknown) {
+        if (!isMounted) return;
+        setHistoryItems([]);
+        setHistoryTotal(0);
+        setHistoryError(
+          extractVideoErrorMessage(err, "Không thể tải lịch sử xem."),
+        );
+      } finally {
+        if (isMounted) setHistoryLoading(false);
+      }
+    };
+
+    void loadHistory();
+    return () => {
+      isMounted = false;
+    };
+  }, [isLoading, isAuthenticated, historyReloadNonce]);
+
   const displayedPlaylists = isAuthenticated ? playlists : [];
   const displayedPlaylistsTotal = isAuthenticated ? playlistsTotal : 0;
+  const displayedHistory = isAuthenticated ? historyItems : [];
+  const displayedHistoryTotal = isAuthenticated ? historyTotal : 0;
 
   const displayName =
     user?.profile?.displayName || user?.username || "Người dùng";
@@ -139,11 +193,7 @@ export default function UserLibraryPage() {
                       </span>
                       <span>•</span>
                       <span>
-                        <strong>86</strong> Video đã xem
-                      </span>
-                      <span>•</span>
-                      <span>
-                        <strong>32</strong> Thảo luận
+                        <strong>{displayedHistoryTotal}</strong> Video đã xem
                       </span>
                     </div>
                   </div>
@@ -177,157 +227,113 @@ export default function UserLibraryPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-[#ececec] flex items-center gap-2">
-                  <svg
-                    className="w-4 h-4 text-[#9bf73c]"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
+                  <Clock className="w-4 h-4 text-[#9bf73c]" />
                   <span>Lịch Sử Xem Gần Đây</span>
                 </h3>
-                <Link
-                  href="/history"
-                  className="text-xs text-[#9bf73c] hover:underline"
-                >
-                  Xem tất cả lịch sử →
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Link
-                  href="/watch/clean-architecture-ddd"
-                  className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/50 transition-all group"
-                >
-                  <div className="relative aspect-video bg-[#141414]">
-                    <img
-                      src="https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&q=80"
-                      alt="History 1"
-                      className="w-full h-full object-cover"
-                    />
-                    {/* Progress bar xem dở */}
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#262626]">
-                      <div className="h-full bg-[#9bf73c] w-3/4"></div>
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] truncate">
-                      Clean Architecture & Gom Usecase Chuẩn DDD
-                    </h4>
-                    <span className="text-[10px] text-[#8a8a8a] block">
-                      Trần Hoàng Minh • Đã xem 75%
-                    </span>
-                  </div>
-                </Link>
-
-                <Link
-                  href="/watch/nestjs-enterprise"
-                  className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/50 transition-all group"
-                >
-                  <div className="relative aspect-video bg-[#141414]">
-                    <img
-                      src="https://images.unsplash.com/photo-1478737270239-2f02b77fc618?w=500&q=80"
-                      alt="History 2"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#262626]">
-                      <div className="h-full bg-[#9bf73c] w-1/2"></div>
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] truncate">
-                      NestJS 11 Phân Tầng Enterprise
-                    </h4>
-                    <span className="text-[10px] text-[#8a8a8a] block">
-                      MyCast Tech • Đã xem 50%
-                    </span>
-                  </div>
-                </Link>
-
-                <Link
-                  href="/watch/opendesign-spec"
-                  className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/50 transition-all group"
-                >
-                  <div className="relative aspect-video bg-[#141414]">
-                    <img
-                      src="https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?w=500&q=80"
-                      alt="History 3"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#262626]">
-                      <div className="h-full bg-[#9bf73c] w-full"></div>
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] truncate">
-                      OpenDesign & Định Dạng DESIGN.md
-                    </h4>
-                    <span className="text-[10px] text-[#8a8a8a] block">
-                      Studio Design Lab • Đã xem xong
-                    </span>
-                  </div>
-                </Link>
-              </div>
-            </div>
-
-            {/* Section 2: Thảo luận của bạn (My Discussions) */}
-            <div id="discussions" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#ececec] flex items-center gap-2">
-                  <svg
-                    className="w-4 h-4 text-[#9bf73c]"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+                {isAuthenticated && (
+                  <Link
+                    href="/history"
+                    className="text-xs text-[#9bf73c] hover:underline"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                  </svg>
-                  <span>Thảo Luận Gần Đây Của Bạn (32 đóng góp)</span>
-                </h3>
-                <span className="text-xs text-[#8a8a8a]">
-                  Được cộng đồng đánh giá cao
-                </span>
+                    Xem tất cả lịch sử →
+                  </Link>
+                )}
               </div>
 
-              <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-[#8a8a8a]">
-                    <span className="text-[#ececec] font-semibold">
-                      Trên video:{" "}
-                      <Link
-                        href="/watch/clean-architecture-ddd"
-                        className="text-[#9bf73c] hover:underline"
-                      >
-                        Kiến Trúc Phân Tầng Clean Architecture
-                      </Link>
-                    </span>
-                    <span className="font-mono text-[10px]">
-                      Hôm qua • 42 lượt ủng hộ
-                    </span>
-                  </div>
-                  <p className="text-[#d4d4d4] italic">
-                    &quot;Làm thế nào để xử lý rollback trạng thái khi có một
-                    Domain Event phát sinh ngoại lệ giữa chừng?&quot;
-                  </p>
-                  <div className="p-2.5 rounded-lg bg-[#222222] border-l-2 border-[#9bf73c] text-[11px] text-[#aaa]">
-                    <strong className="text-[#ececec]">
-                      Trần Hoàng Minh (Chủ kênh):
-                    </strong>{" "}
-                    Đã phản hồi bình luận của bạn.
-                  </div>
+              {!isAuthenticated ? (
+                <div className="p-6 rounded-2xl bg-[#1c1c1c] border border-[#2d2d2d] text-center text-xs text-[#8a8a8a]">
+                  Đăng nhập để xem lại lịch sử video bạn đã xem gần đây.
                 </div>
-              </div>
+              ) : historyLoading ? (
+                <div className="p-8 rounded-2xl bg-[#1c1c1c] border border-[#2d2d2d] flex items-center justify-center gap-2 text-xs text-[#8a8a8a]">
+                  <Loader2 className="w-5 h-5 text-[#9bf73c] animate-spin" />
+                  <span>Đang tải lịch sử xem...</span>
+                </div>
+              ) : historyError ? (
+                <div className="p-6 rounded-2xl bg-[#1c1c1c] border border-[#ff5c5c]/40 text-center space-y-3">
+                  <AlertCircle className="w-6 h-6 text-[#ff5c5c] mx-auto" />
+                  <p className="text-xs text-[#8a8a8a]">{historyError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryReloadNonce((n) => n + 1)}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Thử lại</span>
+                  </button>
+                </div>
+              ) : displayedHistory.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[#1c1c1c] border border-[#2d2d2d] text-center space-y-2">
+                  <Clock className="w-8 h-8 text-[#8a8a8a] mx-auto" />
+                  <p className="text-xs text-[#8a8a8a]">
+                    Bạn chưa xem video nào gần đây.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {displayedHistory.map((item) => {
+                    const thumbUrl = videoService.resolveMediaUrl(
+                      item.thumbnail,
+                    );
+                    const progressPercent =
+                      item.durationSeconds &&
+                      item.durationSeconds > 0 &&
+                      typeof item.watchedSeconds === "number"
+                        ? Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              Math.round(
+                                (item.watchedSeconds / item.durationSeconds) *
+                                  100,
+                              ),
+                            ),
+                          )
+                        : 0;
+                    const watchedAgo = formatRelativeTimeVi(item.watchedAt);
+
+                    return (
+                      <Link
+                        key={item.videoId}
+                        href={`/watch/${encodeURIComponent(item.videoId)}`}
+                        className="rounded-xl bg-[#1c1c1c] border border-[#2d2d2d] overflow-hidden hover:border-[#9bf73c]/50 transition-all group"
+                      >
+                        <div className="relative aspect-video bg-[#141414]">
+                          {thumbUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumbUrl}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[#8a8a8a]">
+                              <Film className="w-7 h-7" />
+                            </div>
+                          )}
+                          {progressPercent > 0 && (
+                            <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#262626]">
+                              <div
+                                className="h-full bg-[#9bf73c]"
+                                style={{ width: `${progressPercent}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3 space-y-1">
+                          <h4 className="text-xs font-bold text-[#ececec] group-hover:text-[#9bf73c] truncate">
+                            {item.title}
+                          </h4>
+                          <span className="text-[10px] text-[#8a8a8a] block truncate">
+                            {formatViewCount(item.views)}
+                            {watchedAgo ? ` • ${watchedAgo}` : ""}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Section 3: Danh sách phát của bạn (Personal Playlists) */}

@@ -2,6 +2,7 @@ import axios from "axios";
 import { apiClient } from "@/lib/api-client";
 import { tokenService } from "@/lib/token";
 import {
+  PaginatedLikedVideosRes,
   SharePlatform,
   ShareVideoRes,
   StoryboardCue,
@@ -17,25 +18,30 @@ import {
   UpdatePlaylistReq,
 } from "@/types/playlist";
 import { WatchHistoryRes } from "@/types/history";
-import { MockVideoData, mockVideoService } from "./video.mock";
-
-const USE_MOCK =
-  process.env.NEXT_PUBLIC_USE_MOCK_VIDEO === "true" ||
-  process.env.NODE_ENV === "test" ||
-  false;
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
-function shouldFallbackToMock(error: unknown): boolean {
-  if (process.env.NODE_ENV !== "development") {
-    return false;
-  }
-  if (axios.isAxiosError(error)) {
-    // Only fall back when backend is unreachable (no HTTP response)
-    return !error.response;
-  }
-  return false;
+export interface AuthorVideoItem {
+  videoId: string;
+  authorId: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  views: number;
+  likesCount: number;
+  sharesCount: number;
+  durationSeconds: number | null;
+  createdAt: string;
+}
+
+export interface PaginatedAuthorVideosRes {
+  data: AuthorVideoItem[];
+  total: number;
+  req: {
+    page: number;
+    size: number;
+  };
 }
 
 function normalizePaginatedPlaylists(
@@ -114,12 +120,16 @@ export interface VideoServiceContract {
   parseStoryboardVtt(rawVtt: string): StoryboardCue[];
   watchVideo(videoId: string): Promise<WatchVideoRes>;
   fetchStoryboardCues(vttUrl: string): Promise<StoryboardCue[]>;
-  getVideo(videoId: string): Promise<VideoRes>;
   updateVideo(videoId: string, req: UpdateVideoReq): Promise<VideoRes>;
   deleteVideo(videoId: string): Promise<void>;
   toggleLike(videoId: string): Promise<VideoLikeRes>;
   getReactionStatus(videoId: string): Promise<VideoLikeRes>;
   shareVideo(videoId: string, platform?: SharePlatform): Promise<ShareVideoRes>;
+  getAuthorVideos(
+    authorId: string,
+    page?: number,
+    size?: number,
+  ): Promise<PaginatedAuthorVideosRes>;
   createPlaylist(req: CreatePlaylistReq): Promise<PlaylistRes>;
   updatePlaylist(
     playlistId: string,
@@ -138,6 +148,10 @@ export interface VideoServiceContract {
     size?: number,
   ): Promise<PaginatedPlaylistRes>;
   getMyPlaylists(page?: number, size?: number): Promise<PaginatedPlaylistRes>;
+  getMyLikedVideos(
+    page?: number,
+    size?: number,
+  ): Promise<PaginatedLikedVideosRes>;
   getWatchHistory(page?: number, size?: number): Promise<WatchHistoryRes>;
   removeFromWatchHistory(videoId: string): Promise<void>;
   clearWatchHistory(): Promise<void>;
@@ -222,27 +236,14 @@ class VideoService implements VideoServiceContract {
   }
 
   async watchVideo(videoId: string): Promise<WatchVideoRes> {
-    if (USE_MOCK) {
-      return mockVideoService.watchVideo(videoId);
-    }
-    try {
-      const res = await apiClient.get<WatchVideoRes>(
-        `/api/videos/${videoId}/watch`,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.watchVideo(videoId);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<WatchVideoRes>(
+      `/api/videos/${videoId}/watch`,
+    );
+    return res.data;
   }
 
   async fetchStoryboardCues(vttUrl: string): Promise<StoryboardCue[]> {
     if (!vttUrl) return [];
-    if (USE_MOCK && vttUrl.startsWith("mock://")) {
-      return this.parseStoryboardVtt(MockVideoData.sampleStoryboardVtt);
-    }
 
     const resolvedUrl = this.resolveMediaUrl(vttUrl);
     if (!resolvedUrl) return [];
@@ -268,221 +269,110 @@ class VideoService implements VideoServiceContract {
     }
   }
 
-  async getVideo(videoId: string): Promise<VideoRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getVideo(videoId);
-    }
-    try {
-      const res = await apiClient.get<VideoRes>(`/api/videos/${videoId}`);
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getVideo(videoId);
-      }
-      throw error;
-    }
-  }
-
   async updateVideo(videoId: string, req: UpdateVideoReq): Promise<VideoRes> {
-    if (USE_MOCK) {
-      return mockVideoService.updateVideo(videoId, req);
-    }
-    try {
-      const res = await apiClient.patch<VideoRes>(
-        `/api/videos/${videoId}`,
-        req,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.updateVideo(videoId, req);
-      }
-      throw error;
-    }
+    const res = await apiClient.patch<VideoRes>(
+      `/api/videos/${videoId}`,
+      req,
+    );
+    return res.data;
   }
 
   async deleteVideo(videoId: string): Promise<void> {
-    if (USE_MOCK) {
-      return mockVideoService.deleteVideo(videoId);
-    }
-    try {
-      await apiClient.delete(`/api/videos/${videoId}`);
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.deleteVideo(videoId);
-      }
-      throw error;
-    }
+    await apiClient.delete(`/api/videos/${videoId}`);
   }
 
   async toggleLike(videoId: string): Promise<VideoLikeRes> {
-    if (USE_MOCK) {
-      return mockVideoService.toggleLike({ videoId });
-    }
-    try {
-      const res = await apiClient.post<VideoLikeRes>(
-        `/api/videos/${videoId}/like`,
-        { videoId },
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.toggleLike({ videoId });
-      }
-      throw error;
-    }
+    const res = await apiClient.post<VideoLikeRes>(
+      `/api/videos/${videoId}/like`,
+      { videoId },
+    );
+    return res.data;
   }
 
   async getReactionStatus(videoId: string): Promise<VideoLikeRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getReactionStatus(videoId);
-    }
-    try {
-      const res = await apiClient.get<VideoLikeRes>(
-        `/api/videos/${videoId}/reaction-status`,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getReactionStatus(videoId);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<VideoLikeRes>(
+      `/api/videos/${videoId}/reaction-status`,
+    );
+    return res.data;
   }
 
   async shareVideo(
     videoId: string,
     platform: SharePlatform = "DIRECT_LINK",
   ): Promise<ShareVideoRes> {
-    if (USE_MOCK) {
-      return mockVideoService.shareVideo({ videoId, platform });
-    }
-    try {
-      const res = await apiClient.post<ShareVideoRes>(
-        `/api/videos/${videoId}/share`,
-        {
-          videoId,
-          platform,
-        },
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.shareVideo({ videoId, platform });
-      }
-      throw error;
-    }
+    const res = await apiClient.post<ShareVideoRes>(
+      `/api/videos/${videoId}/share`,
+      {
+        videoId,
+        platform,
+      },
+    );
+    return res.data;
+  }
+
+  async getAuthorVideos(
+    authorId: string,
+    page = 1,
+    size = 20,
+  ): Promise<PaginatedAuthorVideosRes> {
+    const res = await apiClient.get<PaginatedAuthorVideosRes>(
+      `/api/videos/author/${encodeURIComponent(authorId)}`,
+      {
+        params: { page, size },
+      },
+    );
+    return res.data;
   }
 
   async createPlaylist(req: CreatePlaylistReq): Promise<PlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.createPlaylist(req);
-    }
-    try {
-      const res = await apiClient.post<PlaylistRes>("/api/playlists", req);
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.createPlaylist(req);
-      }
-      throw error;
-    }
+    const res = await apiClient.post<PlaylistRes>("/api/playlists", req);
+    return res.data;
   }
 
   async updatePlaylist(
     playlistId: string,
     req: UpdatePlaylistReq,
   ): Promise<PlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.updatePlaylist(playlistId, req);
-    }
-    try {
-      const res = await apiClient.patch<PlaylistRes>(
-        `/api/playlists/${playlistId}`,
-        req,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.updatePlaylist(playlistId, req);
-      }
-      throw error;
-    }
+    const res = await apiClient.patch<PlaylistRes>(
+      `/api/playlists/${playlistId}`,
+      req,
+    );
+    return res.data;
   }
 
   async deletePlaylist(playlistId: string): Promise<void> {
-    if (USE_MOCK) {
-      return mockVideoService.deletePlaylist(playlistId);
-    }
-    try {
-      await apiClient.delete(`/api/playlists/${playlistId}`);
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.deletePlaylist(playlistId);
-      }
-      throw error;
-    }
+    await apiClient.delete(`/api/playlists/${playlistId}`);
   }
 
   async addVideoToPlaylist(
     playlistId: string,
     videoId: string,
   ): Promise<PlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.addVideoToPlaylist({ playlistId, videoId });
-    }
-    try {
-      const res = await apiClient.post<PlaylistRes>(
-        `/api/playlists/${playlistId}/videos`,
-        {
-          playlistId,
-          videoId,
-        },
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.addVideoToPlaylist({ playlistId, videoId });
-      }
-      throw error;
-    }
+    const res = await apiClient.post<PlaylistRes>(
+      `/api/playlists/${playlistId}/videos`,
+      {
+        playlistId,
+        videoId,
+      },
+    );
+    return res.data;
   }
 
   async removeVideoFromPlaylist(
     playlistId: string,
     videoId: string,
   ): Promise<PlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.removeVideoFromPlaylist(playlistId, videoId);
-    }
-    try {
-      const res = await apiClient.delete<PlaylistRes>(
-        `/api/playlists/${playlistId}/videos/${videoId}`,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.removeVideoFromPlaylist(playlistId, videoId);
-      }
-      throw error;
-    }
+    const res = await apiClient.delete<PlaylistRes>(
+      `/api/playlists/${playlistId}/videos/${videoId}`,
+    );
+    return res.data;
   }
 
   async getPlaylist(playlistId: string): Promise<PlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getPlaylist(playlistId);
-    }
-    try {
-      const res = await apiClient.get<PlaylistRes>(
-        `/api/playlists/${playlistId}`,
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getPlaylist(playlistId);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<PlaylistRes>(
+      `/api/playlists/${playlistId}`,
+    );
+    return res.data;
   }
 
   async getPlaylistsByAuthor(
@@ -490,91 +380,54 @@ class VideoService implements VideoServiceContract {
     page = 1,
     size = 10,
   ): Promise<PaginatedPlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getPlaylists(authorId, page, size);
-    }
-    try {
-      const res = await apiClient.get<PaginatedPlaylistRes | PlaylistRes[]>(
-        `/api/playlists/author/${authorId}`,
-        {
-          params: { page, size },
-        },
-      );
-      return normalizePaginatedPlaylists(res.data, page, size);
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getPlaylists(authorId, page, size);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<PaginatedPlaylistRes | PlaylistRes[]>(
+      `/api/playlists/author/${authorId}`,
+      {
+        params: { page, size },
+      },
+    );
+    return normalizePaginatedPlaylists(res.data, page, size);
   }
 
   async getMyPlaylists(page = 1, size = 10): Promise<PaginatedPlaylistRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getPlaylists("me", page, size);
-    }
-    try {
-      const res = await apiClient.get<PaginatedPlaylistRes | PlaylistRes[]>(
-        "/api/playlists/me",
-        {
-          params: { page, size },
-        },
-      );
-      return normalizePaginatedPlaylists(res.data, page, size);
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getPlaylists("me", page, size);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<PaginatedPlaylistRes | PlaylistRes[]>(
+      "/api/playlists/me",
+      {
+        params: { page, size },
+      },
+    );
+    return normalizePaginatedPlaylists(res.data, page, size);
+  }
+
+  async getMyLikedVideos(
+    page = 1,
+    size = 12,
+  ): Promise<PaginatedLikedVideosRes> {
+    const res = await apiClient.get<PaginatedLikedVideosRes>(
+      "/api/videos/liked/me",
+      {
+        params: { page, size },
+      },
+    );
+    return res.data;
   }
 
   async getWatchHistory(page = 1, size = 10): Promise<WatchHistoryRes> {
-    if (USE_MOCK) {
-      return mockVideoService.getWatchHistory(page, size);
-    }
-    try {
-      const res = await apiClient.get<WatchHistoryRes>(
-        "/api/videos/history/me",
-        {
-          params: { page, size },
-        },
-      );
-      return res.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.getWatchHistory(page, size);
-      }
-      throw error;
-    }
+    const res = await apiClient.get<WatchHistoryRes>(
+      "/api/videos/history/me",
+      {
+        params: { page, size },
+      },
+    );
+    return res.data;
   }
 
   async removeFromWatchHistory(videoId: string): Promise<void> {
-    if (USE_MOCK) {
-      return mockVideoService.removeFromWatchHistory(videoId);
-    }
-    try {
-      await apiClient.delete(`/api/videos/history/me/${videoId}`);
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.removeFromWatchHistory(videoId);
-      }
-      throw error;
-    }
+    await apiClient.delete(`/api/videos/history/me/${videoId}`);
   }
 
   async clearWatchHistory(): Promise<void> {
-    if (USE_MOCK) {
-      return mockVideoService.clearWatchHistory();
-    }
-    try {
-      await apiClient.delete("/api/videos/history/me");
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockVideoService.clearWatchHistory();
-      }
-      throw error;
-    }
+    await apiClient.delete("/api/videos/history/me");
   }
 }
 
