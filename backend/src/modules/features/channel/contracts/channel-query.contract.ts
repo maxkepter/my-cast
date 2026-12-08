@@ -1,3 +1,5 @@
+export const CHANNEL_QUERY_CONTRACT = Symbol('CHANNEL_QUERY_CONTRACT');
+
 export interface ChannelBasicInfo {
   channelId: string;
   ownerId: string;

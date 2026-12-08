@@ -1,21 +1,73 @@
+import {
+  AfterLoad,
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { ChannelStatus } from '../enums/channel-status.enum';
 import { ChannelStats } from '../value-objects/channel-stats.vo';
 import { SocialLinks } from '../value-objects/social-links.vo';
 
+@Entity('channels')
 export class Channel {
+  @PrimaryGeneratedColumn('uuid')
   channelId!: string;
+
+  @Column({ type: 'uuid', unique: true })
   ownerId!: string;
+
+  @Column({ type: 'varchar', length: 50 })
   name!: string;
+
+  @Column({ type: 'varchar', length: 32, unique: true })
   handle!: string;
+
+  @Column({ type: 'text', default: '' })
   bio!: string;
+
+  @Column({ type: 'text', default: '' })
   avatarUrl!: string;
+
+  @Column({ type: 'text', default: '' })
   bannerUrl!: string;
+
+  @Column({
+    type: 'enum',
+    enum: ChannelStatus,
+    default: ChannelStatus.ACTIVE,
+  })
   status!: ChannelStatus;
+
+  @Column({ type: 'int', default: 0 })
   followersCount!: number;
+
+  @Column({ type: 'int', default: 0 })
+  totalVideos!: number;
+
+  @Column({ type: 'int', default: 0 })
+  totalViews!: number;
+
   stats?: ChannelStats;
+
+  @Column({ type: 'jsonb', nullable: true })
   socialLinks?: SocialLinks;
+
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;
+
+  @AfterLoad()
+  hydrateStats(): void {
+    this.stats = ChannelStats.create(
+      this.followersCount ?? 0,
+      this.totalVideos ?? 0,
+      this.totalViews ?? 0,
+    );
+  }
 
   static create(params: {
     channelId?: string;
@@ -27,6 +79,8 @@ export class Channel {
     bannerUrl?: string;
     status?: ChannelStatus;
     followersCount?: number;
+    totalVideos?: number;
+    totalViews?: number;
     socialLinks?: SocialLinks;
   }): Channel {
     const channel = new Channel();
@@ -41,8 +95,14 @@ export class Channel {
     channel.bannerUrl = params.bannerUrl ?? '';
     channel.status = params.status ?? ChannelStatus.ACTIVE;
     channel.followersCount = Math.max(0, params.followersCount ?? 0);
+    channel.totalVideos = Math.max(0, params.totalVideos ?? 0);
+    channel.totalViews = Math.max(0, params.totalViews ?? 0);
     channel.socialLinks = params.socialLinks ?? SocialLinks.create();
-    channel.stats = ChannelStats.create(channel.followersCount);
+    channel.stats = ChannelStats.create(
+      channel.followersCount,
+      channel.totalVideos,
+      channel.totalViews,
+    );
     channel.createdAt = new Date();
     channel.updatedAt = new Date();
     return channel;

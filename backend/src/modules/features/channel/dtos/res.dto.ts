@@ -72,3 +72,36 @@ export class FollowStatusResDto {
     return res;
   }
 }
+
+export class SubscribedChannelResDto {
+  channelId!: string;
+  ownerId!: string;
+  name!: string;
+  handle!: string;
+  avatarUrl!: string;
+  followersCount!: number;
+  totalVideos!: number;
+  followedAt!: Date;
+
+  static of(params: {
+    channelId: string;
+    ownerId: string;
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    followersCount: number;
+    totalVideos: number;
+    followedAt: Date;
+  }): SubscribedChannelResDto {
+    const res = new SubscribedChannelResDto();
+    res.channelId = params.channelId;
+    res.ownerId = params.ownerId;
+    res.name = params.name;
+    res.handle = params.handle;
+    res.avatarUrl = params.avatarUrl;
+    res.followersCount = params.followersCount;
+    res.totalVideos = params.totalVideos;
+    res.followedAt = params.followedAt;
+    return res;
+  }
+}

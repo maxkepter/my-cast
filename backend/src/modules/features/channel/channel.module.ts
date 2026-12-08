@@ -1,12 +1,26 @@
 ﻿import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Channel } from './domain/entities/channel.entity';
+import { AuthModule } from '../auth/auth.module';
+import { ChannelEventsHandler } from './application/handlers/channel-events.handler';
+import { ChannelService } from './application/services/channel.service';
+import { CHANNEL_QUERY_CONTRACT } from './contracts/channel-query.contract';
 import { ChannelFollower } from './domain/entities/channel-follower.entity';
+import { Channel } from './domain/entities/channel.entity';
+import { ChannelController } from './infra/controllers/channel.controller';
+import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Channel, ChannelFollower])],
-  controllers: [],
-  providers: [],
-  exports: [TypeOrmModule],
+  imports: [TypeOrmModule.forFeature([Channel, ChannelFollower]), AuthModule],
+  controllers: [ChannelController],
+  providers: [
+    ChannelService,
+    ChannelEventsHandler,
+    OptionalJwtGuard,
+    {
+      provide: CHANNEL_QUERY_CONTRACT,
+      useExisting: ChannelService,
+    },
+  ],
+  exports: [TypeOrmModule, ChannelService, CHANNEL_QUERY_CONTRACT],
 })
 export class ChannelModule {}
