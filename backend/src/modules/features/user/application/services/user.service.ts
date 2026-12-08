@@ -2,10 +2,16 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { DataSource, Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DataSource, In, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Page } from '../../../../../common/dtos/page.dto';
+import {
+  UserQueryContract,
+  UserSummary,
+} from '../../contracts/user-query.contract';
 import { UserRes } from '../../dtos/dto.res';
 import {
   UserCreateReq,
@@ -14,6 +20,7 @@ import {
 } from '../../dtos/req.dto';
 import { User } from '../../domain/entities/user.entity';
 import { Role } from '../../domain/enums/role.enum';
+import { UserUpdatedEvent } from '../../domain/events/user-updated.event';
 import { UserProfile } from '../../domain/value-objects/user-profile.vo';
 import { GetUserUsecase } from '../usecases/get-user.usecase';
 import { UpdateUserUsecase } from '../usecases/update-user.usecase';
@@ -21,12 +28,18 @@ import { UserCreatUsecase } from '../usecases/user-create.usecase';
 
 @Injectable()
 export class UserService
-  implements UserCreatUsecase, GetUserUsecase, UpdateUserUsecase
+  implements
+    UserCreatUsecase,
+    GetUserUsecase,
+    UpdateUserUsecase,
+    UserQueryContract
 {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   async createUser(req: UserCreateReq): Promise<UserRes> {
@@ -89,7 +102,10 @@ export class UserService
   }
 
   async updateUser(userId: string, req: UserUpdateReq): Promise<UserRes> {
-    return this.dataSource.transaction(async (manager) => {
+    let displayNameChanged = false;
+    let avatarChanged = false;
+
+    const result = await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(User);
 
       const user = await repo.findOne({ where: { userId } });
@@ -103,15 +119,86 @@ export class UserService
 
       if (req.displayName) {
         user.profile.updateDisplayName(req.displayName);
+        displayNameChanged = true;
       }
 
       if (req.avatar !== undefined) {
         user.profile.updateAvatar(req.avatar);
+        avatarChanged = true;
       }
 
       const saved = await repo.save(user);
       return UserRes.of(saved);
     });
+
+    if (displayNameChanged || avatarChanged) {
+      this.eventEmitter?.emit(
+        UserUpdatedEvent.EVENT_NAME,
+        new UserUpdatedEvent(
+          result.userId,
+          displayNameChanged ? req.displayName : undefined,
+          avatarChanged ? req.avatar : undefined,
+        ),
+      );
+    }
+
+    return result;
+  }
+
+  async getUserSummary(userId: string): Promise<UserSummary | null> {
+    if (!userId) {
+      return null;
+    }
+
+    const user = await this.userRepo.findOne({ where: { userId } });
+    if (!user) {
+      return null;
+    }
+
+    return this.toUserSummary(user);
+  }
+
+  async getUsersByIds(userIds: string[]): Promise<UserSummary[]> {
+    const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+
+    const users = await this.userRepo.find({
+      where: { userId: In(uniqueIds) },
+    });
+    return users.map((user) => this.toUserSummary(user));
+  }
+
+  async syncAvatarFromChannel(
+    userId: string,
+    avatarUrl: string,
+  ): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { userId } });
+    if (!user) {
+      return;
+    }
+
+    if (user.profile?.avatar === avatarUrl) {
+      return;
+    }
+
+    if (!user.profile) {
+      user.profile = UserProfile.create(user.username, avatarUrl);
+    } else {
+      user.profile.updateAvatar(avatarUrl);
+    }
+
+    await this.userRepo.save(user);
+  }
+
+  private toUserSummary(user: User): UserSummary {
+    return {
+      userId: user.userId,
+      username: user.username,
+      displayName: user.profile?.displayName ?? user.username,
+      avatar: user.profile?.avatar,
+    };
   }
 
   async updateRole(userId: string, newRole: Role): Promise<UserRes> {
