@@ -1,14 +1,23 @@
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
 
+export type VideoProcessStage = 'TRANSCODE' | 'UPLOAD';
+
+export interface VideoProcessAttemptContext {
+  readonly eventId: string;
+  readonly consumer: string;
+  readonly attemptId: string;
+  readonly isRetry: boolean;
+  readonly retryCount: number;
+}
+
 export interface VideoProcessResult {
-  masterPlaylistKey: string;
-  renditions: string[];
+  readonly masterPlaylistKey: string;
+  readonly renditions: string[];
 }
 
 export interface ProcessVideoUseCase {
-  /**
-   * Runs the full pipeline. Publishes completed (on success) or failed (then rethrows)
-   * to the outbox, and always cleans up the temporary workspace directory.
-   */
-  process(event: VideoUploadedEvent): Promise<VideoProcessResult>;
+  processAttempt(
+    event: VideoUploadedEvent,
+    context: VideoProcessAttemptContext,
+  ): Promise<VideoProcessResult>;
 }

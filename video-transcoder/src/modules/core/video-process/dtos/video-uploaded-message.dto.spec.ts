@@ -52,7 +52,7 @@ describe('VideoUploadedMessageDto', () => {
     expect(errors.some((e) => e.property === 'id')).toBe(true);
   });
 
-  it('fails when videoId is missing, empty, or contains path traversal', async () => {
+  it('fails when videoId is missing, empty, non-UUID, or contains path traversal', async () => {
     const { videoId: _omitted, ...withoutVideoId } = validFixture;
     expect(
       (await validatePayload(withoutVideoId)).some(
@@ -60,7 +60,15 @@ describe('VideoUploadedMessageDto', () => {
       ),
     ).toBe(true);
 
-    for (const badId of ['', '../escape', 'vid/123', 'vid\\123', 'vid 123']) {
+    for (const badId of [
+      '',
+      'video-1',
+      'not-a-uuid',
+      '../escape',
+      'vid/123',
+      'vid\\123',
+      'vid 123',
+    ]) {
       const errors = await validatePayload({
         ...validFixture,
         videoId: badId,
