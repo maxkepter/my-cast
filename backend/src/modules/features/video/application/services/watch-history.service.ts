@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
 import { WatchHistory } from '../../domain/entities/watch-history.entity';
 import { WatchVideoRes } from '../../dtos/res.dto';
 import { Page, PageReq } from '../../../../../common/dtos/page.dto';
@@ -13,6 +14,9 @@ export class WatchHistoryService implements ViewWatchHistoryUseCase {
   constructor(
     @InjectRepository(WatchHistory)
     private readonly watchHistoryRepo: Repository<WatchHistory>,
+    @Optional()
+    @Inject(STORAGE_CONTRACT)
+    private readonly storage?: StorageContract,
   ) {}
 
   async recordWatch(userId: string, videoId: string): Promise<void> {
@@ -59,22 +63,27 @@ export class WatchHistoryService implements ViewWatchHistoryUseCase {
         take: pageReq.size,
       });
 
-      const data = histories
-        .filter((h) => !!h.video)
-        .map((h) => {
-          const v = h.video!;
-          return WatchVideoRes.of(
-            v.videoId,
-            v.authorId,
-            v.description,
-            v.title,
-            v.thumbnail,
-            v.videoFile,
-            v.views,
-            v.likesCount,
-            v.sharesCount,
-          );
-        });
+      const data = await Promise.all(
+        histories
+          .filter((h) => !!h.video)
+          .map(async (h) => {
+            const v = h.video!;
+            const thumbnail = await this.presignThumbnail(
+              v.thumbnail || v.processingMetadata?.thumbnailKey,
+            );
+            return WatchVideoRes.of(
+              v.videoId,
+              v.authorId,
+              v.description,
+              v.title,
+              thumbnail,
+              v.videoFile,
+              v.views,
+              v.likesCount,
+              v.sharesCount,
+            );
+          }),
+      );
 
       return Page.of(data, total, pageReq);
     }
@@ -85,21 +94,58 @@ export class WatchHistoryService implements ViewWatchHistoryUseCase {
       order: { watchedAt: 'DESC' },
     });
 
-    return histories
-      .filter((h) => !!h.video)
-      .map((h) => {
-        const v = h.video!;
-        return WatchVideoRes.of(
-          v.videoId,
-          v.authorId,
-          v.description,
-          v.title,
-          v.thumbnail,
-          v.videoFile,
-          v.views,
-          v.likesCount,
-          v.sharesCount,
-        );
-      });
+    return Promise.all(
+      histories
+        .filter((h) => !!h.video)
+        .map(async (h) => {
+          const v = h.video!;
+          const thumbnail = await this.presignThumbnail(
+            v.thumbnail || v.processingMetadata?.thumbnailKey,
+          );
+          return WatchVideoRes.of(
+            v.videoId,
+            v.authorId,
+            v.description,
+            v.title,
+            thumbnail,
+            v.videoFile,
+            v.views,
+            v.likesCount,
+            v.sharesCount,
+          );
+        }),
+    );
+  }
+
+  private async presignThumbnail(keyOrUrl?: string | null): Promise<string> {
+    if (!keyOrUrl) {
+      return '';
+    }
+    if (/^https?:\/\//i.test(keyOrUrl) || !this.storage) {
+      return keyOrUrl;
+    }
+    try {
+      const presigned = await this.storage.getPresignedDownloadUrl(keyOrUrl);
+      return presigned.url;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to presign watch history thumbnail key=${keyOrUrl}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return '';
+    }
+  }
+
+  async removeFromWatchHistory(userId: string, videoId: string): Promise<void> {
+    if (!userId || !videoId) {
+      return;
+    }
+    await this.watchHistoryRepo.delete({ userId, videoId });
+  }
+
+  async clearWatchHistory(userId: string): Promise<void> {
+    if (!userId) {
+      return;
+    }
+    await this.watchHistoryRepo.delete({ userId });
   }
 }

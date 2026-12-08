@@ -7,12 +7,16 @@ import {
   CacheService,
 } from '../../../../core/cache/application/interface/cache-service.interface';
 import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
+import {
+  CHANNEL_QUERY_CONTRACT,
+  ChannelQueryContract,
+} from '../../../channel/contracts/channel-query.contract';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoDailyView } from '../../domain/entities/video-daily-view.entity';
 import { VideoPlaybackPolicy } from '../../domain/policies/video-playback.policy';
 import { HlsManifestRewriter } from '../../domain/services/hls-manifest-rewriter';
 import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.vo';
-import { WatchVideoRes } from '../../dtos/res.dto';
+import { WatchVideoChannelRes, WatchVideoRes } from '../../dtos/res.dto';
 import { WatchVideoUseCase } from '../usecases/watch-video.usecase';
 import { PlaybackTokenService } from './playback-token.service';
 import { WatchHistoryService } from './watch-history.service';
@@ -41,6 +45,9 @@ export class VideoPlaybackService implements WatchVideoUseCase {
     @Optional()
     @InjectRepository(VideoDailyView)
     private readonly videoDailyViewRepo?: Repository<VideoDailyView>,
+    @Optional()
+    @Inject(CHANNEL_QUERY_CONTRACT)
+    private readonly channelQuery?: ChannelQueryContract,
   ) {
     const rawTtl = Number(
       configService?.get<string | number>(
@@ -117,6 +124,31 @@ export class VideoPlaybackService implements WatchVideoUseCase {
       ? `/api/videos/${videoId}/storyboard.vtt${ptQuery}`
       : null;
 
+    let channel: WatchVideoChannelRes | undefined;
+    if (this.channelQuery) {
+      try {
+        const ch = await this.channelQuery.getChannelDetailByOwnerId(
+          video.authorId,
+          viewerId,
+        );
+        if (ch) {
+          channel = {
+            channelId: ch.channelId,
+            ownerId: ch.ownerId,
+            name: ch.name,
+            handle: ch.handle,
+            avatarUrl: ch.avatarUrl,
+            followersCount: ch.followersCount,
+            isFollowedByViewer: ch.isFollowedByViewer,
+          };
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Failed to hydrate channel for videoId=${videoId}, authorId=${video.authorId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
     return WatchVideoRes.of(
       video.videoId,
       video.authorId,
@@ -138,6 +170,7 @@ export class VideoPlaybackService implements WatchVideoUseCase {
         allowComments: video.config?.allowComments,
         scheduledAt: video.config?.scheduledAt ?? null,
         createdAt: video.createdAt,
+        channel,
       },
     );
   }

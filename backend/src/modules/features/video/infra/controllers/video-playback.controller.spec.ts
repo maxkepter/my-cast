@@ -119,4 +119,42 @@ describe('VideoPlaybackController', () => {
       ]),
     );
   });
+
+  it('delegates GET /videos/author/:authorId to videoSearchQueryService with clamped pagination', async () => {
+    const searchQueryService = {
+      getAuthorPublicVideos: vi.fn().mockResolvedValue({
+        data: [{ videoId: 'v-1', title: 'Author Video' }],
+        total: 1,
+        req: { page: 2, size: 50 },
+      }),
+    };
+    const controllerWithSearch = new VideoPlaybackController(
+      playbackService,
+      tokenService,
+      searchQueryService as any,
+    );
+
+    const res = await controllerWithSearch.getAuthorPublicVideos(
+      'author-1',
+      '2',
+      '100',
+    );
+
+    expect(searchQueryService.getAuthorPublicVideos).toHaveBeenCalledWith(
+      'author-1',
+      2,
+      50,
+    );
+    expect(res.total).toBe(1);
+    expect(res.data).toHaveLength(1);
+  });
+
+  it('returns empty page on GET /videos/author/:authorId when videoSearchQueryService is omitted', async () => {
+    const res = await controller.getAuthorPublicVideos('author-1', '1', '20');
+    expect(res).toEqual({
+      data: [],
+      total: 0,
+      req: { page: 1, size: 20 },
+    });
+  });
 });

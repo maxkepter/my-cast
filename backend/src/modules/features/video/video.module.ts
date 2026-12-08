@@ -19,6 +19,8 @@ import { VideoStatusStreamService } from './application/services/video-status-st
 import { VideoInteractionService } from './application/services/video-interaction.service';
 import { PlaylistService } from './application/services/playlist.service';
 import { WatchHistoryService } from './application/services/watch-history.service';
+import { VideoSearchQueryService } from './application/services/video-search-query.service';
+import { VIDEO_SEARCH_CONTRACT } from './contracts/video-search.contract';
 import { VideoProcessCompletedHandler } from './application/handlers/video-process-completed.handler';
 import { VideoProcessFailedHandler } from './application/handlers/video-process-failed.handler';
 
@@ -34,6 +36,7 @@ import { VideoTranscodeDlqConsumer } from './infra/listeners/video-transcode-dlq
 import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 import { AuthModule } from '../auth/auth.module';
+import { ChannelModule } from '../channel/channel.module';
 import { CacheModule } from '../../core/cache/cache.module';
 import { InteractionModule } from '../interaction/interaction.module';
 import { StorageModule } from '../../core/storage';
@@ -54,6 +57,7 @@ export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
     ]),
     ConfigModule,
     AuthModule,
+    ChannelModule,
     CacheModule,
     forwardRef(() => InteractionModule),
     StorageModule,
@@ -72,6 +76,11 @@ export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
     {
       provide: VIDEO_QUERY_CONTRACT,
       useExisting: VideoService,
+    },
+    VideoSearchQueryService,
+    {
+      provide: VIDEO_SEARCH_CONTRACT,
+      useExisting: VideoSearchQueryService,
     },
     VideoUploadPolicy,
     VideoPlaybackPolicy,
@@ -93,7 +102,9 @@ export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
   exports: [
     TypeOrmModule,
     VIDEO_QUERY_CONTRACT,
+    VIDEO_SEARCH_CONTRACT,
     VideoService,
+    VideoSearchQueryService,
     VideoPlaybackService,
     VideoUploadService,
     VideoStatusStreamService,

@@ -2,11 +2,18 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
+import {
+  CHANNEL_QUERY_CONTRACT,
+  ChannelQueryContract,
+  ChannelSummary,
+} from '../../../channel/contracts/channel-query.contract';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoReaction } from '../../domain/entities/video-reaction.entity';
 import { VideoShare } from '../../domain/entities/video-share.entity';
@@ -16,7 +23,12 @@ import { VideoLikedEvent } from '../../domain/events/video-liked.event';
 import { VideoUnlikedEvent } from '../../domain/events/video-unliked.event';
 import { VideoSharedEvent } from '../../domain/events/video-shared.event';
 import { ShareVideoReqDto, ToggleVideoLikeReqDto } from '../../dtos/req.dto';
-import { ShareVideoResDto, VideoLikeResDto } from '../../dtos/res.dto';
+import {
+  LikedVideoItemRes,
+  PaginatedLikedVideosRes,
+  ShareVideoResDto,
+  VideoLikeResDto,
+} from '../../dtos/res.dto';
 import { ToggleVideoLikeUseCase } from '../usecases/toggle-video-like.usecase';
 import { GetVideoReactionStatusUseCase } from '../usecases/get-video-reaction-status.usecase';
 import { ShareVideoUseCase } from '../usecases/share-video.usecase';
@@ -36,6 +48,8 @@ export class VideoInteractionService
     GetVideoReactionStatusUseCase,
     ShareVideoUseCase
 {
+  private readonly logger = new Logger(VideoInteractionService.name);
+
   constructor(
     @InjectRepository(Video)
     private readonly videoRepo: Repository<Video>,
@@ -48,6 +62,12 @@ export class VideoInteractionService
     @Optional()
     @Inject(USER_BLOCK_QUERY_CONTRACT)
     private readonly userBlockQuery?: UserBlockQueryContract,
+    @Optional()
+    @Inject(STORAGE_CONTRACT)
+    private readonly storage?: StorageContract,
+    @Optional()
+    @Inject(CHANNEL_QUERY_CONTRACT)
+    private readonly channelQuery?: ChannelQueryContract,
   ) {}
 
   execute(userId: string, req: ToggleVideoLikeReqDto): Promise<VideoLikeResDto>;
@@ -173,6 +193,101 @@ export class VideoInteractionService
       video.sharesCount,
       embedCode,
     );
+  }
+
+  async getMyLikedVideos(
+    userId: string,
+    page = 1,
+    size = 12,
+  ): Promise<PaginatedLikedVideosRes> {
+    const safePage = Math.max(1, Math.floor(Number(page) || 1));
+    const safeSize = Math.min(50, Math.max(1, Math.floor(Number(size) || 12)));
+
+    const [reactions, total] = await this.reactionRepo
+      .createQueryBuilder('r')
+      .innerJoinAndMapOne('r.video', Video, 'v', 'v.videoId = r.videoId')
+      .where('r.userId = :userId', { userId })
+      .andWhere('r.type = :type', { type: VideoReactionType.LIKE })
+      .orderBy('r.createdAt', 'DESC')
+      .skip((safePage - 1) * safeSize)
+      .take(safeSize)
+      .getManyAndCount();
+
+    const itemsWithVideo = reactions.filter(
+      (r): r is VideoReaction & { video: Video } =>
+        !!(r as VideoReaction & { video?: Video }).video,
+    );
+
+    const ownerIds = Array.from(
+      new Set(itemsWithVideo.map((r) => r.video.authorId).filter(Boolean)),
+    );
+    const channelMap = new Map<string, ChannelSummary>();
+    if (this.channelQuery && ownerIds.length > 0) {
+      try {
+        const channels = await this.channelQuery.getChannelsByOwnerIds(ownerIds);
+        for (const ch of channels) {
+          channelMap.set(ch.ownerId, ch);
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Failed to batch-hydrate channels for liked videos: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    const data: LikedVideoItemRes[] = await Promise.all(
+      itemsWithVideo.map(async (r) => {
+        const v = r.video;
+        const thumbnail = await this.presignThumbnail(
+          v.thumbnail || v.processingMetadata?.thumbnailKey,
+        );
+        const ch = channelMap.get(v.authorId);
+        return {
+          videoId: v.videoId,
+          authorId: v.authorId,
+          title: v.title,
+          description: v.description,
+          thumbnail,
+          views: Number(v.views ?? 0),
+          likesCount: Number(v.likesCount ?? 0),
+          sharesCount: Number(v.sharesCount ?? 0),
+          duration: v.processingMetadata?.duration ?? null,
+          createdAt: v.createdAt,
+          likedAt: r.createdAt,
+          ...(ch
+            ? {
+                channel: {
+                  channelId: ch.channelId,
+                  ownerId: ch.ownerId,
+                  name: ch.name,
+                  handle: ch.handle,
+                  avatarUrl: ch.avatarUrl,
+                },
+              }
+            : {}),
+        };
+      }),
+    );
+
+    return PaginatedLikedVideosRes.of(data, total, safePage, safeSize);
+  }
+
+  private async presignThumbnail(keyOrUrl?: string | null): Promise<string> {
+    if (!keyOrUrl) {
+      return '';
+    }
+    if (/^https?:\/\//i.test(keyOrUrl) || !this.storage) {
+      return keyOrUrl;
+    }
+    try {
+      const presigned = await this.storage.getPresignedDownloadUrl(keyOrUrl);
+      return presigned.url;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to presign liked video thumbnail key=${keyOrUrl}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return '';
+    }
   }
 
   private async assertNotBlocked(

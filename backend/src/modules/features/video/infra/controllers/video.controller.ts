@@ -27,7 +27,7 @@ import {
   VideoRes,
 } from '../../dtos/res.dto';
 
-@Controller('videos')
+@Controller(['videos', 'api/videos'])
 export class VideoController {
   constructor(
     private readonly videoService: VideoService,

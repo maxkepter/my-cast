@@ -13,6 +13,8 @@ import type {
   EventStreamServiceContract,
   OutboxRes,
 } from '../../../../core/messaging';
+import { MockStorageContract } from '../../../../core/storage';
+import { MockChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
 import { MockUserBlockQueryContract } from '../../../interaction/contracts/user-block-query.contract';
 
 describe('VideoInteractionService', () => {
@@ -364,6 +366,120 @@ describe('VideoInteractionService', () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
       const res = await service.execute('v-101', 'u-user-1');
       expect(res).toHaveProperty('isLiked');
+    });
+  });
+
+  describe('getMyLikedVideos', () => {
+    it('returns paginated liked videos with presigned thumbnails and hydrated channels', async () => {
+      const v1 = Video.create(
+        'v-1',
+        'owner-1',
+        'Desc 1',
+        'Video 1',
+        'videos/v-1/thumb.jpg',
+        'videos/v-1/master.m3u8',
+        50,
+        VideoConfig.create(VideoVisibility.PUBLIC, true),
+        12,
+        2,
+      );
+      v1.processingMetadata = {
+        processedEventId: 'evt-1',
+        masterPlaylistKey: 'videos/v-1/hls/master.m3u8',
+        thumbnailKey: 'videos/v-1/thumb.jpg',
+        storyboardVttKey: 'videos/v-1/storyboard.vtt',
+        storyboardSpriteKeys: [],
+        previewKey: 'videos/v-1/preview.mp4',
+        renditions: ['720p'],
+        duration: 95,
+        width: 1280,
+        height: 720,
+      };
+      const r1 = Object.assign(VideoReaction.create('v-1', 'u-user-1'), {
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+        video: v1,
+      });
+
+      const qb = {
+        innerJoinAndMapOne: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
+        skip: vi.fn().mockReturnThis(),
+        take: vi.fn().mockReturnThis(),
+        getManyAndCount: vi.fn().mockResolvedValue([[r1], 15]),
+      };
+      reactionRepo.createQueryBuilder = vi.fn().mockReturnValue(qb);
+
+      const getPresignedSpy = vi.fn(
+        MockStorageContract.getPresignedDownloadUrl,
+      );
+      const getChannelsSpy = vi.fn(
+        MockChannelQueryContract.getChannelsByOwnerIds,
+      );
+
+      const hydratedService = new VideoInteractionService(
+        videoRepo,
+        reactionRepo,
+        shareRepo,
+        eventStreamService,
+        undefined,
+        {
+          ...MockStorageContract,
+          getPresignedDownloadUrl: getPresignedSpy,
+        },
+        {
+          ...MockChannelQueryContract,
+          getChannelsByOwnerIds: getChannelsSpy,
+        },
+      );
+
+      const res = await hydratedService.getMyLikedVideos('u-user-1', 1, 12);
+
+      expect(qb.skip).toHaveBeenCalledWith(0);
+      expect(qb.take).toHaveBeenCalledWith(12);
+      expect(getPresignedSpy).toHaveBeenCalledWith('videos/v-1/thumb.jpg');
+      expect(getChannelsSpy).toHaveBeenCalledWith(['owner-1']);
+      expect(res.total).toBe(15);
+      expect(res.page).toBe(1);
+      expect(res.size).toBe(12);
+      expect(res.hasMore).toBe(true);
+      expect(res.data).toHaveLength(1);
+      expect(res.data[0]).toMatchObject({
+        videoId: 'v-1',
+        authorId: 'owner-1',
+        title: 'Video 1',
+        thumbnail:
+          'https://mock-storage.local/videos/v-1/thumb.jpg?expires=3600',
+        duration: 95,
+        channel: {
+          channelId: 'channel-uuid-1',
+          ownerId: 'owner-1',
+          name: 'Sample Channel 1',
+          handle: '@samplechannel1',
+        },
+      });
+    });
+
+    it('clamps size to max 50 and sets hasMore to false on final page', async () => {
+      const qb = {
+        innerJoinAndMapOne: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        andWhere: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
+        skip: vi.fn().mockReturnThis(),
+        take: vi.fn().mockReturnThis(),
+        getManyAndCount: vi.fn().mockResolvedValue([[], 20]),
+      };
+      reactionRepo.createQueryBuilder = vi.fn().mockReturnValue(qb);
+
+      const res = await service.getMyLikedVideos('u-user-1', 2, 100);
+
+      expect(qb.skip).toHaveBeenCalledWith(50);
+      expect(qb.take).toHaveBeenCalledWith(50);
+      expect(res.page).toBe(2);
+      expect(res.size).toBe(50);
+      expect(res.hasMore).toBe(false);
     });
   });
 });

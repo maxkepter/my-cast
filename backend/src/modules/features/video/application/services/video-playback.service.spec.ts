@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockCacheService } from '../../../../core/cache/application/interface/cache-service.interface';
 import { MockStorageContract } from '../../../../core/storage';
+import { MockChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
@@ -187,6 +188,83 @@ describe('VideoPlaybackService', () => {
 
       expect(res.views).toBe(11);
       expect(res.videoId).toBe(videoId);
+    });
+
+    it('hydrates channel metadata via ChannelQueryContract for authenticated viewer and guest', async () => {
+      videoRepo.findOne.mockResolvedValue(makeProcessedVideo());
+      cache.exists.mockResolvedValue(false);
+      const getChannelDetailSpy = vi.fn(
+        MockChannelQueryContract.getChannelDetailByOwnerId,
+      );
+      const serviceWithChannel = new VideoPlaybackService(
+        videoRepo,
+        new VideoPlaybackPolicy(),
+        new HlsManifestRewriter(),
+        tokenService,
+        watchHistoryService,
+        storage,
+        cache,
+        undefined,
+        videoDailyViewRepo,
+        {
+          ...MockChannelQueryContract,
+          getChannelDetailByOwnerId: getChannelDetailSpy,
+        },
+      );
+
+      const authRes = await serviceWithChannel.watchVideo(
+        videoId,
+        viewerId,
+        '127.0.0.1',
+      );
+      expect(getChannelDetailSpy).toHaveBeenCalledWith(authorId, viewerId);
+      expect(authRes.channel).toEqual({
+        channelId: 'channel-uuid-1',
+        ownerId: authorId,
+        name: 'Sample Channel',
+        handle: '@samplechannel',
+        avatarUrl: '',
+        followersCount: 42,
+        isFollowedByViewer: true,
+      });
+
+      const guestRes = await serviceWithChannel.watchVideo(
+        videoId,
+        null,
+        '127.0.0.1',
+      );
+      expect(getChannelDetailSpy).toHaveBeenCalledWith(authorId, null);
+      expect(guestRes.channel?.isFollowedByViewer).toBe(false);
+    });
+
+    it('does not fail watchVideo if channelQuery throws', async () => {
+      videoRepo.findOne.mockResolvedValue(makeProcessedVideo());
+      cache.exists.mockResolvedValue(false);
+      const serviceWithFailingChannel = new VideoPlaybackService(
+        videoRepo,
+        new VideoPlaybackPolicy(),
+        new HlsManifestRewriter(),
+        tokenService,
+        watchHistoryService,
+        storage,
+        cache,
+        undefined,
+        videoDailyViewRepo,
+        {
+          ...MockChannelQueryContract,
+          getChannelDetailByOwnerId: vi
+            .fn()
+            .mockRejectedValue(new Error('channel service down')),
+        },
+      );
+
+      const res = await serviceWithFailingChannel.watchVideo(
+        videoId,
+        viewerId,
+        '127.0.0.1',
+      );
+      expect(res.videoId).toBe(videoId);
+      expect(res.channel).toBeUndefined();
     });
   });
 
