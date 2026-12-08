@@ -4,7 +4,6 @@ export * from './contracts/topology-registry/topology-registry.service';
 export * from './contracts/outbox/outbox';
 export * from './contracts/outbox/outbox.service';
 export * from './contracts/inbox/inbox';
-export * from './contracts/watchdog/job-watchdog';
 export * from './contracts/inbox/inbox.service';
 export * from './domain/exceptions/inbox.exception';
 export * from './contracts/queue/queue';

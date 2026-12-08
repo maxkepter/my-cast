@@ -24,8 +24,6 @@ import { OUTBOX_SERVICE } from './contracts/outbox/outbox';
 import { OutboxService } from './contracts/outbox/outbox.service';
 import { INBOX_SERVICE } from './contracts/inbox/inbox';
 import { InboxService } from './contracts/inbox/inbox.service';
-import { JOB_WATCHDOG_FACTORY } from './contracts/watchdog/job-watchdog';
-import { JobWatchdogFactoryService } from './application/services/job-watchdog.service';
 import { QUEUE_SERVICE } from './contracts/queue/queue';
 import { QueueService } from './contracts/queue/queue.service';
 import { EVENT_STREAM_SERVICE } from './contracts/event-stream/event-stream';
@@ -103,9 +101,6 @@ describe('MessagingModule', () => {
     );
     expect(moduleRef.get(OUTBOX_SERVICE)).toBeInstanceOf(OutboxService);
     expect(moduleRef.get(INBOX_SERVICE)).toBeInstanceOf(InboxService);
-    expect(moduleRef.get(JOB_WATCHDOG_FACTORY)).toBeInstanceOf(
-      JobWatchdogFactoryService,
-    );
     expect(moduleRef.get(QUEUE_SERVICE)).toBeInstanceOf(QueueService);
     expect(moduleRef.get(EVENT_STREAM_SERVICE)).toBeInstanceOf(
       EventStreamService,
@@ -126,19 +121,18 @@ describe('MessagingModule', () => {
     await moduleRef.close();
   });
 
-  it('exports the 6 public contract tokens and RabbitmqModule', () => {
+  it('exports the 5 public contract tokens and RabbitmqModule', () => {
     const exportedTokens = Reflect.getMetadata(
       'exports',
       MessagingModule,
     ) as unknown[];
 
-    expect(exportedTokens).toHaveLength(7);
+    expect(exportedTokens).toHaveLength(6);
     expect(exportedTokens).toEqual(
       expect.arrayContaining([
         TOPOLOGY_REGISTRY,
         OUTBOX_SERVICE,
         INBOX_SERVICE,
-        JOB_WATCHDOG_FACTORY,
         QUEUE_SERVICE,
         EVENT_STREAM_SERVICE,
         RabbitmqModule,
