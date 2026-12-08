@@ -169,7 +169,7 @@ describe('InternalHttpClientService', () => {
     expect(requests[2].body).toBe('buf-data');
   });
 
-  it('blocks 3xx redirects via redirect: error', async () => {
+  it('blocks 3xx redirects via maxRedirects: 0', async () => {
     const otherHandler = vi.fn();
     const other = await listen(otherHandler);
     const backend = await listen((_req, res) => {
@@ -212,5 +212,34 @@ describe('InternalHttpClientService', () => {
         data: { message: 'Node conflict' },
       });
     }
+  });
+
+  it('aborts on timeoutMs and caller AbortSignal without wrapping in InternalHttpException', async () => {
+    const server = await listen((_req, res) => {
+      const timer = setTimeout(() => {
+        res.end('too late');
+      }, 300);
+      res.on('close', () => clearTimeout(timer));
+    });
+    servers.push(server);
+
+    const service = makeClient({
+      BACKEND_URL: origin(server),
+      INTERNAL_SERVICE_KEY: 'real-secret',
+    });
+
+    await expect(
+      service.get('/api/v1/storage/slow', { timeoutMs: 30 }),
+    ).rejects.toSatisfy((err: unknown) => {
+      return !(err instanceof InternalHttpException);
+    });
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      service.get('/api/v1/storage/aborted', { signal: controller.signal }),
+    ).rejects.toSatisfy((err: unknown) => {
+      return !(err instanceof InternalHttpException);
+    });
   });
 });
