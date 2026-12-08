@@ -25,7 +25,7 @@ export class UserBlock {
     blockedId: string,
   ): UserBlock {
     if (blockerId === blockedId) {
-      throw new Error('User cannot block themselves');
+      throw new Error('You cannot block yourself');
     }
     const block = new UserBlock();
     if (id) {

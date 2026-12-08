@@ -9,6 +9,7 @@ describe('UserBlockController', () => {
   let controller: UserBlockController;
   let userBlockService: {
     blockUser: ReturnType<typeof vi.fn>;
+    unblockUser: ReturnType<typeof vi.fn>;
   };
 
   const blockerId = '11111111-1111-4111-8111-111111111111';
@@ -17,6 +18,7 @@ describe('UserBlockController', () => {
   beforeEach(() => {
     userBlockService = {
       blockUser: vi.fn(),
+      unblockUser: vi.fn(),
     };
 
     controller = new UserBlockController(
@@ -39,11 +41,25 @@ describe('UserBlockController', () => {
   it('propagates exceptions thrown by UserBlockService', async () => {
     const dto: BlockUserReqDto = { targetUserId: blockerId };
     userBlockService.blockUser.mockRejectedValue(
-      new BadRequestException('User cannot block themselves'),
+      new BadRequestException('You cannot block yourself'),
     );
 
     await expect(controller.blockUser(blockerId, dto)).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  it('delegates unblockUser request to UserBlockService and returns isBlocked=false (UC-INT-07)', async () => {
+    const expectedRes = BlockStatusResDto.of(blockerId, targetUserId, false);
+    userBlockService.unblockUser.mockResolvedValue(expectedRes);
+
+    const result = await controller.unblockUser(blockerId, targetUserId);
+
+    expect(userBlockService.unblockUser).toHaveBeenCalledWith(
+      blockerId,
+      targetUserId,
+    );
+    expect(result).toBe(expectedRes);
+    expect(result.isBlocked).toBe(false);
   });
 });

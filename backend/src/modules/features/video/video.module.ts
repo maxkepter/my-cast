@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Video } from './domain/entities/video.entity';
 import { Playlist } from './domain/entities/playlist.entity';
@@ -27,6 +27,7 @@ import { VideoTranscodeDlqConsumer } from './infra/listeners/video-transcode-dlq
 import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 import { AuthModule } from '../auth/auth.module';
+import { InteractionModule } from '../interaction/interaction.module';
 import { StorageModule } from '../../core/storage';
 import { MessagingModule } from '../../core/messaging';
 import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topology';
@@ -43,6 +44,7 @@ export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
       VideoShare,
     ]),
     AuthModule,
+    forwardRef(() => InteractionModule),
     StorageModule,
     MessagingModule.forFeature(VIDEO_MESSAGING_TOPOLOGY),
   ],

@@ -4,8 +4,10 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 import { CurrentUser } from '../../../auth/contracts/auth.contract';
 import { ContentReportService } from '../../application/services/content-report.service';
@@ -22,10 +24,18 @@ export class ContentReportController {
   async createReport(
     @CurrentUser('userId') reporterId?: string,
     @Body() dto?: CreateReportReqDto,
+    @Req() req?: Request,
   ): Promise<ReportSubmissionResDto> {
+    const forwardedFor = req?.headers?.['x-forwarded-for'];
+    const forwardedIp = Array.isArray(forwardedFor)
+      ? forwardedFor[0]
+      : forwardedFor?.split(',')[0]?.trim();
+    const reporterIp = req?.ip || forwardedIp || null;
+
     return this.contentReportService.createReport(
       reporterId ?? null,
       dto as CreateReportReqDto,
+      reporterIp,
     );
   }
 }

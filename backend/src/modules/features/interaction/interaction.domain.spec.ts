@@ -9,6 +9,8 @@ import { CommentCreatedEvent } from './domain/events/comment-created.event';
 import { CommentDeletedEvent } from './domain/events/comment-deleted.event';
 import { ContentReportedEvent } from './domain/events/content-reported.event';
 import { UserBlockedEvent } from './domain/events/user-blocked.event';
+import { UserUnblockedEvent } from './domain/events/user-unblocked.event';
+import { Role } from '../auth/contracts/auth.contract';
 import { CommentContent } from './domain/value-objects/comment-content.vo';
 import { ReportDetail } from './domain/value-objects/report-detail.vo';
 import { Comment } from './domain/entities/comment.entity';
@@ -110,7 +112,7 @@ describe('Interaction Module Domain Layer', () => {
       expect(block.blockedId).toBe('user-2');
 
       expect(() => UserBlock.create(undefined, 'user-1', 'user-1')).toThrow(
-        'User cannot block themselves',
+        'You cannot block yourself',
       );
     });
   });
@@ -150,7 +152,7 @@ describe('Interaction Module Domain Layer', () => {
       expect(canDelete).toBe(true);
     });
 
-    it('denies third-party users from deleting comment', async () => {
+    it('denies third-party users without staff role from deleting comment', async () => {
       const comment = Comment.create(
         'c-1',
         'video-1',
@@ -162,8 +164,44 @@ describe('Interaction Module Domain Layer', () => {
         comment,
         'unrelated-user-id',
         videoInfo!.authorId,
+        Role.USER,
       );
       expect(canDelete).toBe(false);
+    });
+
+    it('allows STAFF, MODERATOR, and ADMIN roles to delete comment (BR-INT-05)', async () => {
+      const comment = Comment.create(
+        'c-1',
+        'video-1',
+        'author-user-id',
+        'Test',
+      );
+      const videoInfo = await videoContract.getVideoBasicInfo('video-1');
+
+      expect(
+        CommentAuthorizationPolicy.canDelete(
+          comment,
+          'mod-id',
+          videoInfo!.authorId,
+          Role.MODERATOR,
+        ),
+      ).toBe(true);
+      expect(
+        CommentAuthorizationPolicy.canDelete(
+          comment,
+          'admin-id',
+          videoInfo!.authorId,
+          Role.ADMIN,
+        ),
+      ).toBe(true);
+      expect(
+        CommentAuthorizationPolicy.canDelete(
+          comment,
+          'staff-id',
+          videoInfo!.authorId,
+          'STAFF',
+        ),
+      ).toBe(true);
     });
   });
 
@@ -186,6 +224,9 @@ describe('Interaction Module Domain Layer', () => {
 
       const ev4 = new UserBlockedEvent('u-1', 'u-2');
       expect(ev4.getEventName()).toBe(UserBlockedEvent.EVENT_NAME);
+
+      const ev5 = new UserUnblockedEvent('u-1', 'u-2');
+      expect(ev5.getEventName()).toBe(UserUnblockedEvent.EVENT_NAME);
     });
   });
 });

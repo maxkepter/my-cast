@@ -61,7 +61,8 @@ export class CommentController {
   async deleteComment(
     @Param('commentId') commentId: string,
     @CurrentUser('userId') userId: string,
+    @CurrentUser('role') userRole?: string,
   ): Promise<void> {
-    await this.commentService.deleteComment(commentId, userId);
+    await this.commentService.deleteComment(commentId, userId, userRole);
   }
 }

@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Video } from '../../domain/entities/video.entity';
@@ -18,6 +24,10 @@ import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
 } from '../../../../core/messaging';
+import {
+  USER_BLOCK_QUERY_CONTRACT,
+  UserBlockQueryContract,
+} from '../../../interaction/contracts/user-block-query.contract';
 
 @Injectable()
 export class VideoInteractionService
@@ -35,6 +45,9 @@ export class VideoInteractionService
     private readonly shareRepo: Repository<VideoShare>,
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
+    @Optional()
+    @Inject(USER_BLOCK_QUERY_CONTRACT)
+    private readonly userBlockQuery?: UserBlockQueryContract,
   ) {}
 
   execute(userId: string, req: ToggleVideoLikeReqDto): Promise<VideoLikeResDto>;
@@ -74,6 +87,8 @@ export class VideoInteractionService
       throw new NotFoundException('Video not found');
     }
 
+    await this.assertNotBlocked(video.authorId, userId);
+
     const existingReaction = await this.reactionRepo.findOne({
       where: { videoId: req.videoId, userId },
     });
@@ -112,6 +127,8 @@ export class VideoInteractionService
       throw new NotFoundException('Video not found');
     }
 
+    await this.assertNotBlocked(video.authorId, userId);
+
     let isLiked = false;
     if (userId) {
       const reaction = await this.reactionRepo.findOne({
@@ -134,6 +151,8 @@ export class VideoInteractionService
       throw new NotFoundException('Video not found');
     }
 
+    await this.assertNotBlocked(video.authorId, userId);
+
     const platform = req.platform ?? SharePlatform.DIRECT_LINK;
     const share = VideoShare.create(req.videoId, userId ?? null, platform);
     await this.shareRepo.save(share);
@@ -154,5 +173,21 @@ export class VideoInteractionService
       video.sharesCount,
       embedCode,
     );
+  }
+
+  private async assertNotBlocked(
+    authorId: string,
+    userId?: string | null,
+  ): Promise<void> {
+    if (!this.userBlockQuery || !userId || authorId === userId) {
+      return;
+    }
+
+    const isBlocked = await this.userBlockQuery.isUserBlocked(authorId, userId);
+    if (isBlocked) {
+      throw new ForbiddenException(
+        'You are blocked from interacting with this channel',
+      );
+    }
   }
 }

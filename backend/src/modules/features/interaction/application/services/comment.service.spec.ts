@@ -8,6 +8,7 @@ import { CommentCreatedEvent } from '../../domain/events/comment-created.event';
 import { CommentDeletedEvent } from '../../domain/events/comment-deleted.event';
 import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
+import { Role } from '../../../auth/contracts/auth.contract';
 
 describe('CommentService', () => {
   let service: CommentService;
@@ -23,6 +24,9 @@ describe('CommentService', () => {
   let videoService: {
     getVideoBasicInfo: ReturnType<typeof vi.fn>;
     isAuthorOfVideo: ReturnType<typeof vi.fn>;
+  };
+  let userBlockService: {
+    isUserBlocked: ReturnType<typeof vi.fn>;
   };
 
   const videoId = '11111111-1111-4111-8111-111111111111';
@@ -66,10 +70,15 @@ describe('CommentService', () => {
         .mockImplementation(async (_vid, uid) => uid === creatorId),
     };
 
+    userBlockService = {
+      isUserBlocked: vi.fn().mockResolvedValue(false),
+    };
+
     service = new CommentService(
       commentRepo as any,
       eventStreamService,
       videoService as any,
+      userBlockService as any,
     );
   });
 
@@ -382,6 +391,75 @@ describe('CommentService', () => {
       expect(parent.repliesCount).toBe(4);
       expect(commentRepo.save).toHaveBeenCalledWith(parent);
       expect(commentRepo.save).toHaveBeenCalledWith(reply);
+    });
+
+    it('hides comment by moderator/staff/admin (BR-INT-05)', async () => {
+      const existing = Comment.create(
+        commentId,
+        videoId,
+        authorId,
+        'Violating comment',
+      );
+      commentRepo.findOne.mockResolvedValue(existing);
+
+      const result = await service.deleteComment(
+        commentId,
+        otherUserId,
+        Role.MODERATOR,
+      );
+
+      expect(result).toBe(true);
+      expect(existing.status).toBe(CommentStatus.HIDDEN_BY_MODERATION);
+      expect(commentRepo.save).toHaveBeenCalledWith(existing);
+    });
+  });
+
+  describe('BR-INT-03 & BR-INT-04 in createComment', () => {
+    it('throws ForbiddenException when author is blocked by video creator (BR-INT-03)', async () => {
+      userBlockService.isUserBlocked.mockResolvedValue(true);
+
+      await expect(
+        service.createComment(authorId, { videoId, content: 'Hello' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(userBlockService.isUserBlocked).toHaveBeenCalledWith(
+        creatorId,
+        authorId,
+      );
+      expect(commentRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('maps reply-to-a-reply to rootParentId and increments repliesCount on root parent (BR-INT-04)', async () => {
+      const rootParentId = '77777777-7777-4777-8777-777777777777';
+      const rootParent = Comment.create(
+        rootParentId,
+        videoId,
+        creatorId,
+        'Root',
+        null,
+      );
+      const childReply = Comment.create(
+        parentId,
+        videoId,
+        otherUserId,
+        'Child reply',
+        rootParentId,
+      );
+
+      commentRepo.findOne.mockImplementation(async (query: any) => {
+        if (query?.where?.commentId === parentId) return childReply;
+        if (query?.where?.commentId === rootParentId) return rootParent;
+        return null;
+      });
+
+      const res = await service.createComment(authorId, {
+        videoId,
+        content: 'Reply to reply',
+        parentId,
+      });
+
+      expect(res.parentId).toBe(rootParentId);
+      expect(rootParent.repliesCount).toBe(1);
+      expect(commentRepo.save).toHaveBeenCalledWith(rootParent);
     });
   });
 

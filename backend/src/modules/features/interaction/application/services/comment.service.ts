@@ -22,7 +22,9 @@ import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
 } from '../../../../core/messaging';
+import { Role } from '../../../auth/contracts/auth.contract';
 import { VideoService } from '../../../video/application/services/video.service';
+import { UserBlockService } from './user-block.service';
 
 @Injectable()
 export class CommentService
@@ -38,6 +40,7 @@ export class CommentService
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
     private readonly videoService: VideoService,
+    private readonly userBlockService: UserBlockService,
   ) {}
 
   execute(
@@ -55,7 +58,11 @@ export class CommentService
     authorId: string,
     dto: UpdateCommentReqDto,
   ): Promise<CommentItemResDto>;
-  execute(commentId: string, currentUserId: string): Promise<boolean>;
+  execute(
+    commentId: string,
+    currentUserId: string,
+    currentUserRole?: string,
+  ): Promise<boolean>;
   async execute(...args: any[]): Promise<any> {
     if (
       args.length === 2 &&
@@ -75,11 +82,12 @@ export class CommentService
       return this.updateComment(args[0], args[1], args[2]);
     }
     if (
-      args.length === 2 &&
+      (args.length === 2 ||
+        (args.length === 3 && typeof args[2] === 'string')) &&
       typeof args[0] === 'string' &&
       typeof args[1] === 'string'
     ) {
-      return this.deleteComment(args[0], args[1]);
+      return this.deleteComment(args[0], args[1], args[2]);
     }
     return this.viewComments(args[0], args[1], args[2], args[3]);
   }
@@ -122,19 +130,49 @@ export class CommentService
       throw new ForbiddenException('Comments are disabled for this video');
     }
 
+    if (videoInfo.authorId !== authorId) {
+      const isBlocked = await this.userBlockService.isUserBlocked(
+        videoInfo.authorId,
+        authorId,
+      );
+      if (isBlocked) {
+        throw new ForbiddenException(
+          'You are blocked from interacting with this channel',
+        );
+      }
+    }
+
+    let targetParentId: string | null = null;
     if (dto.parentId) {
-      const parent = await this.commentRepo.findOne({
+      const requestedParent = await this.commentRepo.findOne({
         where: {
           commentId: dto.parentId,
           videoId: dto.videoId,
           status: CommentStatus.VISIBLE,
         },
       });
-      if (!parent) {
+      if (!requestedParent) {
         throw new NotFoundException('Parent comment not found');
       }
-      parent.incrementReplies();
-      await this.commentRepo.save(parent);
+
+      let rootParent = requestedParent;
+      if (requestedParent.parentId) {
+        const foundRoot = await this.commentRepo.findOne({
+          where: {
+            commentId: requestedParent.parentId,
+            videoId: dto.videoId,
+            status: CommentStatus.VISIBLE,
+          },
+        });
+        if (!foundRoot) {
+          throw new NotFoundException('Parent comment not found');
+        }
+        rootParent = foundRoot;
+      }
+
+      targetParentId = rootParent.commentId;
+      rootParent.incrementReplies();
+      await this.commentRepo.save(rootParent);
     }
 
     const comment = Comment.create(
@@ -142,7 +180,7 @@ export class CommentService
       dto.videoId,
       authorId,
       dto.content,
-      dto.parentId ?? null,
+      targetParentId,
     );
     const saved = await this.commentRepo.save(comment);
 
@@ -182,6 +220,7 @@ export class CommentService
   async deleteComment(
     commentId: string,
     currentUserId: string,
+    currentUserRole?: string,
   ): Promise<boolean> {
     const comment = await this.commentRepo.findOne({
       where: { commentId },
@@ -201,6 +240,7 @@ export class CommentService
       comment,
       currentUserId,
       videoInfo.authorId,
+      currentUserRole,
     );
     if (!canDelete) {
       throw new ForbiddenException(
@@ -208,14 +248,23 @@ export class CommentService
       );
     }
 
+    const isAuthor = currentUserId === comment.authorId;
     const isDeletedByCreator =
-      currentUserId === videoInfo.authorId &&
-      currentUserId !== comment.authorId;
+      currentUserId === videoInfo.authorId && !isAuthor;
+    const isStaffOrMod =
+      !isAuthor &&
+      !isDeletedByCreator &&
+      currentUserRole !== undefined &&
+      [Role.ADMIN as string, Role.MODERATOR as string, 'STAFF'].includes(
+        currentUserRole,
+      );
 
-    if (isDeletedByCreator) {
-      comment.deleteByCreator();
-    } else {
+    if (isAuthor) {
       comment.deleteByAuthor();
+    } else if (isDeletedByCreator) {
+      comment.deleteByCreator();
+    } else if (isStaffOrMod) {
+      comment.hideByModerator();
     }
 
     if (comment.parentId) {
