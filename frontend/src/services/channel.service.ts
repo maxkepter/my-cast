@@ -6,11 +6,6 @@ import {
   SubscribedChannelRes,
   UpdateChannelReq,
 } from "@/types/channel";
-import { mockChannelService } from "./channel.mock";
-
-export const isMockChannelEnabled = (): boolean => {
-  return process.env.NEXT_PUBLIC_USE_MOCK_CHANNEL === "true";
-};
 
 interface HttpErrorShape {
   response?: {
@@ -82,19 +77,11 @@ export function getChannelErrorMessage(error: unknown): string {
 
 export class ChannelService implements ChannelServiceContract {
   async getMyChannel(): Promise<ChannelDetailRes> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.getMyChannel();
-    }
-
     const response = await apiClient.get<ChannelDetailRes>("/channels/me");
     return response.data;
   }
 
   async getSubscriptions(): Promise<SubscribedChannelRes[]> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.getSubscriptions();
-    }
-
     const response = await apiClient.get<SubscribedChannelRes[]>(
       "/channels/subscriptions",
     );
@@ -102,10 +89,6 @@ export class ChannelService implements ChannelServiceContract {
   }
 
   async getChannel(identifier: string): Promise<ChannelDetailRes> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.getChannel(identifier);
-    }
-
     const response = await apiClient.get<ChannelDetailRes>(
       `/channels/${encodeURIComponent(identifier)}`,
     );
@@ -116,10 +99,6 @@ export class ChannelService implements ChannelServiceContract {
     channelId: string,
     req: UpdateChannelReq,
   ): Promise<ChannelDetailRes> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.updateChannel(channelId, req);
-    }
-
     const response = await apiClient.patch<ChannelDetailRes>(
       `/channels/${channelId}`,
       req,
@@ -128,10 +107,6 @@ export class ChannelService implements ChannelServiceContract {
   }
 
   async followChannel(channelId: string): Promise<FollowStatusRes> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.followChannel(channelId);
-    }
-
     const response = await apiClient.post<FollowStatusRes>(
       `/channels/${channelId}/follow`,
     );
@@ -139,10 +114,6 @@ export class ChannelService implements ChannelServiceContract {
   }
 
   async unfollowChannel(channelId: string): Promise<FollowStatusRes> {
-    if (isMockChannelEnabled()) {
-      return mockChannelService.unfollowChannel(channelId);
-    }
-
     const response = await apiClient.delete<FollowStatusRes>(
       `/channels/${channelId}/follow`,
     );

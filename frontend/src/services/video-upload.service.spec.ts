@@ -9,10 +9,6 @@ import {
   videoUploadService,
 } from "./video-upload.service";
 import {
-  MockVideoUploadService,
-  mockVideoUploadService,
-} from "./video-upload.mock";
-import {
   CompleteVideoUploadRes,
   InitiateVideoUploadReq,
   InitiateVideoUploadRes,
@@ -32,21 +28,13 @@ vi.mock("@/lib/api-client", () => ({
 }));
 
 describe("VideoUploadService (100% Axios)", () => {
-  const originalMockEnv = process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
     vi.spyOn(axios, "create").mockReturnValue(mockS3Client as never);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (originalMockEnv === undefined) {
-      delete process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
-    } else {
-      process.env.NEXT_PUBLIC_USE_MOCK_VIDEO = originalMockEnv;
-    }
   });
 
   it("exports singleton videoUploadService", () => {
@@ -220,7 +208,6 @@ describe("VideoUploadService (100% Axios)", () => {
 
       const chunk2 = chunk1 + '"PROCESSING","message":"Transcoding"}\n\n';
 
-      // Tail delivered without trailing \n\n when apiClient.get resolves
       const finalFullText =
         chunk2 +
         "event: failed\n" +
@@ -322,25 +309,6 @@ describe("VideoUploadService (100% Axios)", () => {
     });
   });
 
-  describe("Mock activation guard", () => {
-    it('routes to mockVideoUploadService ONLY when NEXT_PUBLIC_USE_MOCK_VIDEO === "true"', async () => {
-      process.env.NEXT_PUBLIC_USE_MOCK_VIDEO = "true";
-      mockVideoUploadService.reset();
-      mockVideoUploadService.setStepDelayMs(0);
-
-      const res = await videoUploadService.initiateUpload({
-        title: "Mock Video",
-        fileName: "mock.mp4",
-        contentType: "video/mp4",
-        fileSize: 1024,
-        videoConfig: { visibility: "PUBLIC", allowComments: true },
-      });
-
-      expect(res.videoId).toBe("mock-video-1");
-      expect(apiClient.post).not.toHaveBeenCalled();
-    });
-  });
-
   describe("getVideoUploadErrorMessage", () => {
     it("returns fallback messages for 400 and unknown errors", () => {
       expect(
@@ -352,61 +320,5 @@ describe("VideoUploadService (100% Axios)", () => {
         "Đã xảy ra lỗi không xác định khi tải video lên.",
       );
     });
-  });
-});
-
-describe("MockVideoUploadService", () => {
-  let mockService: MockVideoUploadService;
-
-  beforeEach(() => {
-    mockService = new MockVideoUploadService({ stepDelayMs: 0 });
-  });
-
-  it("emits normal SSE progression (UPLOADED -> PROCESSING -> PROCESSED)", async () => {
-    const events: VideoStatusEventPayload[] = [];
-    const onComplete = vi.fn();
-
-    await mockService.subscribeStatusEvents("mock-video-1", {
-      onEvent: (payload) => events.push(payload),
-      onComplete,
-    });
-
-    expect(events.map((e) => e.status)).toEqual([
-      "UPLOADED",
-      "PROCESSING",
-      "PROCESSED",
-    ]);
-    expect(events.map((e) => e.event)).toEqual([
-      "status",
-      "processing",
-      "completed",
-    ]);
-    expect(onComplete).toHaveBeenCalledTimes(1);
-  });
-
-  it("emits simulated FAILED event with reason and errorCode for failure recovery testing", async () => {
-    mockService.setSimulateFailure(
-      true,
-      "Unsupported codec H.266",
-      "PROBE_FAILED",
-    );
-    const events: VideoStatusEventPayload[] = [];
-    const onComplete = vi.fn();
-
-    await mockService.subscribeStatusEvents("mock-video-fail-1", {
-      onEvent: (payload) => events.push(payload),
-      onComplete,
-    });
-
-    expect(events.map((e) => e.status)).toEqual([
-      "UPLOADED",
-      "PROCESSING",
-      "FAILED",
-    ]);
-    const last = events[2];
-    expect(last.event).toBe("failed");
-    expect(last.reason).toBe("Unsupported codec H.266");
-    expect(last.errorCode).toBe("PROBE_FAILED");
-    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });

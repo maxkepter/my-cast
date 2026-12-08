@@ -12,11 +12,6 @@ import {
   VideoUploadServiceContract,
   VideoUploadStatus,
 } from "@/types/video-upload";
-import { mockVideoUploadService } from "./video-upload.mock";
-
-export const isMockVideoUploadEnabled = (): boolean => {
-  return process.env.NEXT_PUBLIC_USE_MOCK_VIDEO === "true";
-};
 
 export class VideoUploadError extends Error {
   readonly status?: number;
@@ -196,10 +191,6 @@ export class VideoUploadService implements VideoUploadServiceContract {
   async initiateUpload(
     req: InitiateVideoUploadReq,
   ): Promise<InitiateVideoUploadRes> {
-    if (isMockVideoUploadEnabled()) {
-      return mockVideoUploadService.initiateUpload(req);
-    }
-
     try {
       const response = await apiClient.post<InitiateVideoUploadRes>(
         "/videos/upload",
@@ -217,15 +208,6 @@ export class VideoUploadService implements VideoUploadServiceContract {
     onProgress?: (progress: UploadProgressInfo) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    if (isMockVideoUploadEnabled()) {
-      return mockVideoUploadService.uploadFileToS3(
-        uploadUrl,
-        file,
-        onProgress,
-        signal,
-      );
-    }
-
     // Dedicated clean Axios instance so apiClient Bearer Authorization is never sent to S3 presigned URLs.
     const s3Client = axios.create();
 
@@ -257,10 +239,6 @@ export class VideoUploadService implements VideoUploadServiceContract {
   async completeUpload(
     req: CompleteVideoUploadReq,
   ): Promise<CompleteVideoUploadRes> {
-    if (isMockVideoUploadEnabled()) {
-      return mockVideoUploadService.completeUpload(req);
-    }
-
     try {
       const response = await apiClient.post<CompleteVideoUploadRes>(
         "/videos/completeUpload",
@@ -277,14 +255,6 @@ export class VideoUploadService implements VideoUploadServiceContract {
     handlers: VideoStatusStreamHandlers,
     signal?: AbortSignal,
   ): Promise<void> {
-    if (isMockVideoUploadEnabled()) {
-      return mockVideoUploadService.subscribeStatusEvents(
-        videoId,
-        handlers,
-        signal,
-      );
-    }
-
     let lastIndex = 0;
     let buffer = "";
 

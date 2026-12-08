@@ -16,6 +16,9 @@ export interface CommentItemRes {
   commentId: string;
   videoId: string;
   authorId: string;
+  authorDisplayName?: string;
+  authorAvatarUrl?: string;
+  authorChannelHandle?: string | null;
   content: string;
   parentId: string | null;
   status: CommentStatus;

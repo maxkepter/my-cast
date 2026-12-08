@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AxiosError } from "axios";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -7,9 +7,9 @@ import {
   recommendationService,
 } from "./recommendation.service";
 import {
-  MockRecommendationService,
-  mockRecommendationService,
-} from "./recommendation.mock";
+  HomeRecommendationRes,
+  WatchRecommendationRes,
+} from "@/types/recommendation";
 
 vi.mock("@/lib/api-client", () => ({
   apiClient: {
@@ -17,29 +17,46 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 
+const sampleHomeFixture: HomeRecommendationRes = {
+  isAuthenticated: true,
+  feedMode: "SUBSCRIPTIONS_MIXED_TRENDING_7D",
+  feed: [
+    {
+      videoId: "vid-1",
+      authorId: "auth-1",
+      title: "MyCast Architecture",
+      description: "Overview",
+      thumbnailUrl: "https://cdn.example.com/1.jpg",
+      views: 1500,
+      likesCount: 120,
+      sharesCount: 15,
+      durationSeconds: 420,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      source: "SUBSCRIPTION",
+      channel: {
+        channelId: "ch-1",
+        ownerId: "auth-1",
+        name: "MyCast Official",
+        handle: "@mycast",
+        avatarUrl: "",
+      },
+    },
+  ],
+  recentHistory: [],
+};
+
+const sampleWatchFixture: WatchRecommendationRes = {
+  currentVideoId: "vid-1/2",
+  total: 1,
+  items: sampleHomeFixture.feed,
+};
+
 describe("RecommendationService", () => {
   let service: RecommendationService;
-  const originalUseMock = process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
-  const originalNodeEnv = process.env.NODE_ENV;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
-    vi.stubEnv("NODE_ENV", "test");
     service = new RecommendationService();
-  });
-
-  afterEach(() => {
-    if (originalUseMock !== undefined) {
-      process.env.NEXT_PUBLIC_USE_MOCK_VIDEO = originalUseMock;
-    } else {
-      delete process.env.NEXT_PUBLIC_USE_MOCK_VIDEO;
-    }
-    if (originalNodeEnv !== undefined) {
-      vi.stubEnv("NODE_ENV", originalNodeEnv);
-    } else {
-      vi.unstubAllEnvs();
-    }
   });
 
   it("exports a singleton recommendationService instance", () => {
@@ -47,57 +64,37 @@ describe("RecommendationService", () => {
   });
 
   it("fetches home recommendations via GET /recommendations/home", async () => {
-    const fixture = await mockRecommendationService.getHomeRecommendations(true);
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: fixture });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: sampleHomeFixture });
 
-    const result = await service.getHomeRecommendations(true);
+    const result = await service.getHomeRecommendations();
 
     expect(apiClient.get).toHaveBeenCalledWith("/recommendations/home");
-    expect(result).toEqual(fixture);
+    expect(result).toEqual(sampleHomeFixture);
   });
 
   it("fetches watch recommendations via GET /recommendations/watch/:videoId with URI encoding", async () => {
-    const fixture =
-      await mockRecommendationService.getWatchRecommendations("vid-1/2");
-    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: fixture });
+    vi.mocked(apiClient.get).mockResolvedValueOnce({
+      data: sampleWatchFixture,
+    });
 
     const result = await service.getWatchRecommendations("vid-1/2");
 
     expect(apiClient.get).toHaveBeenCalledWith(
       "/recommendations/watch/vid-1%2F2",
     );
-    expect(result).toEqual(fixture);
+    expect(result).toEqual(sampleWatchFixture);
   });
 
-  it("delegates to mockRecommendationService when NEXT_PUBLIC_USE_MOCK_VIDEO is true", async () => {
-    process.env.NEXT_PUBLIC_USE_MOCK_VIDEO = "true";
-
-    const guestResult = await service.getHomeRecommendations(false);
-    const watchResult = await service.getWatchRecommendations("trend-7d-1");
-
-    expect(apiClient.get).not.toHaveBeenCalled();
-    expect(guestResult.feedMode).toBe("GUEST_TRENDING_7D");
-    expect(guestResult.feed).toHaveLength(30);
-    expect(guestResult.recentHistory).toEqual([]);
-    expect(watchResult.items.length).toBeLessThanOrEqual(40);
-    expect(
-      watchResult.items.some((item) => item.videoId === "trend-7d-1"),
-    ).toBe(false);
-  });
-
-  it("falls back to mock in development when backend is unreachable", async () => {
-    vi.stubEnv("NODE_ENV", "development");
+  it("propagates network errors without falling back to mock data", async () => {
     const networkError = new AxiosError("Network Error", "ERR_NETWORK");
     vi.mocked(apiClient.get).mockRejectedValueOnce(networkError);
 
-    const result = await service.getHomeRecommendations(false);
-
-    expect(result.feedMode).toBe("GUEST_TRENDING_7D");
-    expect(result.feed).toHaveLength(30);
+    await expect(service.getHomeRecommendations()).rejects.toThrow(
+      "Network Error",
+    );
   });
 
-  it("propagates HTTP errors in development when backend returns a response", async () => {
-    vi.stubEnv("NODE_ENV", "development");
+  it("propagates HTTP errors when backend returns an error response", async () => {
     const notFoundError = new AxiosError(
       "Not Found",
       "ERR_BAD_REQUEST",
@@ -116,56 +113,6 @@ describe("RecommendationService", () => {
     await expect(
       service.getWatchRecommendations("missing-id"),
     ).rejects.toThrow("Not Found");
-  });
-
-  it("propagates network errors outside development mode", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const networkError = new AxiosError("Network Error", "ERR_NETWORK");
-    vi.mocked(apiClient.get).mockRejectedValueOnce(networkError);
-
-    await expect(service.getHomeRecommendations(false)).rejects.toThrow(
-      "Network Error",
-    );
-  });
-});
-
-describe("MockRecommendationService", () => {
-  let mockService: MockRecommendationService;
-
-  beforeEach(() => {
-    mockService = new MockRecommendationService();
-  });
-
-  it("returns 30 trending videos and empty recentHistory for guests", async () => {
-    const res = await mockService.getHomeRecommendations(false);
-
-    expect(res.isAuthenticated).toBe(false);
-    expect(res.feedMode).toBe("GUEST_TRENDING_7D");
-    expect(res.feed).toHaveLength(30);
-    expect(res.recentHistory).toEqual([]);
-    expect(res.feed.every((item) => item.source === "TRENDING_7D")).toBe(true);
-  });
-
-  it("returns 30 mixed videos and 10 recentHistory items for authenticated users", async () => {
-    const res = await mockService.getHomeRecommendations(true);
-
-    expect(res.isAuthenticated).toBe(true);
-    expect(res.feedMode).toBe("SUBSCRIPTIONS_MIXED_TRENDING_7D");
-    expect(res.feed).toHaveLength(30);
-    expect(res.recentHistory).toHaveLength(10);
-    expect(res.recentHistory.every((item) => Boolean(item.watchedAt))).toBe(
-      true,
-    );
-  });
-
-  it("returns at most 40 watch recommendations excluding the current videoId", async () => {
-    const targetId = "channel-7d-1";
-    const res = await mockService.getWatchRecommendations(targetId);
-
-    expect(res.currentVideoId).toBe(targetId);
-    expect(res.items.length).toBeLessThanOrEqual(40);
-    expect(res.total).toBe(res.items.length);
-    expect(res.items.some((item) => item.videoId === targetId)).toBe(false);
   });
 });
 

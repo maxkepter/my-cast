@@ -4,27 +4,12 @@ import {
   HomeRecommendationRes,
   WatchRecommendationRes,
 } from "@/types/recommendation";
-import { mockRecommendationService } from "./recommendation.mock";
 
 export interface RecommendationServiceContract {
   getHomeRecommendations(
     isAuthenticated?: boolean,
   ): Promise<HomeRecommendationRes>;
   getWatchRecommendations(videoId: string): Promise<WatchRecommendationRes>;
-}
-
-export const isMockRecommendationEnabled = (): boolean => {
-  return process.env.NEXT_PUBLIC_USE_MOCK_VIDEO === "true";
-};
-
-function shouldFallbackToMock(error: unknown): boolean {
-  if (process.env.NODE_ENV !== "development") {
-    return false;
-  }
-  if (axios.isAxiosError(error)) {
-    return !error.response;
-  }
-  return false;
 }
 
 export function extractRecommendationErrorMessage(
@@ -53,43 +38,22 @@ export function extractRecommendationErrorMessage(
 
 export class RecommendationService implements RecommendationServiceContract {
   async getHomeRecommendations(
-    isAuthenticated = false,
+    _isAuthenticated = false,
   ): Promise<HomeRecommendationRes> {
-    if (isMockRecommendationEnabled()) {
-      return mockRecommendationService.getHomeRecommendations(isAuthenticated);
-    }
-
-    try {
-      const response = await apiClient.get<HomeRecommendationRes>(
-        "/recommendations/home",
-      );
-      return response.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockRecommendationService.getHomeRecommendations(isAuthenticated);
-      }
-      throw error;
-    }
+    void _isAuthenticated;
+    const response = await apiClient.get<HomeRecommendationRes>(
+      "/recommendations/home",
+    );
+    return response.data;
   }
 
   async getWatchRecommendations(
     videoId: string,
   ): Promise<WatchRecommendationRes> {
-    if (isMockRecommendationEnabled()) {
-      return mockRecommendationService.getWatchRecommendations(videoId);
-    }
-
-    try {
-      const response = await apiClient.get<WatchRecommendationRes>(
-        `/recommendations/watch/${encodeURIComponent(videoId)}`,
-      );
-      return response.data;
-    } catch (error) {
-      if (shouldFallbackToMock(error)) {
-        return mockRecommendationService.getWatchRecommendations(videoId);
-      }
-      throw error;
-    }
+    const response = await apiClient.get<WatchRecommendationRes>(
+      `/recommendations/watch/${encodeURIComponent(videoId)}`,
+    );
+    return response.data;
   }
 }
 
