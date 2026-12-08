@@ -1,0 +1,59 @@
+name: Video Transcoder CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "video-transcoder/**"
+      - ".github/workflows/video-transcoder.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "video-transcoder/**"
+      - ".github/workflows/video-transcoder.yml"
+
+defaults:
+  run:
+    working-directory: video-transcoder
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+
+      # ponytail: CD tạm tắt. Bỏ comment khi kích hoạt lại deployment.
+      # - name: Build and push Docker image
+      #   run: |
+      #     docker build -t ghcr.io/maxkepter/my-cast-transcoder:latest .
+      #     if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
+      #       echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      #       docker push ghcr.io/maxkepter/my-cast-transcoder:latest
+      #     fi
+
+      # - name: Deploy to VPS
+      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      #   uses: appleboy/ssh-action@v1.0.3
+      #   with:
+      #     host: ${{ secrets.VPS_HOST }}
+      #     username: ${{ secrets.VPS_USER }}
+      #     key: ${{ secrets.VPS_SSH_KEY }}
+      #     script: |
+      #       cd ~/my-cast || cd /root/my-cast
+      #       git pull origin main
+      #       echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      #       docker compose pull transcoder
+      #       docker compose up -d transcoder
+      #       docker image prune -f
+      # ponytail: Zero-downtime rolling update skipped. Add worker healthcheck/graceful shutdown when scaling.
