@@ -1,17 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "My-Cast — Livestream & Podcast Studio",
@@ -19,16 +8,20 @@ export const metadata: Metadata = {
     "Nền tảng Livestream và Video Podcast độ trễ siêu thấp chuyên nghiệp cho Creator",
 };
 
+const fontVariables = {
+  "--font-geist-sans":
+    'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  "--font-geist-mono":
+    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+} as React.CSSProperties;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="vi"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
-    >
+    <html lang="vi" style={fontVariables} className="h-full antialiased dark">
       <body className="min-h-full flex flex-col bg-[#1c1c1c] text-[#ececec] font-sans selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
         <Providers>{children}</Providers>
       </body>
