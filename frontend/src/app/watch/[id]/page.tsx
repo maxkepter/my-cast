@@ -3,17 +3,27 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Flag } from "lucide-react";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
 import { DiscussionForum } from "@/components/discussion/discussion-forum";
+import { ReportModal } from "@/components/interaction/report-modal";
+import { SubscribeButton } from "@/components/channel/subscribe-button";
+import { FollowStatusRes } from "@/types/channel";
+
+const DEFAULT_VIDEO_AUTHOR_ID = "00000000-0000-4000-8000-000000000001";
+const DEFAULT_CHANNEL_ID = "00000000-0000-4000-8000-000000000001";
+const PLACEHOLDER_VIDEO_TITLE =
+  "Kiến Trúc Phân Tầng Clean Architecture & Domain-Driven Design Cho Nền Tảng Video";
 
 export default function WatchVideoPage() {
   const params = useParams();
   const videoId = (params?.id as string) || "clean-architecture-ddd";
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [followersCount, setFollowersCount] = useState(45800);
   const [likesCount, setLikesCount] = useState(342);
   const [hasLiked, setHasLiked] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const handleLike = () => {
     if (hasLiked) {
@@ -90,19 +100,19 @@ export default function WatchVideoPage() {
                           Trần Hoàng Minh
                         </Link>
                         <span className="text-[11px] text-[#8a8a8a] block">
-                          45.8K người đăng ký
+                          {followersCount.toLocaleString("vi-VN")} người đăng ký
                         </span>
                       </div>
-                      <button
-                        onClick={() => setIsSubscribed(!isSubscribed)}
-                        className={`ml-3 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                          isSubscribed
-                            ? "bg-[#222222] text-[#ececec] border border-[#333]"
-                            : "bg-[#9bf73c] text-[#141414] hover:bg-[#7ad81f]"
-                        }`}
-                      >
-                        {isSubscribed ? "Đã đăng ký" : "Đăng ký"}
-                      </button>
+                      <SubscribeButton
+                        channelId={DEFAULT_CHANNEL_ID}
+                        ownerId={DEFAULT_VIDEO_AUTHOR_ID}
+                        initialFollowing={false}
+                        initialFollowersCount={followersCount}
+                        onFollowChange={(status: FollowStatusRes) =>
+                          setFollowersCount(status.followersCount)
+                        }
+                        className="ml-3"
+                      />
                     </div>
 
                     {/* Actions: Like, Share, Save */}
@@ -164,6 +174,16 @@ export default function WatchVideoPage() {
                         </svg>
                         <span>Lưu</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsReportModalOpen(true)}
+                        aria-label="Báo cáo video"
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2d2d2d] hover:bg-[#3d3d3d] text-[#ececec] text-xs font-semibold border border-[#525252] transition-colors"
+                      >
+                        <Flag className="w-4 h-4 text-[#8a8a8a]" />
+                        <span>Báo cáo</span>
+                      </button>
                     </div>
                   </div>
 
@@ -185,7 +205,18 @@ export default function WatchVideoPage() {
               </div>
 
               {/* Diễn đàn Thảo luận & Phản biện (Discussion-First) */}
-              <DiscussionForum videoId={videoId} />
+              <DiscussionForum
+                videoId={videoId}
+                videoAuthorId={DEFAULT_VIDEO_AUTHOR_ID}
+              />
+
+              <ReportModal
+                isOpen={isReportModalOpen}
+                onClose={() => setIsReportModalOpen(false)}
+                targetType="VIDEO"
+                targetId={videoId}
+                targetLabel={PLACEHOLDER_VIDEO_TITLE}
+              />
             </div>
 
             {/* CỘT PHẢI (4 CỘT): Video Tiếp Theo (Up Next) */}

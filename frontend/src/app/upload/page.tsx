@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, LogIn, RefreshCw } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Loader2,
+  LogIn,
+  RefreshCw,
+  Settings,
+  Upload,
+} from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { ChannelCustomizeForm } from "@/components/channel/channel-customize-form";
 import {
   UploadDropzone,
   resolveVideoMimeType,
@@ -32,6 +40,7 @@ import {
 } from "@/types/video-upload";
 
 type UploadPageStage = "dropzone" | "metadata" | "progress";
+type StudioTab = "upload" | "channel";
 
 function createInitialDraft(file: File | null): UploadMetadataDraft {
   return {
@@ -44,12 +53,22 @@ function createInitialDraft(file: File | null): UploadMetadataDraft {
   };
 }
 
-export default function UploadPage() {
+function UploadStudioContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryTab: StudioTab =
+    searchParams.get("tab") === "channel" ? "channel" : "upload";
   const { user, isAuthenticated, isLoading } = useAuth();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
+  const [prevQueryTab, setPrevQueryTab] = useState<StudioTab>(queryTab);
+  const [studioTab, setStudioTab] = useState<StudioTab>(queryTab);
+
+  if (prevQueryTab !== queryTab) {
+    setPrevQueryTab(queryTab);
+    setStudioTab(queryTab);
+  }
 
   const [stage, setStage] = useState<UploadPageStage>("dropzone");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -407,66 +426,121 @@ export default function UploadPage() {
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h1 className="text-2xl sm:text-3xl font-bold text-[#ececec] tracking-tight">
-                        Tải video lên
+                        {studioTab === "channel"
+                          ? "Tùy chỉnh kênh"
+                          : "Tải video lên"}
                       </h1>
                       <p className="mt-1 text-sm text-[#8a8a8a]">
-                        Chọn tệp video nguồn (tối đa 100 MB), thiết lập hiển thị
-                        và theo dõi tiến trình xử lý.
+                        {studioTab === "channel"
+                          ? "Cập nhật tên kênh, mô tả, ảnh đại diện, ảnh bìa và liên kết mạng xã hội."
+                          : "Chọn tệp video nguồn (tối đa 100 MB), thiết lập hiển thị và theo dõi tiến trình xử lý."}
                       </p>
                     </div>
 
-                    {stage === "metadata" && selectedFile && (
-                      <button
-                        type="button"
-                        disabled={isInitiating}
-                        onClick={handleChangeFileOrReset}
-                        className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2d2d2d] border border-[#525252] hover:bg-[#3d3d3d] text-sm font-semibold text-[#ececec] transition-colors motion-reduce:transition-none disabled:opacity-50"
-                      >
-                        <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                        <span>Đổi tệp khác</span>
-                      </button>
-                    )}
+                    {studioTab === "upload" &&
+                      stage === "metadata" &&
+                      selectedFile && (
+                        <button
+                          type="button"
+                          disabled={isInitiating}
+                          onClick={handleChangeFileOrReset}
+                          className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2d2d2d] border border-[#525252] hover:bg-[#3d3d3d] text-sm font-semibold text-[#ececec] transition-colors motion-reduce:transition-none disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                          <span>Đổi tệp khác</span>
+                        </button>
+                      )}
+                  </div>
+
+                  {/* Creator Studio Tab Bar */}
+                  <div
+                    role="tablist"
+                    aria-label="Creator Studio"
+                    className="flex flex-wrap items-center gap-2 pt-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={studioTab === "upload"}
+                      onClick={() => {
+                        setStudioTab("upload");
+                        router.replace("/upload");
+                      }}
+                      className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-colors ${
+                        studioTab === "upload"
+                          ? "bg-[#9bf73c] text-[#1c1c1c] font-bold"
+                          : "bg-[#2d2d2d] text-[#ececec] border border-[#525252] hover:bg-[#3d3d3d] font-medium"
+                      }`}
+                    >
+                      <Upload className="w-4 h-4" aria-hidden="true" />
+                      <span>Tải video lên</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={studioTab === "channel"}
+                      onClick={() => {
+                        setStudioTab("channel");
+                        router.replace("/upload?tab=channel");
+                      }}
+                      className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-colors ${
+                        studioTab === "channel"
+                          ? "bg-[#9bf73c] text-[#1c1c1c] font-bold"
+                          : "bg-[#2d2d2d] text-[#ececec] border border-[#525252] hover:bg-[#3d3d3d] font-medium"
+                      }`}
+                    >
+                      <Settings className="w-4 h-4" aria-hidden="true" />
+                      <span>Tùy chỉnh kênh</span>
+                    </button>
                   </div>
                 </header>
 
-                {/* Stage Views */}
-                {stage === "dropzone" && (
-                  <UploadDropzone
-                    onFileSelected={handleFileSelected}
-                    externalError={dropzoneError}
-                  />
-                )}
+                {studioTab === "channel" ? (
+                  <ChannelCustomizeForm />
+                ) : (
+                  <>
+                    {/* Stage Views */}
+                    {stage === "dropzone" && (
+                      <UploadDropzone
+                        onFileSelected={handleFileSelected}
+                        externalError={dropzoneError}
+                      />
+                    )}
 
-                {stage === "metadata" && selectedFile && (
-                  <UploadMetadataForm
-                    videoFile={selectedFile}
-                    draft={draft}
-                    onDraftChange={setDraft}
-                    onSubmit={handleSubmitMetadata}
-                    onCancel={handleChangeFileOrReset}
-                    isSubmitting={isInitiating}
-                    submitError={submitError}
-                    cancelNotice={cancelNotice}
-                  />
-                )}
+                    {stage === "metadata" && selectedFile && (
+                      <UploadMetadataForm
+                        videoFile={selectedFile}
+                        draft={draft}
+                        onDraftChange={setDraft}
+                        onSubmit={handleSubmitMetadata}
+                        onCancel={handleChangeFileOrReset}
+                        isSubmitting={isInitiating}
+                        submitError={submitError}
+                        cancelNotice={cancelNotice}
+                      />
+                    )}
 
-                {stage === "progress" && selectedFile && (
-                  <UploadProgressTracker
-                    videoTitle={draft.title || selectedFile.name}
-                    videoId={videoId}
-                    pipelineStep={pipelineStep}
-                    progress={uploadProgress}
-                    sseStatus={sseStatus}
-                    sseMessage={sseMessage}
-                    failureReason={failureReason}
-                    failureErrorCode={failureErrorCode}
-                    channelHref={channelHref}
-                    onCancelUpload={handleCancelUpload}
-                    onResetNewUpload={handleChangeFileOrReset}
-                    onRetryMetadata={
-                      isPreSseFailure ? handleReturnToMetadataEdit : undefined
-                    }
-                  />
+                    {stage === "progress" && selectedFile && (
+                      <UploadProgressTracker
+                        videoTitle={draft.title || selectedFile.name}
+                        videoId={videoId}
+                        pipelineStep={pipelineStep}
+                        progress={uploadProgress}
+                        sseStatus={sseStatus}
+                        sseMessage={sseMessage}
+                        failureReason={failureReason}
+                        failureErrorCode={failureErrorCode}
+                        channelHref={channelHref}
+                        onCancelUpload={handleCancelUpload}
+                        onResetNewUpload={handleChangeFileOrReset}
+                        onRetryMetadata={
+                          isPreSseFailure
+                            ? handleReturnToMetadataEdit
+                            : undefined
+                        }
+                      />
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -474,5 +548,22 @@ export default function UploadPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function UploadPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#1c1c1c] text-[#ececec]">
+          <Loader2
+            className="w-7 h-7 text-[#9bf73c] animate-spin"
+            aria-hidden="true"
+          />
+        </div>
+      }
+    >
+      <UploadStudioContent />
+    </Suspense>
   );
 }
