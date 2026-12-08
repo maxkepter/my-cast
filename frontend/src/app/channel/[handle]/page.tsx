@@ -11,6 +11,7 @@ import {
   Globe,
   ListVideo,
   Loader2,
+  Plus,
   Settings,
   Users,
 } from "lucide-react";
@@ -19,11 +20,20 @@ import { YtNavbar } from "@/components/youtube/yt-navbar";
 import { YtSidebar } from "@/components/youtube/yt-sidebar";
 import { BlockUserButton } from "@/components/interaction/block-user-button";
 import { SubscribeButton } from "@/components/channel/subscribe-button";
+import { PlaylistCard } from "@/components/playlist/playlist-card";
+import { CreatePlaylistDialog } from "@/components/playlist/create-playlist-dialog";
+import { EditPlaylistDialog } from "@/components/playlist/edit-playlist-dialog";
+import { DeletePlaylistDialog } from "@/components/playlist/delete-playlist-dialog";
 import {
   channelService,
   getChannelErrorMessage,
 } from "@/services/channel.service";
+import {
+  extractVideoErrorMessage,
+  videoService,
+} from "@/services/video.service";
 import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
+import { PlaylistRes } from "@/types/playlist";
 
 type ChannelTab = "HOME" | "VIDEOS" | "PLAYLISTS" | "ABOUT";
 
@@ -87,6 +97,17 @@ export default function ChannelProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [playlists, setPlaylists] = useState<PlaylistRes[]>([]);
+  const [playlistsLoading, setPlaylistsLoading] = useState(false);
+  const [playlistsError, setPlaylistsError] = useState<string | null>(null);
+  const [isCreatePlaylistOpen, setIsCreatePlaylistOpen] = useState(false);
+  const [editingPlaylist, setEditingPlaylist] = useState<PlaylistRes | null>(
+    null,
+  );
+  const [deletingPlaylist, setDeletingPlaylist] = useState<PlaylistRes | null>(
+    null,
+  );
+
   useEffect(() => {
     let isMounted = true;
 
@@ -113,6 +134,36 @@ export default function ChannelProfilePage() {
       isMounted = false;
     };
   }, [normalizedIdentifier]);
+
+  useEffect(() => {
+    if (activeTab !== "PLAYLISTS" || !channel?.ownerId) return;
+    let isMounted = true;
+    const loadPlaylists = async () => {
+      setPlaylistsLoading(true);
+      setPlaylistsError(null);
+      try {
+        const res = await videoService.getPlaylistsByAuthor(
+          channel.ownerId,
+          1,
+          20,
+        );
+        if (!isMounted) return;
+        setPlaylists(res.data);
+      } catch (err: unknown) {
+        if (!isMounted) return;
+        setPlaylistsError(
+          extractVideoErrorMessage(err, "Không thể tải danh sách phát."),
+        );
+      } finally {
+        if (isMounted) setPlaylistsLoading(false);
+      }
+    };
+
+    void loadPlaylists();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeTab, channel?.ownerId]);
 
   const handleFollowChange = (status: FollowStatusRes) => {
     setChannel((prev) =>
@@ -376,19 +427,67 @@ export default function ChannelProfilePage() {
 
                 {/* Tab: PLAYLISTS */}
                 {activeTab === "PLAYLISTS" && (
-                  <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
-                    <ListVideo
-                      className="w-9 h-9 text-[#8a8a8a] mx-auto"
-                      aria-hidden="true"
-                    />
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-[#ececec]">
-                        Danh sách phát
-                      </h3>
-                      <p className="text-xs text-[#8a8a8a]">
-                        Kênh chưa tạo danh sách phát công khai nào.
-                      </p>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="text-sm font-bold text-[#ececec]">
+                        Danh sách phát ({playlists.length})
+                      </h2>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() => setIsCreatePlaylistOpen(true)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Tạo danh sách phát
+                        </button>
+                      )}
                     </div>
+
+                    {playlistsLoading ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 flex flex-col items-center justify-center gap-3">
+                        <Loader2 className="w-7 h-7 text-[#9bf73c] animate-spin" />
+                        <p className="text-xs text-[#8a8a8a]">
+                          Đang tải danh sách phát...
+                        </p>
+                      </div>
+                    ) : playlistsError ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-8 text-center space-y-2">
+                        <AlertCircle className="w-8 h-8 text-[#ff5c5c] mx-auto" />
+                        <p className="text-xs text-[#8a8a8a]">
+                          {playlistsError}
+                        </p>
+                      </div>
+                    ) : playlists.length === 0 ? (
+                      <div className="rounded-2xl bg-[#1c1c1c] border border-[#525252] p-10 text-center space-y-3">
+                        <ListVideo
+                          className="w-9 h-9 text-[#8a8a8a] mx-auto"
+                          aria-hidden="true"
+                        />
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-bold text-[#ececec]">
+                            Danh sách phát
+                          </h3>
+                          <p className="text-xs text-[#8a8a8a]">
+                            {isOwner
+                              ? "Bạn chưa tạo danh sách phát nào trên kênh này."
+                              : "Kênh chưa tạo danh sách phát công khai nào."}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+                        {playlists.map((pl) => (
+                          <PlaylistCard
+                            key={pl.playlistId}
+                            playlist={pl}
+                            isOwner={isOwner}
+                            onEdit={(item) => setEditingPlaylist(item)}
+                            onDelete={(item) => setDeletingPlaylist(item)}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -474,6 +573,36 @@ export default function ChannelProfilePage() {
           </div>
         </main>
       </div>
+
+      <CreatePlaylistDialog
+        isOpen={isCreatePlaylistOpen}
+        onClose={() => setIsCreatePlaylistOpen(false)}
+        onCreated={(created) => setPlaylists((prev) => [created, ...prev])}
+      />
+
+      <EditPlaylistDialog
+        isOpen={Boolean(editingPlaylist)}
+        playlist={editingPlaylist}
+        onClose={() => setEditingPlaylist(null)}
+        onUpdated={(updated) =>
+          setPlaylists((prev) =>
+            prev.map((p) =>
+              p.playlistId === updated.playlistId ? updated : p,
+            ),
+          )
+        }
+      />
+
+      <DeletePlaylistDialog
+        isOpen={Boolean(deletingPlaylist)}
+        playlist={deletingPlaylist}
+        onClose={() => setDeletingPlaylist(null)}
+        onDeleted={(playlistId) =>
+          setPlaylists((prev) =>
+            prev.filter((p) => p.playlistId !== playlistId),
+          )
+        }
+      />
     </div>
   );
 }

@@ -5,12 +5,14 @@ import {
   UpdateVideoReq,
   VideoLikeRes,
   VideoRes,
+  WatchVideoRes,
 } from "@/types/video";
 import {
   AddVideoToPlaylistReq,
   CreatePlaylistReq,
   PaginatedPlaylistRes,
   PlaylistRes,
+  UpdatePlaylistReq,
 } from "@/types/playlist";
 import { WatchHistoryRes, WatchVideoItem } from "@/types/history";
 
@@ -177,6 +179,17 @@ export const MockVideoData = {
     total: 3,
     req: { page: 1, size: 10 },
   },
+  sampleStoryboardVtt: `WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=640#xywh=0,0,160,90
+
+00:00:05.000 --> 00:00:10.000
+https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=640#xywh=160,0,160,90
+
+00:00:10.000 --> 00:00:15.000
+https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=640#xywh=320,0,160,90
+`,
 };
 
 // In-memory state storage for realistic mock interactive testing
@@ -243,6 +256,23 @@ let mockWatchHistoryItems: WatchVideoItem[] = JSON.parse(
 );
 
 export class MockVideoService {
+  async watchVideo(videoId: string): Promise<WatchVideoRes> {
+    const base = await this.getVideo(videoId);
+    return {
+      ...base,
+      videoFile:
+        base.videoFile ||
+        MockVideoData.sampleVideo.videoFile,
+      views: base.views + 1,
+      duration: 596,
+      width: 1920,
+      height: 1080,
+      visibility: base.config?.visibility ?? "PUBLIC",
+      allowComments: base.config?.allowComments ?? true,
+      scheduledAt: base.config?.scheduledAt ?? null,
+    };
+  }
+
   async getVideo(videoId: string): Promise<VideoRes> {
     const video = mockVideos.find((v) => v.videoId === videoId);
     if (!video) {
@@ -392,9 +422,64 @@ export class MockVideoService {
       views: videoSource.views,
       likesCount: videoSource.likesCount,
       sharesCount: videoSource.sharesCount,
+      duration: 600,
       durationSeconds: 600,
     });
-    return pl;
+    pl.videoCount = pl.videos.length;
+    return { ...pl, videos: [...pl.videos] };
+  }
+
+  async updatePlaylist(
+    playlistId: string,
+    req: UpdatePlaylistReq,
+  ): Promise<PlaylistRes> {
+    const pl = mockPlaylists.find((p) => p.playlistId === playlistId);
+    if (!pl) {
+      throw new Error("Playlist không tồn tại");
+    }
+    if (req.playlistName !== undefined) {
+      pl.playlistName = req.playlistName;
+    }
+    if (req.playlistDescription !== undefined) {
+      pl.playlistDescription = req.playlistDescription;
+    }
+    if (req.visibility !== undefined) {
+      pl.visibility = req.visibility;
+    }
+    if (req.videoIds !== undefined) {
+      const byId = new Map(pl.videos.map((v) => [v.videoId, v]));
+      const reordered = req.videoIds
+        .map((id) => byId.get(id))
+        .filter((v): v is NonNullable<typeof v> => Boolean(v));
+      const seen = new Set(reordered.map((v) => v.videoId));
+      const remaining = pl.videos.filter((v) => !seen.has(v.videoId));
+      pl.videos = [...reordered, ...remaining];
+    }
+    pl.videoCount = pl.videos.length;
+    pl.updatedAt = new Date().toISOString();
+    return { ...pl, videos: [...pl.videos] };
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    const idx = mockPlaylists.findIndex((p) => p.playlistId === playlistId);
+    if (idx === -1) {
+      throw new Error("Playlist không tồn tại");
+    }
+    mockPlaylists.splice(idx, 1);
+  }
+
+  async removeVideoFromPlaylist(
+    playlistId: string,
+    videoId: string,
+  ): Promise<PlaylistRes> {
+    const pl = mockPlaylists.find((p) => p.playlistId === playlistId);
+    if (!pl) {
+      throw new Error("Playlist không tồn tại");
+    }
+    pl.videos = pl.videos.filter((v) => v.videoId !== videoId);
+    pl.videoCount = pl.videos.length;
+    pl.updatedAt = new Date().toISOString();
+    return { ...pl, videos: [...pl.videos] };
   }
 
   async getPlaylist(playlistId: string): Promise<PlaylistRes> {

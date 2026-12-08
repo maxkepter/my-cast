@@ -32,7 +32,7 @@ export function CreateStorageNodeModal({
   // Group 2: S3 Config
   const [endpoint, setEndpoint] = useState("http://localhost:9000");
   const [region, setRegion] = useState("us-east-1");
-  const [bucket, setBucket] = useState("mycast-media");
+  const [bucket, setBucket] = useState("my-cast");
   const [forcePathStyle, setForcePathStyle] = useState(true);
   const [accessKeyId, setAccessKeyId] = useState("");
   const [secretAccessKey, setSecretAccessKey] = useState("");
@@ -51,7 +51,7 @@ export function CreateStorageNodeModal({
     setIsActive(true);
     setEndpoint("http://localhost:9000");
     setRegion("us-east-1");
-    setBucket("mycast-media");
+    setBucket("my-cast");
     setForcePathStyle(true);
     setAccessKeyId("");
     setSecretAccessKey("");
@@ -328,7 +328,7 @@ export function CreateStorageNodeModal({
                   required
                   value={bucket}
                   onChange={(e) => setBucket(e.target.value)}
-                  placeholder="mycast-media"
+                  placeholder="my-cast"
                   className="w-full px-3 py-2 bg-[#3d3d3d] border border-[#525252] rounded-lg text-sm text-[#ececec] placeholder-[#8a8a8a] focus:outline-none focus:border-[#9bf73c] focus:ring-1 focus:ring-[#9bf73c]"
                 />
               </div>

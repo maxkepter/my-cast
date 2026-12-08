@@ -1,42 +1,77 @@
 "use client";
 
 import React from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Repeat,
+  SkipBack,
+  SkipForward,
+  Trash2,
+} from "lucide-react";
+import { videoService } from "@/services/video.service";
 import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
 
-interface PlaylistPlayerSidebarProps {
+export interface PlaylistPlayerSidebarProps {
   playlist: PlaylistRes;
   currentIndex: number;
   onSelectVideo: (index: number) => void;
+  loop?: boolean;
+  onToggleLoop?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  isOwner?: boolean;
+  onMoveVideo?: (index: number, direction: "up" | "down") => void;
+  onRemoveVideo?: (videoId: string) => void;
   className?: string;
+}
+
+const FALLBACK_THUMBNAIL =
+  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400";
+
+function formatDuration(seconds?: number | null): string {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
+    return "--:--";
+  }
+  const total = Math.floor(seconds);
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
 export function PlaylistPlayerSidebar({
   playlist,
   currentIndex,
   onSelectVideo,
+  loop = false,
+  onToggleLoop,
+  onPrev,
+  onNext,
+  isOwner = false,
+  onMoveVideo,
+  onRemoveVideo,
   className = "",
 }: PlaylistPlayerSidebarProps) {
   const total = playlist.videos.length;
-
-  const formatDuration = (seconds?: number) => {
-    if (!seconds) return "10:00";
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
+  const canPrev = total > 0 && (currentIndex > 0 || loop);
+  const canNext = total > 0 && (currentIndex < total - 1 || loop);
 
   return (
     <div
       className={`w-full bg-[#141414] border border-[#3d3d3d] rounded-2xl flex flex-col overflow-hidden ${className}`}
     >
-      {/* Header Info */}
-      <div className="p-4 bg-[#1c1c1c] border-b border-[#3d3d3d] space-y-1">
+      {/* Header Info & Playback Controls */}
+      <div className="p-4 bg-[#1c1c1c] border-b border-[#3d3d3d] space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bf73c]">
             Danh sách phát
           </span>
           <span className="text-xs font-mono text-[#8a8a8a]">
-            {currentIndex + 1} / {total}
+            {total > 0 ? `${currentIndex + 1} / ${total}` : "0 / 0"}
           </span>
         </div>
         <h3 className="text-sm font-bold text-[#ececec] truncate">
@@ -47,12 +82,59 @@ export function PlaylistPlayerSidebar({
             {playlist.playlistDescription}
           </p>
         )}
+
+        {(onPrev || onNext || onToggleLoop) && (
+          <div className="pt-1 flex items-center gap-2">
+            {onPrev && (
+              <button
+                type="button"
+                disabled={!canPrev}
+                onClick={onPrev}
+                className="p-1.5 rounded-lg bg-[#2d2d2d] border border-[#525252] text-[#ececec] hover:bg-[#3d3d3d] disabled:opacity-40 transition-colors cursor-pointer"
+                aria-label="Video trước"
+                title="Video trước"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onNext && (
+              <button
+                type="button"
+                disabled={!canNext}
+                onClick={onNext}
+                className="p-1.5 rounded-lg bg-[#2d2d2d] border border-[#525252] text-[#ececec] hover:bg-[#3d3d3d] disabled:opacity-40 transition-colors cursor-pointer"
+                aria-label="Video tiếp theo"
+                title="Video tiếp theo"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onToggleLoop && (
+              <button
+                type="button"
+                onClick={onToggleLoop}
+                className={`ml-auto flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                  loop
+                    ? "bg-[#9bf73c] text-[#1c1c1c] border-[#9bf73c]"
+                    : "bg-[#2d2d2d] text-[#d4d4d4] border-[#525252] hover:bg-[#3d3d3d]"
+                }`}
+                aria-label="Lặp lại danh sách phát"
+              >
+                <Repeat className="w-3 h-3" />
+                <span>Lặp lại</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Video Items List */}
       <div className="overflow-y-auto divide-y divide-[#2d2d2d] max-h-[600px] flex-1">
         {playlist.videos.map((video: PlaylistVideoItem, index: number) => {
           const isPlaying = index === currentIndex;
+          const thumbUrl =
+            videoService.resolveMediaUrl(video.thumbnail) || FALLBACK_THUMBNAIL;
+          const durationValue = video.duration ?? video.durationSeconds;
 
           return (
             <div
@@ -83,15 +165,12 @@ export function PlaylistPlayerSidebar({
               <div className="relative w-24 aspect-video rounded-lg overflow-hidden bg-black shrink-0 border border-[#3d3d3d]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={
-                    video.thumbnail ||
-                    "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400"
-                  }
+                  src={thumbUrl}
                   alt={video.title}
                   className="w-full h-full object-cover"
                 />
                 <span className="absolute bottom-1 right-1 px-1 py-0.2 bg-black/80 text-[9px] font-mono rounded-sm text-[#ececec]">
-                  {formatDuration(video.durationSeconds)}
+                  {formatDuration(durationValue)}
                 </span>
               </div>
 
@@ -108,6 +187,50 @@ export function PlaylistPlayerSidebar({
                   <span>{video.views?.toLocaleString() || 0} lượt xem</span>
                 </div>
               </div>
+
+              {/* Owner reorder & remove controls */}
+              {isOwner && (onMoveVideo || onRemoveVideo) && (
+                <div
+                  className="flex flex-col gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {onMoveVideo && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => onMoveVideo(index, "up")}
+                        className="p-1 rounded-sm bg-[#1c1c1c] hover:bg-[#3d3d3d] text-[#d4d4d4] disabled:opacity-30 cursor-pointer"
+                        aria-label="Di chuyển lên"
+                        title="Di chuyển lên"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === total - 1}
+                        onClick={() => onMoveVideo(index, "down")}
+                        className="p-1 rounded-sm bg-[#1c1c1c] hover:bg-[#3d3d3d] text-[#d4d4d4] disabled:opacity-30 cursor-pointer"
+                        aria-label="Di chuyển xuống"
+                        title="Di chuyển xuống"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                  {onRemoveVideo && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveVideo(video.videoId)}
+                      className="p-1 rounded-sm bg-[#1c1c1c] hover:bg-[#ff5c5c]/20 text-[#ff5c5c] flex items-center justify-center cursor-pointer"
+                      aria-label="Gỡ khỏi danh sách phát"
+                      title="Gỡ khỏi danh sách phát"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

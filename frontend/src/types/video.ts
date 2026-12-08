@@ -52,3 +52,26 @@ export interface ShareVideoRes {
   embedCode: string;
   totalShares: number;
 }
+
+export interface StoryboardCue {
+  startSeconds: number;
+  endSeconds: number;
+  imageUrl: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface WatchVideoRes extends VideoRes {
+  videoFile: string;
+  storyboardVttUrl?: string;
+  previewUrl?: string;
+  renditions?: string[];
+  duration?: number | null;
+  width?: number | null;
+  height?: number | null;
+  visibility?: VideoVisibility;
+  allowComments?: boolean;
+  scheduledAt?: string | null;
+}

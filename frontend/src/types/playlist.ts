@@ -10,6 +10,7 @@ export interface PlaylistVideoItem {
   views: number;
   likesCount: number;
   sharesCount: number;
+  duration?: number | null;
   durationSeconds?: number;
 }
 
@@ -19,6 +20,7 @@ export interface PlaylistRes {
   playlistDescription?: string;
   visibility?: PlaylistVisibility;
   authorId?: string;
+  videoCount?: number;
   videos: PlaylistVideoItem[];
   createdAt?: string;
   updatedAt?: string;
@@ -28,6 +30,13 @@ export interface CreatePlaylistReq {
   playlistName: string;
   playlistDescription?: string;
   visibility?: PlaylistVisibility;
+}
+
+export interface UpdatePlaylistReq {
+  playlistName?: string;
+  playlistDescription?: string;
+  visibility?: PlaylistVisibility;
+  videoIds?: string[];
 }
 
 export interface AddVideoToPlaylistReq {

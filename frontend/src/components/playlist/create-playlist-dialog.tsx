@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { videoService } from "@/services/video.service";
+import { X } from "lucide-react";
+import {
+  extractVideoErrorMessage,
+  videoService,
+} from "@/services/video.service";
 import {
   CreatePlaylistReq,
   PlaylistRes,
@@ -48,9 +52,7 @@ export function CreatePlaylistDialog({
       setVisibility("PUBLIC");
       onClose();
     } catch (err: unknown) {
-      console.error("Failed to create playlist:", err);
-      const msg = err instanceof Error ? err.message : "Tạo playlist thất bại";
-      setError(msg);
+      setError(extractVideoErrorMessage(err, "Tạo danh sách phát thất bại."));
     } finally {
       setSubmitting(false);
     }
@@ -70,22 +72,10 @@ export function CreatePlaylistDialog({
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d]"
+            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d] cursor-pointer"
             aria-label="Đóng"
           >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <X className="w-5 h-5" />
           </button>
         </div>
 
