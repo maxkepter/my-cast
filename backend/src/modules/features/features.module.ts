@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { ChannelModule } from './channel/channel.module';
 import { InteractionModule } from './interaction/interaction.module';
+import { RecommendationModule } from './recommendation/recommendation.module';
 import { UserModule } from './user/user.module';
 import { VideoModule } from './video/video.module';
 
@@ -10,6 +11,7 @@ import { VideoModule } from './video/video.module';
     AuthModule,
     ChannelModule,
     InteractionModule,
+    RecommendationModule,
     UserModule,
     VideoModule,
   ],
@@ -19,6 +21,7 @@ import { VideoModule } from './video/video.module';
     AuthModule,
     ChannelModule,
     InteractionModule,
+    RecommendationModule,
     UserModule,
     VideoModule,
   ],
