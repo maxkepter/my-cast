@@ -3,6 +3,7 @@ import { AuthModule } from './auth/auth.module';
 import { ChannelModule } from './channel/channel.module';
 import { InteractionModule } from './interaction/interaction.module';
 import { RecommendationModule } from './recommendation/recommendation.module';
+import { SearchModule } from './search/search.module';
 import { UserModule } from './user/user.module';
 import { VideoModule } from './video/video.module';
 
@@ -12,6 +13,7 @@ import { VideoModule } from './video/video.module';
     ChannelModule,
     InteractionModule,
     RecommendationModule,
+    SearchModule,
     UserModule,
     VideoModule,
   ],
@@ -22,6 +24,7 @@ import { VideoModule } from './video/video.module';
     ChannelModule,
     InteractionModule,
     RecommendationModule,
+    SearchModule,
     UserModule,
     VideoModule,
   ],
