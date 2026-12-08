@@ -28,17 +28,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    try {
-      const savedUser = tokenService.getUser();
-      const token = tokenService.getAccessToken();
-      if (savedUser && token) {
-        setUser(savedUser);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const savedUser = tokenService.getUser();
+        const token = tokenService.getAccessToken();
+        if (savedUser && token) {
+          setUser(savedUser);
+        }
+      } catch (err) {
+        console.error("Failed to restore auth state", err);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (err) {
-      console.error("Failed to restore auth state", err);
-    } finally {
-      setIsLoading(false);
-    }
+    });
 
     const handleStorageChange = () => {
       const savedUser = tokenService.getUser();
@@ -51,7 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", handleStorageChange);
+    };
   }, []);
 
   const loginWithGoogle = async (idToken: string): Promise<User> => {
