@@ -12,8 +12,10 @@ import {
 } from './local-storage/contracts/local-storage.contract';
 import {
   CLOUD_STORAGE_SERVICE,
+  PRESIGNED_FETCH_FN,
   STORAGE_CONTRACT,
   StorageContract,
+  StorageExternalFetchFn,
 } from './cloud-storage/contracts/storage.contract';
 import { FsLocalStorageService } from './local-storage/services/fs-local-storage.service';
 import { HttpCloudStorageService } from './cloud-storage/services/http-cloud-storage.service';
@@ -132,10 +134,30 @@ describe('StorageModule Integration', () => {
       expect(typeof storageContract.batchPresignUpload).toBe('function');
       expect(typeof storageContract.batchConfirmUpload).toBe('function');
       expect(typeof storageContract.deleteFolderSubPrefixes).toBe('function');
+      expect(typeof storageContract.uploadFolderBatch).toBe('function');
       expect(typeof storageContract.getPresignedDowloadUrl).toBe('function');
       expect(typeof storageContract.uploadGetPresignedDowloadUrl).toBe(
         'function',
       );
+    });
+
+    it('should resolve PRESIGNED_FETCH_FN to a function without ClientModule', () => {
+      const fetchFn = moduleRef.get<StorageExternalFetchFn>(PRESIGNED_FETCH_FN);
+      expect(typeof fetchFn).toBe('function');
+    });
+
+    it('should return empty result cleanly when uploadFolderBatch is called with empty items', async () => {
+      const res = await storageContract.uploadFolderBatch({
+        folderKey: 'media/empty-1/',
+        nodeId: 'node-a',
+        items: [],
+      });
+      expect(res).toEqual({
+        folderKey: 'media/empty-1/',
+        nodeId: 'node-a',
+        uploadedCount: 0,
+        totalFolderBytes: 0,
+      });
     });
   });
 });

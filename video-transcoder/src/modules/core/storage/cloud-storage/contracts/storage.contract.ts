@@ -83,6 +83,52 @@ export interface DeleteFolderSubPrefixesResult {
   remainingFolderBytes: number;
 }
 
+export const PRESIGNED_FETCH_FN = Symbol('PRESIGNED_FETCH_FN');
+export type StorageExternalFetchFn = typeof globalThis.fetch;
+
+export interface StorageRequestOptions {
+  signal?: AbortSignal;
+}
+
+export type StorageControlPlaneOperation =
+  'batchPresignUpload' | 'batchConfirmUpload';
+
+export interface StorageTransferHooks extends StorageRequestOptions {
+  onProgress?: (transferredBytes: number, detail?: string) => void;
+  pauseStall?: () => void;
+  resumeStall?: () => void;
+  beforeControlPlaneCall?: (
+    operation: StorageControlPlaneOperation,
+  ) => Promise<void>;
+}
+
+export interface StorageBatchUploadFileItem {
+  key: string;
+  localPath: string;
+  size: number;
+  contentType: string;
+  cacheControl?: string;
+}
+
+export interface BatchUploadFolderInput {
+  folderKey: string;
+  nodeId: string;
+  items: StorageBatchUploadFileItem[];
+  finalSequentialItems?: StorageBatchUploadFileItem[];
+  concurrency?: number;
+  maxPutAttempts?: number;
+  maxConfirmRounds?: number;
+  expiresInSeconds?: number;
+  hooks?: StorageTransferHooks;
+}
+
+export interface BatchUploadFolderResult {
+  folderKey: string;
+  nodeId: string;
+  uploadedCount: number;
+  totalFolderBytes: number;
+}
+
 export const STORAGE_CONTRACT = Symbol('STORAGE_CONTRACT');
 export const CLOUD_STORAGE_SERVICE = Symbol('CLOUD_STORAGE_SERVICE');
 
@@ -93,6 +139,7 @@ export interface StorageContract {
   getPresignedDownloadUrl(
     storageId: string,
     expiresIn?: number,
+    options?: StorageRequestOptions,
   ): Promise<StoragePresignedDownloadResult>;
   uploadGetPresignedDownloadUrl(
     payload: StorageUploadPayload,
@@ -103,21 +150,32 @@ export interface StorageContract {
     options?: StoragePresignedUrlOptions,
   ): Promise<StoragePresignedUploadResult>;
   getUrlByStorageId(storageId: string): Promise<StoragePresignedDownloadResult>;
-  downloadToFile(storageId: string, destinationPath: string): Promise<string>;
+  downloadToFile(
+    storageId: string,
+    destinationPath: string,
+    hooks?: StorageTransferHooks,
+  ): Promise<string>;
   batchPresignUpload(
     input: BatchPresignUploadInput,
+    options?: StorageRequestOptions,
   ): Promise<BatchPresignUploadResult>;
   batchConfirmUpload(
     input: BatchConfirmUploadInput,
+    options?: StorageRequestOptions,
   ): Promise<BatchConfirmUploadResult>;
   deleteFolderSubPrefixes(
     input: DeleteFolderSubPrefixesInput,
+    options?: StorageRequestOptions,
   ): Promise<DeleteFolderSubPrefixesResult>;
+  uploadFolderBatch(
+    input: BatchUploadFolderInput,
+  ): Promise<BatchUploadFolderResult>;
 
   // Backwards compatibility aliases
   getPresignedDowloadUrl(
     storageId: string,
     expiresIn?: number,
+    options?: StorageRequestOptions,
   ): Promise<StoragePresignedDownloadResult>;
   uploadGetPresignedDowloadUrl(
     payload: StorageUploadPayload,
@@ -210,6 +268,22 @@ export const MockStorageContract: StorageContract = {
     deletedCount: 0,
     remainingFolderBytes: 0,
   }),
+  uploadFolderBatch: async (
+    input: BatchUploadFolderInput,
+  ): Promise<BatchUploadFolderResult> => {
+    if (input.hooks?.beforeControlPlaneCall) {
+      await input.hooks.beforeControlPlaneCall('batchPresignUpload');
+      await input.hooks.beforeControlPlaneCall('batchConfirmUpload');
+    }
+    const allItems = [...input.items, ...(input.finalSequentialItems ?? [])];
+    const totalFolderBytes = allItems.reduce((sum, item) => sum + item.size, 0);
+    return {
+      folderKey: input.folderKey,
+      nodeId: input.nodeId,
+      uploadedCount: allItems.length,
+      totalFolderBytes,
+    };
+  },
   getPresignedDowloadUrl: async (
     storageId: string,
     expiresIn = 3600,
