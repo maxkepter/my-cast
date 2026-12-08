@@ -34,6 +34,8 @@ describe('WatchHistoryService', () => {
     watchHistoryRepo = {
       find: vi.fn(),
       findAndCount: vi.fn(),
+      findOne: vi.fn(),
+      save: vi.fn((entity) => Promise.resolve(entity)),
     };
 
     service = new WatchHistoryService(watchHistoryRepo);
@@ -75,6 +77,48 @@ describe('WatchHistoryService', () => {
       order: { watchedAt: 'DESC' },
       skip: 0,
       take: 10,
+    });
+  });
+
+  describe('recordWatch', () => {
+    it('inserts a new watch history entry when none exists', async () => {
+      watchHistoryRepo.findOne.mockResolvedValue(null);
+
+      await service.recordWatch('u-user-1', 'v-1');
+
+      expect(watchHistoryRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'u-user-1',
+          videoId: 'v-1',
+          watchedSeconds: 0,
+        }),
+      );
+    });
+
+    it('updates watchedAt when watch history already exists', async () => {
+      const existing = WatchHistory.create(
+        'h-1',
+        'u-user-1',
+        'v-1',
+        45,
+        new Date('2026-01-01T00:00:00.000Z'),
+      );
+      watchHistoryRepo.findOne.mockResolvedValue(existing);
+
+      await service.recordWatch('u-user-1', 'v-1');
+
+      expect(existing.watchedAt.getTime()).toBeGreaterThan(
+        new Date('2026-01-01T00:00:00.000Z').getTime(),
+      );
+      expect(watchHistoryRepo.save).toHaveBeenCalledWith(existing);
+    });
+
+    it('does not throw when repository save fails', async () => {
+      watchHistoryRepo.findOne.mockRejectedValue(new Error('DB busy'));
+
+      await expect(
+        service.recordWatch('u-user-1', 'v-1'),
+      ).resolves.toBeUndefined();
     });
   });
 });

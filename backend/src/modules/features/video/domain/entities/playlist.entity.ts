@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   Column,
   CreateDateColumn,
@@ -53,6 +54,33 @@ export class Playlist {
     if (this.videoIds) {
       this.videoIds = this.videoIds.filter((id) => id !== videoId);
     }
+  }
+
+  reorderVideos(orderedVideoIds: string[]): void {
+    const currentIds = this.videoIds ?? [];
+    const currentSet = new Set(currentIds);
+    const seen = new Set<string>();
+    const reordered: string[] = [];
+
+    for (const id of orderedVideoIds) {
+      if (!currentSet.has(id)) {
+        throw new BadRequestException(
+          'Cannot reorder unknown videoId into playlist',
+        );
+      }
+      if (!seen.has(id)) {
+        seen.add(id);
+        reordered.push(id);
+      }
+    }
+
+    for (const id of currentIds) {
+      if (!seen.has(id)) {
+        reordered.push(id);
+      }
+    }
+
+    this.videoIds = reordered;
   }
 
   static create(
