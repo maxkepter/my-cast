@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { StorageAdminNodes1761000000000 } from './migrations/1761000000000-StorageAdminNodes';
 import { AddVideoProcessingMetadata1762000000000 } from './migrations/1762000000000-AddVideoProcessingMetadata';
 import { AddInboxLeaseColumns1763000000000 } from './migrations/1763000000000-AddInboxLeaseColumns';
+import { CreateVideoDailyViews1765000000000 } from './migrations/1765000000000-CreateVideoDailyViews';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { AddInboxLeaseColumns1763000000000 } from './migrations/1763000000000-Ad
           StorageAdminNodes1761000000000,
           AddVideoProcessingMetadata1762000000000,
           AddInboxLeaseColumns1763000000000,
+          CreateVideoDailyViews1765000000000,
         ],
         migrationsRun: config.get<string>('DB_MIGRATIONS_RUN') === 'true',
         synchronize:
