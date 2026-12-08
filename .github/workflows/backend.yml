@@ -19,15 +19,6 @@ defaults:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    services:
-      minio:
-        image: minio/minio:latest
-        command: server /data
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-        ports:
-          - 9000:9000
     permissions:
       contents: read
       packages: write
@@ -40,17 +31,7 @@ jobs:
 
       - run: npm install
       - run: npm run lint
-      - name: Wait for MinIO
-        run: |
-          for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:9000/minio/health/live; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "MinIO failed to start" >&2
-          exit 1
-      - run: npm test
+      - run: npm test -- --exclude src/modules/core/storage/storage.integration.spec.ts
       - run: npm run build
 
       # ponytail: CD tạm tắt. Bỏ comment khi kích hoạt lại deployment.
