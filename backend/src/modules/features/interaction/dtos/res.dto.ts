@@ -5,6 +5,9 @@ export class CommentItemResDto {
   commentId!: string;
   videoId!: string;
   authorId!: string;
+  authorDisplayName?: string;
+  authorAvatarUrl?: string;
+  authorChannelHandle?: string | null;
   content!: string;
   parentId!: string | null;
   status!: CommentStatus;
@@ -16,6 +19,9 @@ export class CommentItemResDto {
     commentId: string;
     videoId: string;
     authorId: string;
+    authorDisplayName?: string;
+    authorAvatarUrl?: string;
+    authorChannelHandle?: string | null;
     content: string;
     parentId: string | null;
     status: CommentStatus;
@@ -27,6 +33,9 @@ export class CommentItemResDto {
     res.commentId = params.commentId;
     res.videoId = params.videoId;
     res.authorId = params.authorId;
+    res.authorDisplayName = params.authorDisplayName;
+    res.authorAvatarUrl = params.authorAvatarUrl;
+    res.authorChannelHandle = params.authorChannelHandle;
     res.content = params.content;
     res.parentId = params.parentId;
     res.status = params.status;
