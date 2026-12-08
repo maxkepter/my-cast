@@ -1,16 +1,44 @@
 services:
   backend:
     image: ghcr.io/maxkepter/my-cast-backend:latest
+    container_name: mycast_backend
     build:
       context: ./backend
+    restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: false
     ports:
-      - "3001:3000"
+      - "${BACKEND_PORT:-3001}:3000"
+
+  transcoder:
+    image: ghcr.io/maxkepter/my-cast-transcoder:latest
+    container_name: mycast_transcoder
+    build:
+      context: ./video-transcoder
+    restart: unless-stopped
+    env_file:
+      - path: ./video-transcoder/.env
+        required: false
+    ports:
+      - "${TRANSCODER_PORT:-3002}:3001"
+    depends_on:
+      - backend
 
   frontend:
     image: ghcr.io/maxkepter/my-cast-frontend:latest
+    container_name: mycast_frontend
     build:
       context: ./frontend
+    restart: unless-stopped
+    env_file:
+      - path: ./frontend/.env
+        required: false
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
+
+networks:
+  default:
+    name: mycast_net
