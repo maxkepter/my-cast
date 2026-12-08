@@ -10,6 +10,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import {
   ChannelBasicInfo,
   ChannelQueryContract,
+  ChannelSummary,
 } from '../../contracts/channel-query.contract';
 import { Channel } from '../../domain/entities/channel.entity';
 import { ChannelFollower } from '../../domain/entities/channel-follower.entity';
@@ -376,6 +377,84 @@ export class ChannelService
   async isOwnerOfChannel(channelId: string, userId: string): Promise<boolean> {
     const channel = await this.channelRepo.findOne({ where: { channelId } });
     return Boolean(channel && channel.ownerId === userId);
+  }
+
+  async getSubscribedOwnerIds(followerId: string): Promise<string[]> {
+    if (!followerId) {
+      return [];
+    }
+
+    const follows = await this.followerRepo.find({
+      where: { followerId },
+    });
+
+    if (follows.length === 0) {
+      return [];
+    }
+
+    const channelIds = Array.from(new Set(follows.map((f) => f.channelId)));
+    const channels = await this.channelRepo.find({
+      where: {
+        channelId: In(channelIds),
+        status: ChannelStatus.ACTIVE,
+      },
+    });
+
+    return Array.from(
+      new Set(
+        channels
+          .filter((c) => c.status === ChannelStatus.ACTIVE)
+          .map((c) => c.ownerId),
+      ),
+    );
+  }
+
+  async getChannelsByOwnerIds(ownerIds: string[]): Promise<ChannelSummary[]> {
+    const uniqueOwnerIds = Array.from(new Set(ownerIds.filter(Boolean)));
+    if (uniqueOwnerIds.length === 0) {
+      return [];
+    }
+
+    const channels = await this.channelRepo.find({
+      where: {
+        ownerId: In(uniqueOwnerIds),
+        status: ChannelStatus.ACTIVE,
+      },
+    });
+
+    return channels
+      .filter((c) => c.status === ChannelStatus.ACTIVE)
+      .map((c) => this.toChannelSummary(c));
+  }
+
+  async getChannelByOwnerId(ownerId: string): Promise<ChannelSummary | null> {
+    if (!ownerId) {
+      return null;
+    }
+
+    const channel = await this.channelRepo.findOne({
+      where: {
+        ownerId,
+        status: ChannelStatus.ACTIVE,
+      },
+    });
+
+    if (!channel || channel.status !== ChannelStatus.ACTIVE) {
+      return null;
+    }
+
+    return this.toChannelSummary(channel);
+  }
+
+  private toChannelSummary(channel: Channel): ChannelSummary {
+    return {
+      channelId: channel.channelId,
+      ownerId: channel.ownerId,
+      name: channel.name,
+      handle: channel.handle,
+      avatarUrl: channel.avatarUrl ?? '',
+      isActive: channel.status === ChannelStatus.ACTIVE,
+    };
   }
 
   private async generateUniqueHandle(

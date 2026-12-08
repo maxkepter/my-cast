@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { In } from 'typeorm';
 import {
   BadRequestException,
   ForbiddenException,
@@ -315,6 +316,124 @@ describe('ChannelService', () => {
       });
       expect(isOwner).toBe(true);
       expect(isNotOwner).toBe(false);
+    });
+
+    it('getSubscribedOwnerIds returns empty array when follower has no subscriptions', async () => {
+      followerRepo.find.mockResolvedValue([]);
+
+      const ownerIds = await service.getSubscribedOwnerIds(viewerId);
+
+      expect(ownerIds).toEqual([]);
+      expect(channelRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('getSubscribedOwnerIds filters out suspended channels and deduplicates ownerIds', async () => {
+      const channelId2 = '44444444-4444-4444-8444-444444444444';
+      const channelId3 = '55555555-5555-4555-8555-555555555555';
+      const suspendedOwnerId = '66666666-6666-4666-8666-666666666666';
+
+      followerRepo.find.mockResolvedValue([
+        ChannelFollower.create({ channelId, followerId: viewerId }),
+        ChannelFollower.create({ channelId: channelId2, followerId: viewerId }),
+        ChannelFollower.create({ channelId: channelId3, followerId: viewerId }),
+      ]);
+      channelRepo.find.mockResolvedValue([
+        makeChannel({ channelId, ownerId, status: ChannelStatus.ACTIVE }),
+        makeChannel({
+          channelId: channelId2,
+          ownerId,
+          status: ChannelStatus.ACTIVE,
+        }),
+        makeChannel({
+          channelId: channelId3,
+          ownerId: suspendedOwnerId,
+          status: ChannelStatus.SUSPENDED,
+        }),
+      ]);
+
+      const result = await service.getSubscribedOwnerIds(viewerId);
+
+      expect(channelRepo.find).toHaveBeenCalledWith({
+        where: {
+          channelId: In([channelId, channelId2, channelId3]),
+          status: ChannelStatus.ACTIVE,
+        },
+      });
+      expect(result).toEqual([ownerId]);
+    });
+
+    it('getChannelsByOwnerIds returns empty array for empty input without querying', async () => {
+      const result = await service.getChannelsByOwnerIds([]);
+
+      expect(result).toEqual([]);
+      expect(channelRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('getChannelsByOwnerIds deduplicates ownerIds, excludes suspended, and maps ChannelSummary', async () => {
+      const ownerId2 = '77777777-7777-4777-8777-777777777777';
+      channelRepo.find.mockResolvedValue([
+        makeChannel({
+          channelId,
+          ownerId,
+          avatarUrl: 'https://cdn.example/avatar.png',
+          status: ChannelStatus.ACTIVE,
+        }),
+        makeChannel({
+          channelId: '88888888-8888-4888-8888-888888888888',
+          ownerId: ownerId2,
+          status: ChannelStatus.SUSPENDED,
+        }),
+      ]);
+
+      const result = await service.getChannelsByOwnerIds([ownerId, ownerId, ownerId2]);
+
+      expect(channelRepo.find).toHaveBeenCalledWith({
+        where: {
+          ownerId: In([ownerId, ownerId2]),
+          status: ChannelStatus.ACTIVE,
+        },
+      });
+      expect(result).toEqual([
+        {
+          channelId,
+          ownerId,
+          name: 'MyCast Creator',
+          handle: '@mycastcreator',
+          avatarUrl: 'https://cdn.example/avatar.png',
+          isActive: true,
+        },
+      ]);
+    });
+
+    it('getChannelByOwnerId returns ChannelSummary for active channel and null for missing/suspended', async () => {
+      channelRepo.findOne.mockResolvedValueOnce(
+        makeChannel({
+          avatarUrl: 'https://cdn.example/avatar.png',
+          status: ChannelStatus.ACTIVE,
+        }),
+      );
+
+      const active = await service.getChannelByOwnerId(ownerId);
+
+      expect(channelRepo.findOne).toHaveBeenCalledWith({
+        where: { ownerId, status: ChannelStatus.ACTIVE },
+      });
+      expect(active).toEqual({
+        channelId,
+        ownerId,
+        name: 'MyCast Creator',
+        handle: '@mycastcreator',
+        avatarUrl: 'https://cdn.example/avatar.png',
+        isActive: true,
+      });
+
+      channelRepo.findOne.mockResolvedValueOnce(
+        makeChannel({ status: ChannelStatus.SUSPENDED }),
+      );
+      expect(await service.getChannelByOwnerId(ownerId)).toBeNull();
+
+      channelRepo.findOne.mockResolvedValueOnce(null);
+      expect(await service.getChannelByOwnerId(ownerId)).toBeNull();
     });
   });
 });
