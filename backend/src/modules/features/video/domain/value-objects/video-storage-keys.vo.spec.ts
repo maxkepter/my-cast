@@ -56,4 +56,65 @@ describe('VideoStorageKeys', () => {
     expect(lower.equals(other)).toBe(false);
     expect(lower.equals(undefined)).toBe(false);
   });
+
+  it('builds HLS and Storyboard storage keys for valid inputs', () => {
+    const keys = VideoStorageKeys.for(validUuid);
+
+    expect(keys.masterPlaylistKey()).toBe(
+      `videos/${validUuid}/hls/master.m3u8`,
+    );
+    expect(keys.storyboardVttKey()).toBe(
+      `videos/${validUuid}/storyboard/storyboard.vtt`,
+    );
+    expect(keys.renditionPlaylistKey('720p')).toBe(
+      `videos/${validUuid}/hls/720p/playlist.m3u8`,
+    );
+    expect(keys.resolveHlsSegmentKey('720p', 'segment_000.ts')).toBe(
+      `videos/${validUuid}/hls/720p/segment_000.ts`,
+    );
+    expect(keys.resolveHlsSegmentKey('720p', './segment_001.ts')).toBe(
+      `videos/${validUuid}/hls/720p/segment_001.ts`,
+    );
+    expect(keys.resolveStoryboardSpriteKey('sprite_000.jpg')).toBe(
+      `videos/${validUuid}/storyboard/sprite_000.jpg`,
+    );
+  });
+
+  it.each([
+    '',
+    '../720p',
+    '720p/../../etc',
+    '720p\\evil',
+    '720p with space',
+  ])('rejects unsafe HLS rendition "%s"', (badRendition) => {
+    const keys = VideoStorageKeys.for(validUuid);
+    expect(() => keys.renditionPlaylistKey(badRendition)).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      keys.resolveHlsSegmentKey(badRendition, 'segment_000.ts'),
+    ).toThrow(BadRequestException);
+  });
+
+  it.each([
+    '',
+    '../master.m3u8',
+    '../../secret.ts',
+    '/etc/passwd',
+    'sub\\seg.ts',
+    'https://evil.com/seg.ts',
+    'seg.ts?token=1',
+    'seg.ts#frag',
+    'seg\0.ts',
+    '././seg.ts',
+    'seg .ts',
+  ])('rejects path-traversal or unsafe asset URI "%s"', (badUri) => {
+    const keys = VideoStorageKeys.for(validUuid);
+    expect(() => keys.resolveHlsSegmentKey('720p', badUri)).toThrow(
+      BadRequestException,
+    );
+    expect(() => keys.resolveStoryboardSpriteKey(badUri)).toThrow(
+      BadRequestException,
+    );
+  });
 });
