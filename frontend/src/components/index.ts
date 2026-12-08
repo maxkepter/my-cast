@@ -15,3 +15,9 @@ export { PlaylistPlayerSidebar } from "@/components/playlist/playlist-player-sid
 
 // History components
 export { WatchHistoryItem } from "@/components/history/watch-history-item";
+
+// Interaction & Discussion components
+export { ReportModal } from "@/components/interaction/report-modal";
+export { BlockUserButton } from "@/components/interaction/block-user-button";
+export { DiscussionForum } from "@/components/discussion/discussion-forum";
+export { CommentItem } from "@/components/discussion/comment-item";
