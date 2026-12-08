@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   StorageContract,
+  StorageBatchPublicPresignInput,
   StorageUploadPayload,
   StorageUploadResult,
   StoragePresignedUrlOptions,
@@ -57,6 +58,8 @@ import {
 } from '../application/ports/storage-internal.port';
 
 const MAX_PRESIGNED_UPLOAD_BYTES = 104_857_600;
+const DEFAULT_MAX_TEXT_READ_BYTES = 2 * 1024 * 1024;
+const DEFAULT_PRESIGN_DOWNLOAD_TTL_SECONDS = 3600;
 
 @Injectable()
 export class S3StorageService
@@ -73,7 +76,10 @@ export class S3StorageService
     @Optional() private readonly config?: ConfigService,
   ) {}
 
-  private resolveNode(nodeId?: string): {
+  private resolveNode(
+    nodeId?: string,
+    usePublicClient = false,
+  ): {
     client: S3Client;
     bucket: string;
     nodeId: string;
@@ -88,8 +94,14 @@ export class S3StorageService
         : this.pool.selectNode();
       if (!config)
         throw new Error(`No healthy storage node for ${nodeId ?? 'upload'}`);
+      const client =
+        usePublicClient &&
+        'getPublicClientForNode' in this.pool &&
+        typeof this.pool.getPublicClientForNode === 'function'
+          ? this.pool.getPublicClientForNode(config.nodeId)
+          : this.pool.getClientForNode(config.nodeId);
       return {
-        client: this.pool.getClientForNode(config.nodeId),
+        client,
         bucket: config.bucket,
         nodeId: config.nodeId,
       };
@@ -99,8 +111,29 @@ export class S3StorageService
     return { client: this.client, bucket: this.bucket, nodeId: '' };
   }
 
+  private resolvePublicPresignNode(nodeId?: string): {
+    client: S3Client;
+    bucket: string;
+    nodeId: string;
+  } {
+    return this.resolveNode(nodeId, true);
+  }
+
+  private resolveDownloadTtl(expiresIn?: number): number {
+    if (expiresIn !== undefined) {
+      return expiresIn;
+    }
+    return (
+      Number(
+        this.config?.get('STORAGE_PRESIGN_DOWNLOAD_TTL_SECONDS') ??
+          DEFAULT_PRESIGN_DOWNLOAD_TTL_SECONDS,
+      ) || DEFAULT_PRESIGN_DOWNLOAD_TTL_SECONDS
+    );
+  }
+
   private async resolveStorageNode(
     storageId: string,
+    usePublicClient = false,
   ): Promise<{ client: S3Client; bucket: string; nodeId: string }> {
     let storage = await this.storageRepo.findOne({
       where: { storageKey: storageId },
@@ -134,7 +167,7 @@ export class S3StorageService
     }
     if (!storage)
       throw new NotFoundException(`Storage with ID ${storageId} not found`);
-    return this.resolveNode(storage.storageNodeId ?? undefined);
+    return this.resolveNode(storage.storageNodeId ?? undefined, usePublicClient);
   }
 
   async getUrlByStorageId(
@@ -394,6 +427,170 @@ export class S3StorageService
     });
 
     return { storageId, key: storageId, url, expiresIn: expiresIn ?? 3600 };
+  }
+
+  async readObjectText(
+    storageId: string,
+    maxBytes = DEFAULT_MAX_TEXT_READ_BYTES,
+  ): Promise<string> {
+    if (!Number.isFinite(maxBytes) || maxBytes <= 0) {
+      throw new InvalidStorageInputException('Invalid maxBytes limit');
+    }
+    const node = await this.resolveStorageNode(storageId);
+    let response: {
+      ContentLength?: number;
+      Body?: unknown;
+    };
+    try {
+      response = await node.client.send(
+        new GetObjectCommand({
+          Bucket: node.bucket,
+          Key: storageId,
+        }),
+      );
+    } catch (error) {
+      if (this.isS3NotFoundError(error)) {
+        throw new NotFoundException(`Storage object ${storageId} not found`);
+      }
+      throw error;
+    }
+
+    if (
+      response.ContentLength !== undefined &&
+      response.ContentLength > maxBytes
+    ) {
+      (response.Body as { destroy?: () => void } | undefined)?.destroy?.();
+      throw new PayloadTooLargeException(
+        `Storage object ${storageId} exceeds ${maxBytes} bytes`,
+      );
+    }
+
+    const body = response.Body;
+    if (!body) {
+      return '';
+    }
+
+    if (Symbol.asyncIterator in (body as object)) {
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      for await (const chunk of body as AsyncIterable<
+        Uint8Array | Buffer | string
+      >) {
+        const buf = Buffer.isBuffer(chunk)
+          ? chunk
+          : typeof chunk === 'string'
+            ? Buffer.from(chunk, 'utf-8')
+            : Buffer.from(chunk);
+        totalBytes += buf.byteLength;
+        if (totalBytes > maxBytes) {
+          (body as { destroy?: () => void }).destroy?.();
+          throw new PayloadTooLargeException(
+            `Storage object ${storageId} exceeds ${maxBytes} bytes`,
+          );
+        }
+        chunks.push(buf);
+      }
+      return Buffer.concat(chunks, totalBytes).toString('utf-8');
+    }
+
+    if (
+      typeof (
+        body as { transformToByteArray?: () => Promise<Uint8Array> }
+      ).transformToByteArray === 'function'
+    ) {
+      const bytes = await (
+        body as { transformToByteArray: () => Promise<Uint8Array> }
+      ).transformToByteArray();
+      if (bytes.byteLength > maxBytes) {
+        throw new PayloadTooLargeException(
+          `Storage object ${storageId} exceeds ${maxBytes} bytes`,
+        );
+      }
+      return Buffer.from(bytes).toString('utf-8');
+    }
+
+    if (
+      typeof (
+        body as { transformToString?: (encoding?: string) => Promise<string> }
+      ).transformToString === 'function'
+    ) {
+      const text = await (
+        body as { transformToString: (encoding?: string) => Promise<string> }
+      ).transformToString('utf-8');
+      if (Buffer.byteLength(text, 'utf-8') > maxBytes) {
+        throw new PayloadTooLargeException(
+          `Storage object ${storageId} exceeds ${maxBytes} bytes`,
+        );
+      }
+      return text;
+    }
+
+    const text = String(body);
+    if (Buffer.byteLength(text, 'utf-8') > maxBytes) {
+      throw new PayloadTooLargeException(
+        `Storage object ${storageId} exceeds ${maxBytes} bytes`,
+      );
+    }
+    return text;
+  }
+
+  async getPublicPresignedDownloadUrl(
+    storageId: string,
+    expiresIn?: number,
+  ): Promise<StoragePresignedDownloadResult> {
+    const node = await this.resolveStorageNode(storageId, true);
+    const ttl = this.resolveDownloadTtl(expiresIn);
+    const command = new GetObjectCommand({
+      Bucket: node.bucket,
+      Key: storageId,
+    });
+
+    const url = await getSignedUrl(node.client, command, {
+      expiresIn: ttl,
+    });
+
+    return { storageId, key: storageId, url, expiresIn: ttl };
+  }
+
+  async batchGetPublicPresignedDownloadUrls(
+    input: StorageBatchPublicPresignInput,
+  ): Promise<Record<string, string>> {
+    const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
+    const folderKey = policy.validateFolderKey(input.folderKey);
+    const uniqueKeys = [...new Set(input.keys)];
+    for (const key of uniqueKeys) {
+      policy.assertKeyInFolder(key, folderKey);
+    }
+    if (!uniqueKeys.length) {
+      return {};
+    }
+    const record = await this.storageRepo.findOne({
+      where: { storageKey: folderKey },
+    });
+    if (!record) {
+      throw new NotFoundException(`Storage folder ${folderKey} not found`);
+    }
+    if (this.pool && !record.storageNodeId) {
+      throw new StorageNodeNotFoundException('');
+    }
+    const node = this.resolvePublicPresignNode(
+      record.storageNodeId ?? undefined,
+    );
+    const ttl = this.resolveDownloadTtl(input.expiresIn);
+    const entries = await Promise.all(
+      uniqueKeys.map(async (key) => {
+        const url = await getSignedUrl(
+          node.client,
+          new GetObjectCommand({
+            Bucket: node.bucket,
+            Key: key,
+          }),
+          { expiresIn: ttl },
+        );
+        return [key, url] as const;
+      }),
+    );
+    return Object.fromEntries(entries);
   }
 
   async uploadGetPresignedDownloadUrl(

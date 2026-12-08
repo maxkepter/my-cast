@@ -36,6 +36,14 @@ export interface StoragePoolManagerPort {
   getClientForNode(nodeId: string): S3Client;
 
   /**
+   * Lấy S3Client công khai (khởi tạo từ `publicUrl || endpoint`) đang hoạt động và khỏe mạnh của một storage node.
+   *
+   * @param nodeId - Định danh storage node cần lấy public client.
+   * @returns Thể hiện S3Client dùng để ký URL công khai cho trình duyệt.
+   */
+  getPublicClientForNode(nodeId: string): S3Client;
+
+  /**
    * Lựa chọn một storage node khả dụng theo thuật toán điều phối (Round Robin) để tiếp nhận dữ liệu tải lên mới.
    * Ném lỗi nếu không có node nào đang hoạt động và khỏe mạnh.
    *

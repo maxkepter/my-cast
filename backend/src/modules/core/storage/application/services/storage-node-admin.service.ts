@@ -96,6 +96,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
       updatedAt: new Date(),
     };
     await this.probeCandidate(candidate);
+    candidate.isHealthy = true;
     let created: StorageNode;
     try {
       created = await this.nodes.save(candidate);
@@ -148,7 +149,11 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
           : String(input.quotaBytes),
     };
     if (connectionChanged) await this.probeCandidate(candidate);
-    const updated = await this.nodes.update(id, input);
+    const updatePayload =
+      connectionChanged && !current.isHealthy
+        ? { ...input, isHealthy: true }
+        : input;
+    const updated = await this.nodes.update(id, updatePayload);
     if (!updated) throw new StorageNodeNotFoundException(id);
     if (!updated.isActive) await this.pool.removeNode(id);
     else if (connectionChanged || input.isActive === true)
@@ -208,7 +213,9 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
       if (!passed) throw new Error('Bucket probe failed');
     } catch (error) {
       if (error instanceof InvalidStorageInputException) throw error;
-      throw new StorageNodeUnreachableException();
+      throw new StorageNodeUnreachableException(
+        `Storage node bucket '${node.bucket}' at '${node.endpoint}' is unreachable.`,
+      );
     }
   }
 

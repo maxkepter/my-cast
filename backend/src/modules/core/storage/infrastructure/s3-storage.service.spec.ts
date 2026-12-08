@@ -1,4 +1,5 @@
 import {
+  GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
   DeleteObjectCommand,
@@ -6,6 +7,8 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { Readable } from 'node:stream';
+import { ConfigService } from '@nestjs/config';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
   HttpException,
@@ -1175,6 +1178,298 @@ describe('S3StorageService', () => {
       expect(storageRepo.save).toHaveBeenCalledWith(folderRow);
       expect(nodes.syncUsedBytes).toHaveBeenCalledWith('node-1');
       expect(pool.updateCachedUsedBytes).toHaveBeenCalledWith('node-1', 1200);
+    });
+  });
+
+  describe('readObjectText', () => {
+    it('reads UTF-8 text from internal S3Client stream', async () => {
+      const internalClient = {
+        send: vi.fn().mockResolvedValue({
+          ContentLength: 11,
+          Body: Readable.from([Buffer.from('hello '), Buffer.from('world')]),
+        }),
+      } as unknown as S3Client;
+      const publicClient = { send: vi.fn() } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi
+          .fn()
+          .mockReturnValue({ nodeId: 'node-1', bucket: 'my-bucket' }),
+        getClientForNode: vi.fn().mockReturnValue(internalClient),
+        getPublicClientForNode: vi.fn().mockReturnValue(publicClient),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(
+          StorageObject.create({
+            storageKey: 'media/item-1/manifest.txt',
+            bucket: 'my-bucket',
+            storageNodeId: 'node-1',
+            status: StorageObjectStatus.READY,
+          }),
+        ),
+      } as unknown as Repository<StorageObject>;
+
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+      );
+      const text = await service.readObjectText('media/item-1/manifest.txt');
+
+      expect(text).toBe('hello world');
+      expect(pool.getClientForNode).toHaveBeenCalledWith('node-1');
+      expect(pool.getPublicClientForNode).not.toHaveBeenCalled();
+      expect(internalClient.send).toHaveBeenCalledWith(
+        expect.any(GetObjectCommand),
+      );
+    });
+
+    it('throws PayloadTooLargeException when ContentLength or streamed bytes exceed maxBytes', async () => {
+      const internalClient = {
+        send: vi
+          .fn()
+          .mockResolvedValueOnce({
+            ContentLength: 20,
+            Body: Readable.from([Buffer.from('01234567890123456789')]),
+          })
+          .mockResolvedValueOnce({
+            Body: Readable.from([
+              Buffer.from('123456'),
+              Buffer.from('789012'),
+            ]),
+          }),
+      } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi
+          .fn()
+          .mockReturnValue({ nodeId: 'node-1', bucket: 'my-bucket' }),
+        getClientForNode: vi.fn().mockReturnValue(internalClient),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(
+          StorageObject.create({
+            storageKey: 'media/item-1/large.txt',
+            bucket: 'my-bucket',
+            storageNodeId: 'node-1',
+            status: StorageObjectStatus.READY,
+          }),
+        ),
+      } as unknown as Repository<StorageObject>;
+
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+      );
+
+      await expect(
+        service.readObjectText('media/item-1/large.txt', 10),
+      ).rejects.toBeInstanceOf(PayloadTooLargeException);
+      await expect(
+        service.readObjectText('media/item-1/large.txt', 10),
+      ).rejects.toBeInstanceOf(PayloadTooLargeException);
+    });
+
+    it('maps S3 NoSuchKey / 404 to NotFoundException', async () => {
+      const internalClient = {
+        send: vi.fn().mockRejectedValue({
+          name: 'NoSuchKey',
+          $metadata: { httpStatusCode: 404 },
+        }),
+      } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi
+          .fn()
+          .mockReturnValue({ nodeId: 'node-1', bucket: 'my-bucket' }),
+        getClientForNode: vi.fn().mockReturnValue(internalClient),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(
+          StorageObject.create({
+            storageKey: 'media/item-1/missing.txt',
+            bucket: 'my-bucket',
+            storageNodeId: 'node-1',
+            status: StorageObjectStatus.READY,
+          }),
+        ),
+      } as unknown as Repository<StorageObject>;
+
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+      );
+
+      await expect(
+        service.readObjectText('media/item-1/missing.txt'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('getPublicPresignedDownloadUrl', () => {
+    it('signs GetObjectCommand using publicClient and configured TTL', async () => {
+      const internalClient = { send: vi.fn() } as unknown as S3Client;
+      const publicClient = { send: vi.fn() } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi
+          .fn()
+          .mockReturnValue({ nodeId: 'node-1', bucket: 'my-bucket' }),
+        getClientForNode: vi.fn().mockReturnValue(internalClient),
+        getPublicClientForNode: vi.fn().mockReturnValue(publicClient),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(null),
+        find: vi.fn().mockResolvedValue([
+          StorageObject.create({
+            storageKey: 'media/item-1/',
+            bucket: 'my-bucket',
+            storageNodeId: 'node-1',
+            status: StorageObjectStatus.READY,
+          }),
+        ]),
+      } as unknown as Repository<StorageObject>;
+      const config = {
+        get: vi.fn().mockReturnValue('1800'),
+      } as unknown as ConfigService;
+
+      vi.mocked(getSignedUrl).mockResolvedValue(
+        'https://public-cdn.local/my-bucket/media/item-1/cover.jpg?X-Amz-SignedHeaders=host',
+      );
+
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+        undefined,
+        undefined,
+        config,
+      );
+
+      const res = await service.getPublicPresignedDownloadUrl(
+        'media/item-1/cover.jpg',
+      );
+
+      expect(pool.getPublicClientForNode).toHaveBeenCalledWith('node-1');
+      expect(pool.getClientForNode).not.toHaveBeenCalled();
+      expect(getSignedUrl).toHaveBeenCalledWith(
+        publicClient,
+        expect.any(GetObjectCommand),
+        { expiresIn: 1800 },
+      );
+      expect(res).toEqual({
+        storageId: 'media/item-1/cover.jpg',
+        key: 'media/item-1/cover.jpg',
+        url: 'https://public-cdn.local/my-bucket/media/item-1/cover.jpg?X-Amz-SignedHeaders=host',
+        expiresIn: 1800,
+      });
+    });
+  });
+
+  describe('batchGetPublicPresignedDownloadUrls', () => {
+    it('queries StorageObject once for 500 keys and signs in parallel with publicClient', async () => {
+      const folderKey = 'media/123e4567-e89b-42d3-a456-426614174000/';
+      const keys = Array.from(
+        { length: 500 },
+        (_, index) => `${folderKey}chunks/part_${index}.bin`,
+      );
+      const internalClient = { send: vi.fn() } as unknown as S3Client;
+      const publicClient = { send: vi.fn() } as unknown as S3Client;
+      const pool = {
+        getNodeConfig: vi
+          .fn()
+          .mockReturnValue({ nodeId: 'node-1', bucket: 'my-bucket' }),
+        getClientForNode: vi.fn().mockReturnValue(internalClient),
+        getPublicClientForNode: vi.fn().mockReturnValue(publicClient),
+      } as unknown as StoragePoolManagerPort;
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(
+          StorageObject.create({
+            storageKey: folderKey,
+            bucket: 'my-bucket',
+            storageNodeId: 'node-1',
+            status: StorageObjectStatus.READY,
+          }),
+        ),
+      } as unknown as Repository<StorageObject>;
+
+      vi.mocked(getSignedUrl).mockImplementation(async (_client, command) => {
+        const key = (command as GetObjectCommand).input.Key;
+        return `https://public-cdn.local/my-bucket/${key}?X-Amz-Signature=sig`;
+      });
+
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+        pool,
+      );
+      const result = await service.batchGetPublicPresignedDownloadUrls({
+        folderKey,
+        keys: [...keys, keys[0]],
+        expiresIn: 900,
+      });
+
+      expect(storageRepo.findOne).toHaveBeenCalledTimes(1);
+      expect(storageRepo.findOne).toHaveBeenCalledWith({
+        where: { storageKey: folderKey },
+      });
+      expect(pool.getPublicClientForNode).toHaveBeenCalledWith('node-1');
+      expect(pool.getClientForNode).not.toHaveBeenCalled();
+      expect(getSignedUrl).toHaveBeenCalledTimes(500);
+      expect(result[keys[0]]).toBe(
+        `https://public-cdn.local/my-bucket/${keys[0]}?X-Amz-Signature=sig`,
+      );
+      expect(result[keys[499]]).toBe(
+        `https://public-cdn.local/my-bucket/${keys[499]}?X-Amz-Signature=sig`,
+      );
+    });
+
+    it('rejects keys outside folderKey before querying database', async () => {
+      const storageRepo = {
+        findOne: vi.fn(),
+      } as unknown as Repository<StorageObject>;
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+      );
+
+      await expect(
+        service.batchGetPublicPresignedDownloadUrls({
+          folderKey: 'media/folder-a/',
+          keys: ['media/folder-b/escape.bin'],
+        }),
+      ).rejects.toBeInstanceOf(InvalidStorageInputException);
+      expect(storageRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('returns empty map for empty keys and throws NotFoundException when folder is missing', async () => {
+      const storageRepo = {
+        findOne: vi.fn().mockResolvedValue(null),
+      } as unknown as Repository<StorageObject>;
+      const service = new S3StorageService(
+        undefined,
+        undefined,
+        storageRepo,
+      );
+
+      await expect(
+        service.batchGetPublicPresignedDownloadUrls({
+          folderKey: 'media/folder-a/',
+          keys: [],
+        }),
+      ).resolves.toEqual({});
+      expect(storageRepo.findOne).not.toHaveBeenCalled();
+
+      await expect(
+        service.batchGetPublicPresignedDownloadUrls({
+          folderKey: 'media/folder-a/',
+          keys: ['media/folder-a/part_0.bin'],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

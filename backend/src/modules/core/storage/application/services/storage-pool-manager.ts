@@ -37,14 +37,18 @@ export class StoragePoolManager
       this.removeNode(node.nodeId);
       return;
     }
-    const client = this.createClient(node);
+    const client = this.createClient(node, node.endpoint);
+    const publicEndpoint = node.publicUrl?.trim() || node.endpoint;
+    const publicClient = this.createClient(node, publicEndpoint);
     const previous = this.nodes.get(node.nodeId);
     this.nodes.set(node.nodeId, {
       client,
+      publicClient,
       config: node,
       isHealthy: node.isHealthy,
     });
     previous?.client.destroy();
+    previous?.publicClient.destroy();
   }
 
   async refreshNode(node: StorageNode): Promise<void> {
@@ -52,7 +56,9 @@ export class StoragePoolManager
   }
 
   removeNode(nodeId: string): void {
-    this.nodes.get(nodeId)?.client.destroy();
+    const entry = this.nodes.get(nodeId);
+    entry?.client.destroy();
+    entry?.publicClient.destroy();
     this.nodes.delete(nodeId);
   }
 
@@ -61,6 +67,13 @@ export class StoragePoolManager
     if (!entry || !entry.isHealthy || !entry.config.isActive)
       throw new Error(`No healthy active storage client for node ${nodeId}`);
     return entry.client;
+  }
+
+  getPublicClientForNode(nodeId: string): S3Client {
+    const entry = this.nodes.get(nodeId);
+    if (!entry || !entry.isHealthy || !entry.config.isActive)
+      throw new Error(`No healthy active storage client for node ${nodeId}`);
+    return entry.publicClient;
   }
 
   selectNode(): StorageNode {
@@ -114,9 +127,12 @@ export class StoragePoolManager
       }));
   }
 
-  private createClient(config: StorageNode): S3Client {
+  private createClient(
+    config: StorageNode,
+    endpoint = config.endpoint,
+  ): S3Client {
     return new S3Client({
-      endpoint: config.endpoint,
+      endpoint,
       region: config.region,
       forcePathStyle: config.forcePathStyle,
       credentials: {

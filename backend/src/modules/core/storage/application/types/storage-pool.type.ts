@@ -4,6 +4,7 @@ import { StorageNode } from '../../domain/entities/storage-node.entity';
 
 export interface StoragePoolEntry {
   client: S3Client;
+  publicClient: S3Client;
   config: StorageNode;
   isHealthy: boolean;
 }
