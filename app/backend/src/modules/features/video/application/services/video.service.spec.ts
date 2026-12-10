@@ -23,18 +23,22 @@ import type {
 } from '../../../../core/messaging';
 import {
   DeleteStorageEvent,
-  MockStorageContract,
   type StorageContract,
 } from '../../../../core/storage';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
 
 describe('VideoService', () => {
   let service: VideoService;
   let videoRepo: any;
   let watchHistoryRepo: any;
   let storage: StorageContract;
-  let publishMock: ReturnType<typeof vi.fn>;
+  let publishMock: ReturnType<
+    typeof vi.fn<EventStreamServiceContract['publish']>
+  >;
   let eventStreamService: EventStreamServiceContract;
-  let queuePublishMock: ReturnType<typeof vi.fn>;
+  let queuePublishMock: ReturnType<
+    typeof vi.fn<QueueServiceContract['publish']>
+  >;
   let queueService: QueueServiceContract;
   let txRemoveMock: ReturnType<typeof vi.fn>;
   let mockEm: EntityManager;
@@ -76,25 +80,29 @@ describe('VideoService', () => {
       })),
     };
 
-    publishMock = vi.fn().mockResolvedValue([
-      {
-        id: 'outbox-1',
-        eventId: 'evt-1',
-        eventType: 'video.updated',
-      } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn<EventStreamServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'video.updated',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
     };
 
-    queuePublishMock = vi.fn().mockResolvedValue([
-      {
-        id: 'outbox-2',
-        eventId: 'evt-2',
-        eventType: DeleteStorageEvent.EVENT_NAME,
-      } as OutboxRes,
-    ]);
+    queuePublishMock = vi
+      .fn<QueueServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-2',
+          eventId: 'evt-2',
+          eventType: DeleteStorageEvent.EVENT_NAME,
+        } as OutboxRes,
+      ]);
     queueService = {
       publish: queuePublishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -181,15 +189,15 @@ describe('VideoService', () => {
       expect(publishMock).toHaveBeenCalledWith(expect.any(VideoUpdatedEvent));
     });
 
-    it('should support execute() overload for update', async () => {
+    it('should update video title via updateVideo', async () => {
       const existing = mockVideo();
       videoRepo.findOne.mockResolvedValue(existing);
 
-      const result = await service.execute('u-creator-1', 'v-101', {
-        title: 'New via execute',
+      const result = await service.updateVideo('u-creator-1', 'v-101', {
+        title: 'New via updateVideo',
       });
 
-      expect(result.title).toBe('New via execute');
+      expect(result.title).toBe('New via updateVideo');
     });
   });
 
@@ -228,11 +236,11 @@ describe('VideoService', () => {
       expect(publishMock).toHaveBeenCalledWith(expect.any(VideoDeletedEvent));
     });
 
-    it('should support execute() overload for delete', async () => {
+    it('should delete video via deleteVideo', async () => {
       const existing = mockVideo();
       videoRepo.findOne.mockResolvedValue(existing);
 
-      await service.execute('u-creator-1', VIDEO_ID);
+      await service.deleteVideo('u-creator-1', VIDEO_ID);
       expect(txRemoveMock).toHaveBeenCalledWith(existing);
       expect(queuePublishMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -370,10 +378,9 @@ describe('VideoService', () => {
         'v.videoStatus = :processedStatus',
         { processedStatus: VideoStatus.PROCESSED },
       );
-      expect(qb.andWhere).toHaveBeenCalledWith(
-        'v.authorId = :authorId',
-        { authorId: 'author-1' },
-      );
+      expect(qb.andWhere).toHaveBeenCalledWith('v.authorId = :authorId', {
+        authorId: 'author-1',
+      });
       expect(qb.andWhere).toHaveBeenCalledWith(
         'v.videoId NOT IN (:...excludeIds)',
         { excludeIds: ['v-excluded'] },
@@ -498,7 +505,9 @@ describe('VideoService', () => {
 
       expect(
         policy.canRecommendPublicly(
-          makeProcessedVideo('v1', 'a1', { visibility: VideoVisibility.PUBLIC }),
+          makeProcessedVideo('v1', 'a1', {
+            visibility: VideoVisibility.PUBLIC,
+          }),
           now,
         ),
       ).toBe(true);
@@ -522,7 +531,9 @@ describe('VideoService', () => {
       ).toBe(false);
       expect(
         policy.canRecommendPublicly(
-          makeProcessedVideo('v4', 'a1', { visibility: VideoVisibility.PRIVATE }),
+          makeProcessedVideo('v4', 'a1', {
+            visibility: VideoVisibility.PRIVATE,
+          }),
           now,
         ),
       ).toBe(false);

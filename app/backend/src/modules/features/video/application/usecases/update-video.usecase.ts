@@ -23,7 +23,7 @@ export interface UpdateVideoUseCase {
    * @throws ForbiddenException khi người dùng không phải là chủ sở hữu video.
    * @throws BadRequestException khi dữ liệu yêu cầu không hợp lệ (ví dụ: visibility = SCHEDULED nhưng scheduleAt không được cung cấp).
    */
-  execute(
+  updateVideo(
     authorId: string,
     videoId: string,
     req: UpdateVideoReq,

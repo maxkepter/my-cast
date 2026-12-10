@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MockStorageContract } from '../../../../core/storage';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
 import { WatchHistoryService } from './watch-history.service';
 import { WatchHistory } from '../../domain/entities/watch-history.entity';
 import { Video } from '../../domain/entities/video.entity';

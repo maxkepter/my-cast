@@ -20,6 +20,7 @@ import { VideoInteractionService } from './application/services/video-interactio
 import { PlaylistService } from './application/services/playlist.service';
 import { WatchHistoryService } from './application/services/watch-history.service';
 import { VideoSearchQueryService } from './application/services/video-search-query.service';
+import { VIDEO_QUERY_CONTRACT } from './contracts/video-query.contract';
 import { VIDEO_SEARCH_CONTRACT } from './contracts/video-search.contract';
 import { VideoProcessCompletedHandler } from './application/handlers/video-process-completed.handler';
 import { VideoProcessFailedHandler } from './application/handlers/video-process-failed.handler';
@@ -33,7 +34,6 @@ import { VideoWebhookController } from './infra/controllers/video-webhook.contro
 import { VideoProcessCompletedConsumer } from './infra/listeners/video-process-completed.consumer';
 import { VideoProcessFailedConsumer } from './infra/listeners/video-process-failed.consumer';
 import { VideoTranscodeDlqConsumer } from './infra/listeners/video-transcode-dlq.consumer';
-import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 import { AuthModule } from '../auth/auth.module';
 import { ChannelModule } from '../channel/channel.module';
@@ -42,8 +42,6 @@ import { InteractionModule } from '../interaction/interaction.module';
 import { StorageModule } from '../../core/storage';
 import { MessagingModule } from '../../core/messaging';
 import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topology';
-
-export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
 
 @Module({
   imports: [
@@ -97,7 +95,6 @@ export const VIDEO_QUERY_CONTRACT = Symbol('VIDEO_QUERY_CONTRACT');
     VideoInteractionService,
     PlaylistService,
     WatchHistoryService,
-    OptionalJwtGuard,
   ],
   exports: [
     TypeOrmModule,

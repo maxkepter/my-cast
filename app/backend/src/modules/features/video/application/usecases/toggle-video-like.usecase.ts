@@ -2,7 +2,7 @@ import { ToggleVideoLikeReqDto } from '../../dtos/req.dto';
 import { VideoLikeResDto } from '../../dtos/res.dto';
 
 export interface ToggleVideoLikeUseCase {
-  execute(
+  toggleLike(
     userId: string,
     req: ToggleVideoLikeReqDto,
   ): Promise<VideoLikeResDto> | VideoLikeResDto;

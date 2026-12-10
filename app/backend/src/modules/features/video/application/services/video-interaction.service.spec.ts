@@ -13,16 +13,18 @@ import type {
   EventStreamServiceContract,
   OutboxRes,
 } from '../../../../core/messaging';
-import { MockStorageContract } from '../../../../core/storage';
-import { MockChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
-import { MockUserBlockQueryContract } from '../../../interaction/contracts/user-block-query.contract';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
+import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
+import { MockUserBlockQueryContract } from '../../../interaction/contracts/mock/user-block-query.contract.mock';
 
 describe('VideoInteractionService', () => {
   let service: VideoInteractionService;
   let videoRepo: any;
   let reactionRepo: any;
   let shareRepo: any;
-  let publishMock: ReturnType<typeof vi.fn>;
+  let publishMock: ReturnType<
+    typeof vi.fn<EventStreamServiceContract['publish']>
+  >;
   let eventStreamService: EventStreamServiceContract;
 
   const mockVideo = () =>
@@ -52,13 +54,15 @@ describe('VideoInteractionService', () => {
     shareRepo = {
       save: vi.fn((entity) => Promise.resolve(entity)),
     };
-    publishMock = vi.fn().mockResolvedValue([
-      {
-        id: 'outbox-1',
-        eventId: 'evt-1',
-        eventType: 'video.liked',
-      } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn<EventStreamServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'video.liked',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -345,26 +349,26 @@ describe('VideoInteractionService', () => {
     });
   });
 
-  describe('execute() routing', () => {
-    it('routes to shareVideo when given ShareVideoReqDto', async () => {
+  describe('domain method calls', () => {
+    it('calls shareVideo when given ShareVideoReqDto', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
-      const res = await service.execute({
+      const res = await service.shareVideo({
         videoId: 'v-101',
         platform: SharePlatform.DIRECT_LINK,
       });
       expect(res).toHaveProperty('shareUrl');
     });
 
-    it('routes to toggleLike when given userId and ToggleVideoLikeReqDto', async () => {
+    it('calls toggleLike when given userId and ToggleVideoLikeReqDto', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
       reactionRepo.findOne.mockResolvedValue(null);
-      const res = await service.execute('u-user-1', { videoId: 'v-101' });
+      const res = await service.toggleLike('u-user-1', { videoId: 'v-101' });
       expect(res).toHaveProperty('isLiked');
     });
 
-    it('routes to getReactionStatus when given string videoId', async () => {
+    it('calls getReactionStatus when given string videoId', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
-      const res = await service.execute('v-101', 'u-user-1');
+      const res = await service.getReactionStatus('v-101', 'u-user-1');
       expect(res).toHaveProperty('isLiked');
     });
   });

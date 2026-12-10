@@ -24,6 +24,7 @@ import { VideoUnlikedEvent } from '../../domain/events/video-unliked.event';
 import { VideoSharedEvent } from '../../domain/events/video-shared.event';
 import { ShareVideoReqDto, ToggleVideoLikeReqDto } from '../../dtos/req.dto';
 import {
+  LikedVideoChannelRes,
   LikedVideoItemRes,
   PaginatedLikedVideosRes,
   ShareVideoResDto,
@@ -69,32 +70,6 @@ export class VideoInteractionService
     @Inject(CHANNEL_QUERY_CONTRACT)
     private readonly channelQuery?: ChannelQueryContract,
   ) {}
-
-  execute(userId: string, req: ToggleVideoLikeReqDto): Promise<VideoLikeResDto>;
-  execute(videoId: string, userId?: string | null): Promise<VideoLikeResDto>;
-  execute(
-    req: ShareVideoReqDto,
-    userId?: string | null,
-  ): Promise<ShareVideoResDto>;
-  async execute(
-    arg1: string | ShareVideoReqDto,
-    arg2?: ToggleVideoLikeReqDto | string | null,
-  ): Promise<VideoLikeResDto | ShareVideoResDto> {
-    if (typeof arg1 === 'object' && arg1 !== null) {
-      return this.shareVideo(arg1, (arg2 as string | null) ?? null);
-    }
-
-    if (
-      typeof arg1 === 'string' &&
-      typeof arg2 === 'object' &&
-      arg2 !== null &&
-      'videoId' in arg2
-    ) {
-      return this.toggleLike(arg1, arg2);
-    }
-
-    return this.getReactionStatus(arg1, (arg2 as string | null) ?? null);
-  }
 
   async toggleLike(
     userId: string,
@@ -224,7 +199,8 @@ export class VideoInteractionService
     const channelMap = new Map<string, ChannelSummary>();
     if (this.channelQuery && ownerIds.length > 0) {
       try {
-        const channels = await this.channelQuery.getChannelsByOwnerIds(ownerIds);
+        const channels =
+          await this.channelQuery.getChannelsByOwnerIds(ownerIds);
         for (const ch of channels) {
           channelMap.set(ch.ownerId, ch);
         }
@@ -242,7 +218,7 @@ export class VideoInteractionService
           v.thumbnail || v.processingMetadata?.thumbnailKey,
         );
         const ch = channelMap.get(v.authorId);
-        return {
+        return LikedVideoItemRes.of({
           videoId: v.videoId,
           authorId: v.authorId,
           title: v.title,
@@ -256,16 +232,16 @@ export class VideoInteractionService
           likedAt: r.createdAt,
           ...(ch
             ? {
-                channel: {
+                channel: LikedVideoChannelRes.of({
                   channelId: ch.channelId,
                   ownerId: ch.ownerId,
                   name: ch.name,
                   handle: ch.handle,
                   avatarUrl: ch.avatarUrl,
-                },
+                }),
               }
             : {}),
-        };
+        });
       }),
     );
 

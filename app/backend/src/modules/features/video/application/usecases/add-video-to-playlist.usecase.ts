@@ -12,7 +12,7 @@ export interface AddVideoToPlaylistUseCase {
    * @param authorId - The ID of the author adding the video to the playlist
    * @param req - The request object containing the video and playlist information
    */
-  execute(
+  addVideoToPlaylist(
     authorId: string,
     req: AddVideoToPlaylistReq,
   ): Promise<PlaylistRes> | PlaylistRes;

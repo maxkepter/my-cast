@@ -7,8 +7,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
-import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
+import {
+  CurrentUser,
+  JwtGuard,
+  OptionalJwtGuard,
+} from '../../../auth/contracts/auth.contract';
 import { VideoInteractionService } from '../../application/services/video-interaction.service';
 import { ShareVideoReqDto, ToggleVideoLikeReqDto } from '../../dtos/req.dto';
 import {

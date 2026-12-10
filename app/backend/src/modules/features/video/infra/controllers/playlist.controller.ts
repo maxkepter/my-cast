@@ -12,7 +12,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Page } from '../../../../../common/dtos/page.dto';
-import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
+import {
+  CurrentUser,
+  JwtGuard,
+  OptionalJwtGuard,
+} from '../../../auth/contracts/auth.contract';
 import { PlaylistService } from '../../application/services/playlist.service';
 import {
   AddVideoToPlaylistReq,
@@ -21,7 +25,6 @@ import {
   UpdatePlaylistReq,
 } from '../../dtos/req.dto';
 import { PlaylistRes } from '../../dtos/res.dto';
-import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 
 @Controller(['playlists', 'api/playlists'])
 export class PlaylistController {
@@ -44,11 +47,7 @@ export class PlaylistController {
     @Query() query?: PlaylistQueryReq,
   ): Promise<PlaylistRes[] | Page<PlaylistRes>> {
     if (query?.page && query?.size) {
-      return this.playlistService.getPlayListByAuthorId(
-        userId,
-        userId,
-        query,
-      );
+      return this.playlistService.getPlayListByAuthorId(userId, userId, query);
     }
     return this.playlistService.getPlayListByAuthorId(userId, userId);
   }

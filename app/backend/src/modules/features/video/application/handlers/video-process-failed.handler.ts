@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { Handler } from '../../../../../common/application/handler';
+import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
 import {
   QUEUE_SERVICE,
   QueueServiceContract,
@@ -14,7 +14,7 @@ import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 
 @Injectable()
-export class VideoProcessFailedHandler implements Handler<VideoProcessFailedEvent> {
+export class VideoProcessFailedHandler implements EventHandler<VideoProcessFailedEvent> {
   private readonly logger = new Logger(VideoProcessFailedHandler.name);
 
   constructor(

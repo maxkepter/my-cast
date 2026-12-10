@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Handler } from '../../../../../common/application/handler';
+import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
 import {
   Video,
   VideoProcessingMetadata,
@@ -11,7 +11,7 @@ import { VideoProcessCompletedEvent } from '../../domain/events/video-process-co
 import { VideoStatusStreamService } from '../services/video-status-stream.service';
 
 @Injectable()
-export class VideoProcessCompletedHandler implements Handler<VideoProcessCompletedEvent> {
+export class VideoProcessCompletedHandler implements EventHandler<VideoProcessCompletedEvent> {
   private readonly logger = new Logger(VideoProcessCompletedHandler.name);
 
   constructor(

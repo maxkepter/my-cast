@@ -19,12 +19,12 @@ export interface WatchPlaylistUseCase {
    * @throws NotFoundException khi danh sách phát không tồn tại.
    * @throws ForbiddenException khi danh sách phát ở chế độ riêng tư.
    */
-  execute(
+  watchPlaylist(
     playlistId: string,
     userId?: string | null,
   ): Promise<PlaylistRes> | PlaylistRes;
 
-  execute(
+  watchPlaylist(
     playlistId: string,
     userId: string | null | undefined,
     pageReq: PageReq,

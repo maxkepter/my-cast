@@ -10,10 +10,8 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
-import {
-  MockStorageContract,
-  type StorageContract,
-} from '../../../../core/storage';
+import type { StorageContract } from '../../../../core/storage';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
 import type {
   OutboxRes,
   QueueServiceContract,
