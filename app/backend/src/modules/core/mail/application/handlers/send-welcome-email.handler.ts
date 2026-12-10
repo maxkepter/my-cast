@@ -1,16 +1,16 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
+import { Inject, Injectable } from '@nestjs/common';
+import { EventHandler } from '../../../../../common/application/event/event-handler';
 import { UserCreatedEvent } from '../../../../features/user/domain/events/user-created.event';
 import { MAIL_SERVICE, MailService } from '../interface/mail-service.interface';
 
 @Injectable()
-export class SendWelcomeEmailHandler implements EventHandler<UserCreatedEvent> {
-  private readonly logger = new Logger(SendWelcomeEmailHandler.name);
-
+export class SendWelcomeEmailHandler extends EventHandler<UserCreatedEvent> {
   constructor(
     @Inject(MAIL_SERVICE)
     private readonly mailService: MailService,
-  ) {}
+  ) {
+    super(SendWelcomeEmailHandler.name);
+  }
 
   async handle(event: UserCreatedEvent): Promise<void> {
     try {

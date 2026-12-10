@@ -1,16 +1,16 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
+import { Inject, Injectable } from '@nestjs/common';
+import { EventHandler } from '../../../../../common/application/event/event-handler';
 import { UserRegisteredEvent } from '../../../../features/auth/domain/events/user-registered.event';
 import { MAIL_SERVICE, MailService } from '../interface/mail-service.interface';
 
 @Injectable()
-export class SendVerificationEmailHandler implements EventHandler<UserRegisteredEvent> {
-  private readonly logger = new Logger(SendVerificationEmailHandler.name);
-
+export class SendVerificationEmailHandler extends EventHandler<UserRegisteredEvent> {
   constructor(
     @Inject(MAIL_SERVICE)
     private readonly mailService: MailService,
-  ) {}
+  ) {
+    super(SendVerificationEmailHandler.name);
+  }
 
   async handle(event: UserRegisteredEvent): Promise<void> {
     const expiresInMinutes = Math.max(

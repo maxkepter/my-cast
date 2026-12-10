@@ -31,9 +31,22 @@ import {
   S3_BUCKET_PROBE,
   S3BucketProbe,
 } from '../ports/s3-bucket-probe.interface';
+import { isUniqueViolation } from '../../../../../common/utils/db-error.util';
+import {
+  toSafeInteger,
+  validateSafeInteger,
+} from '../../../../../common/utils/number.util';
+import { validateEndpoint } from '../../../../../common/utils/url.util';
 
-const asNumber = (value: string | number | null | undefined): number =>
-  Number(value ?? 0);
+const toStorageInt = (
+  value: string | number | null | undefined,
+  field: string,
+): number =>
+  toSafeInteger(
+    value ?? 0,
+    field,
+    (msg) => new InvalidStorageInputException(msg),
+  );
 
 @Injectable()
 export class StorageNodeAdminService implements StorageNodeAdminServicePort {
@@ -61,8 +74,8 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
         node.endpoint,
         node.region,
         node.bucket,
-        asNumber(node.quotaBytes),
-        asNumber(node.usedBytes),
+        toStorageInt(node.quotaBytes, 'quotaBytes'),
+        toStorageInt(node.usedBytes, 'usedBytes'),
         node.isActive,
         node.isHealthy,
         node.createdAt ?? new Date(0),
@@ -72,8 +85,12 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
   }
 
   async create(input: CreateStorageNodeReq): Promise<StorageNodeRes> {
-    this.validateEndpoint(input.endpoint);
-    this.validateSafeInteger(input.quotaBytes, 'quotaBytes');
+    this.assertValidEndpoint(input.endpoint);
+    validateSafeInteger(
+      input.quotaBytes,
+      'quotaBytes',
+      (msg) => new InvalidStorageInputException(msg),
+    );
 
     if (await this.nodes.findById(input.id)) {
       throw new StorageNodeIdExistsException();
@@ -101,8 +118,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
     try {
       created = await this.nodes.save(candidate);
     } catch (error) {
-      if (this.isUniqueViolation(error))
-        throw new StorageNodeIdExistsException();
+      if (isUniqueViolation(error)) throw new StorageNodeIdExistsException();
       throw error;
     }
     if (created.isActive) await this.pool.loadNode(created);
@@ -112,8 +128,8 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
       created.endpoint,
       created.region,
       created.bucket,
-      asNumber(created.quotaBytes),
-      asNumber(created.usedBytes),
+      toStorageInt(created.quotaBytes, 'quotaBytes'),
+      toStorageInt(created.usedBytes, 'usedBytes'),
       created.isActive,
       created.isHealthy,
       created.createdAt ?? new Date(0),
@@ -129,9 +145,13 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
         'At least one field must be supplied.',
       );
     const current = await this.findNode(id);
-    if (input.endpoint !== undefined) this.validateEndpoint(input.endpoint);
+    if (input.endpoint !== undefined) this.assertValidEndpoint(input.endpoint);
     if (input.quotaBytes !== undefined)
-      this.validateSafeInteger(input.quotaBytes, 'quotaBytes');
+      validateSafeInteger(
+        input.quotaBytes,
+        'quotaBytes',
+        (msg) => new InvalidStorageInputException(msg),
+      );
     const connectionChanged = [
       'endpoint',
       'region',
@@ -164,8 +184,8 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
       updated.endpoint,
       updated.region,
       updated.bucket,
-      asNumber(updated.quotaBytes),
-      asNumber(updated.usedBytes),
+      toStorageInt(updated.quotaBytes, 'quotaBytes'),
+      toStorageInt(updated.usedBytes, 'usedBytes'),
       updated.isActive,
       updated.isHealthy,
       updated.createdAt ?? new Date(0),
@@ -176,7 +196,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
     const current = await this.findNode(id);
     const readyCount = await this.nodes.countReadyByNodeId(id);
     this.deletionPolicy.assertDeletable(
-      asNumber(current.usedBytes),
+      toStorageInt(current.usedBytes, 'usedBytes'),
       readyCount,
     );
     await this.nodes.delete(id);
@@ -207,7 +227,7 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
   }
 
   private async probeCandidate(node: StorageNode): Promise<void> {
-    this.validateEndpoint(node.endpoint);
+    this.assertValidEndpoint(node.endpoint);
     try {
       const passed = await this.probe.headBucket(node);
       if (!passed) throw new Error('Bucket probe failed');
@@ -219,42 +239,11 @@ export class StorageNodeAdminService implements StorageNodeAdminServicePort {
     }
   }
 
-  private validateEndpoint(endpoint: string): void {
-    if (this.config?.get<string>('STORAGE_BLOCK_LOOPBACK_ENDPOINTS') !== 'true')
-      return;
-    const host = new URL(endpoint).hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '::1' ||
-      host === '[::1]' ||
-      /^127(?:\.\d{1,3}){3}$/.test(host)
-    ) {
-      throw new InvalidStorageInputException(
-        'Loopback storage endpoints are disabled.',
-      );
-    }
-  }
-
-  private validateSafeInteger(value: number, field: string): void {
-    this.toSafeInteger(value, field);
-  }
-
-  private toSafeInteger(value: number | string, field: string): number {
-    const converted = typeof value === 'number' ? value : Number(value);
-    if (!Number.isSafeInteger(converted) || converted < 0)
-      throw new InvalidStorageInputException(
-        `${field} must be a non-negative safe integer.`,
-      );
-    return converted;
-  }
-
-  private isUniqueViolation(error: unknown): boolean {
-    return (
-      !!error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      ((error as { code?: string }).code === '23505' ||
-        (error as { code?: string }).code === 'ER_DUP_ENTRY')
-    );
+  private assertValidEndpoint(endpoint: string): void {
+    validateEndpoint(endpoint, {
+      blockLoopback:
+        this.config?.get<string>('STORAGE_BLOCK_LOOPBACK_ENDPOINTS') === 'true',
+      errorFactory: (msg) => new InvalidStorageInputException(msg),
+    });
   }
 }

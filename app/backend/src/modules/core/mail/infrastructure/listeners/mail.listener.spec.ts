@@ -9,7 +9,12 @@ import { UserRegisteredEvent } from '../../../../features/auth/domain/events/use
 import { UserCreatedEvent } from '../../../../features/user/domain/events/user-created.event';
 import { SendVerificationEmailHandler } from '../../application/handlers/send-verification-email.handler';
 import { SendWelcomeEmailHandler } from '../../application/handlers/send-welcome-email.handler';
-import { MAIL_MESSAGING_TOPOLOGY } from '../messaging/mail-messaging.topology';
+import {
+  MAIL_MESSAGING_TOPOLOGY,
+  MAIL_USER_CREATED_QUEUE,
+  MAIL_USER_EVENTS_EXCHANGE,
+  MAIL_USER_REGISTERED_QUEUE,
+} from '../messaging/mail-messaging.topology';
 import { UUID_REGEX } from '../../../../../common/utils/uuid.util';
 import { MailListener } from './mail.listener';
 
@@ -65,28 +70,28 @@ describe('MailListener', () => {
     it('declares user.events topic exchange and durable mail consumer queues', () => {
       expect(MAIL_MESSAGING_TOPOLOGY.exchanges).toEqual([
         {
-          name: 'user.events',
+          name: MAIL_USER_EVENTS_EXCHANGE,
           type: ExchangeType.TOPIC,
           options: { durable: true },
         },
       ]);
       expect(MAIL_MESSAGING_TOPOLOGY.queues).toEqual([
         {
-          queueName: 'mail.user-registered.queue',
+          queueName: MAIL_USER_REGISTERED_QUEUE,
           options: { durable: true },
           queueBindings: [
             {
-              exchange: 'user.events',
+              exchange: MAIL_USER_EVENTS_EXCHANGE,
               routingKey: UserRegisteredEvent.EVENT_NAME,
             },
           ],
         },
         {
-          queueName: 'mail.user-created.queue',
+          queueName: MAIL_USER_CREATED_QUEUE,
           options: { durable: true },
           queueBindings: [
             {
-              exchange: 'user.events',
+              exchange: MAIL_USER_EVENTS_EXCHANGE,
               routingKey: UserCreatedEvent.EVENT_NAME,
             },
           ],

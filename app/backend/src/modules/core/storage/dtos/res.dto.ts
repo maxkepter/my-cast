@@ -1,11 +1,11 @@
 import {
-  StoragePresignedDownloadResult,
-  StoragePresignedUploadResult,
-  StoragePresignedUrlOptions,
-  StorageUploadResult,
+  StoragePresignedDownloadRes,
+  StoragePresignedUploadRes,
+  StoragePresignedUrlOptionsReq,
+  StorageUploadRes,
 } from '../contracts/storage.contract';
 
-export class UploadRes implements StorageUploadResult {
+export class UploadRes implements StorageUploadRes {
   storageId!: string;
   etag!: string;
   originalName?: string;
@@ -26,7 +26,7 @@ export class UploadRes implements StorageUploadResult {
   }
 }
 
-export class PresignedUrlOptionsRes implements StoragePresignedUrlOptions {
+export class PresignedUrlOptionsRes implements StoragePresignedUrlOptionsReq {
   expiresIn?: number;
   contentType?: string;
 
@@ -38,7 +38,7 @@ export class PresignedUrlOptionsRes implements StoragePresignedUrlOptions {
   }
 }
 
-export class PresignedDowloadRes implements StoragePresignedDownloadResult {
+export class PresignedDowloadRes implements StoragePresignedDownloadRes {
   storageId!: string;
   url!: string;
   expiresIn?: number;
@@ -59,16 +59,16 @@ export class PresignedDowloadRes implements StoragePresignedDownloadResult {
   }
 }
 
-export class PresignedUploadRes implements StoragePresignedUploadResult {
+export class PresignedUploadRes implements StoragePresignedUploadRes {
   storageId!: string;
   url!: string;
-  options?: StoragePresignedUrlOptions;
+  options?: StoragePresignedUrlOptionsReq;
   key!: string;
 
   static of(
     storageId: string,
     url: string,
-    options?: StoragePresignedUrlOptions,
+    options?: StoragePresignedUrlOptionsReq,
     key?: string,
   ): PresignedUploadRes {
     const res = new PresignedUploadRes();
@@ -145,6 +145,75 @@ export class StorageNodeHealthRes {
     res.nodeId = nodeId;
     res.isHealthy = isHealthy;
     res.checkedAt = checkedAt;
+    return res;
+  }
+}
+
+export class BatchPresignUploadRes {
+  folderKey!: string;
+  nodeId!: string;
+  expiresAt!: string;
+  urls!: Array<{ key: string; url: string; expiresAt: string }>;
+
+  static of(
+    folderKey: string,
+    nodeId: string,
+    expiresAt: string,
+    urls: Array<{ key: string; url: string; expiresAt: string }>,
+  ): BatchPresignUploadRes {
+    const res = new BatchPresignUploadRes();
+    res.folderKey = folderKey;
+    res.nodeId = nodeId;
+    res.expiresAt = expiresAt;
+    res.urls = urls;
+    return res;
+  }
+}
+
+export class BatchConfirmUploadRes {
+  folderKey!: string;
+  nodeId!: string;
+  confirmed!: boolean;
+  confirmedCount!: number;
+  totalFolderBytes!: number;
+  missingKeys!: string[];
+
+  static of(
+    folderKey: string,
+    nodeId: string,
+    confirmed: boolean,
+    confirmedCount: number,
+    totalFolderBytes: number,
+    missingKeys: string[],
+  ): BatchConfirmUploadRes {
+    const res = new BatchConfirmUploadRes();
+    res.folderKey = folderKey;
+    res.nodeId = nodeId;
+    res.confirmed = confirmed;
+    res.confirmedCount = confirmedCount;
+    res.totalFolderBytes = totalFolderBytes;
+    res.missingKeys = missingKeys;
+    return res;
+  }
+}
+
+export class DeleteFolderSubPrefixesRes {
+  folderKey!: string;
+  nodeId!: string;
+  deletedCount!: number;
+  remainingFolderBytes!: number;
+
+  static of(
+    folderKey: string,
+    nodeId: string,
+    deletedCount: number,
+    remainingFolderBytes: number,
+  ): DeleteFolderSubPrefixesRes {
+    const res = new DeleteFolderSubPrefixesRes();
+    res.folderKey = folderKey;
+    res.nodeId = nodeId;
+    res.deletedCount = deletedCount;
+    res.remainingFolderBytes = remainingFolderBytes;
     return res;
   }
 }

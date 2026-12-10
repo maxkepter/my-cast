@@ -4,7 +4,11 @@ import {
   extractEventId,
   parseObjectPayload,
 } from '../../../../../common/utils/event-payload.util';
-import { STORAGE_DELETE_QUEUE_ARGUMENTS } from '../messaging/storage-messaging.topology';
+import {
+  STORAGE_DELETE_QUEUE,
+  STORAGE_DELETE_QUEUE_ARGUMENTS,
+  STORAGE_EVENTS_EXCHANGE,
+} from '../messaging/storage-messaging.topology';
 import { InvalidStorageInputException } from '../../domain/exceptions';
 import {
   INBOX_SERVICE,
@@ -25,9 +29,9 @@ export class StorageListener {
   ) {}
 
   @RabbitSubscribe({
-    exchange: 'storage.events',
+    exchange: STORAGE_EVENTS_EXCHANGE,
     routingKey: DeleteStorageEvent.EVENT_NAME,
-    queue: 'storage.delete.queue',
+    queue: STORAGE_DELETE_QUEUE,
     queueOptions: { durable: true, arguments: STORAGE_DELETE_QUEUE_ARGUMENTS },
   })
   async handleDeleteStorage(
@@ -68,7 +72,7 @@ export class StorageListener {
           eventType: DeleteStorageEvent.EVENT_NAME,
           payload: serializedPayload,
           transport: TransportType.RABBITMQ,
-          source: 'storage.events',
+          source: STORAGE_EVENTS_EXCHANGE,
         },
         payload,
         this.deleteStorageHandler,

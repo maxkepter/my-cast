@@ -1,83 +1,56 @@
+import {
+  BatchConfirmUploadReq,
+  BatchPresignItemReq,
+  BatchPresignUploadReq,
+  DeleteFolderSubPrefixesReq,
+} from '../../dtos/req.dto';
+import {
+  BatchConfirmUploadRes,
+  BatchPresignUploadRes,
+  DeleteFolderSubPrefixesRes,
+} from '../../dtos/res.dto';
+
+export {
+  BatchConfirmUploadReq,
+  BatchPresignItemReq,
+  BatchPresignUploadReq,
+  DeleteFolderSubPrefixesReq,
+  BatchConfirmUploadRes,
+  BatchPresignUploadRes,
+  DeleteFolderSubPrefixesRes,
+};
+
 export const STORAGE_INTERNAL_CONTRACT = Symbol('STORAGE_INTERNAL_CONTRACT');
-
-export interface BatchPresignItem {
-  key: string;
-  size: number;
-}
-
-export interface BatchPresignUploadInput {
-  folderKey: string;
-  nodeId: string;
-  expiresInSeconds?: number;
-  items: BatchPresignItem[];
-}
-
-export interface BatchPresignUploadResult {
-  folderKey: string;
-  nodeId: string;
-  expiresAt: string;
-  urls: Array<{ key: string; url: string; expiresAt: string }>;
-}
-
-export interface BatchConfirmUploadInput {
-  folderKey: string;
-  nodeId: string;
-  keys: string[];
-}
-
-export interface BatchConfirmUploadResult {
-  folderKey: string;
-  nodeId: string;
-  confirmed: boolean;
-  confirmedCount: number;
-  totalFolderBytes: number;
-  missingKeys: string[];
-}
-
-export interface DeleteFolderSubPrefixesInput {
-  folderKey: string;
-  nodeId: string;
-  subPrefixes: string[];
-}
-
-export interface DeleteFolderSubPrefixesResult {
-  folderKey: string;
-  nodeId: string;
-  deletedCount: number;
-  remainingFolderBytes: number;
-}
 
 export interface StorageInternalContract {
   batchPresignUpload(
-    input: BatchPresignUploadInput,
-  ): Promise<BatchPresignUploadResult>;
+    input: BatchPresignUploadReq,
+  ): Promise<BatchPresignUploadRes>;
   batchConfirmUpload(
-    input: BatchConfirmUploadInput,
-  ): Promise<BatchConfirmUploadResult>;
+    input: BatchConfirmUploadReq,
+  ): Promise<BatchConfirmUploadRes>;
   deleteFolderSubPrefixes(
-    input: DeleteFolderSubPrefixesInput,
-  ): Promise<DeleteFolderSubPrefixesResult>;
+    input: DeleteFolderSubPrefixesReq,
+  ): Promise<DeleteFolderSubPrefixesRes>;
 }
 
 export const MockStorageInternalContract: StorageInternalContract = {
-  batchPresignUpload: async (input) => ({
-    folderKey: input.folderKey,
-    nodeId: input.nodeId,
-    expiresAt: new Date(0).toISOString(),
-    urls: [],
-  }),
-  batchConfirmUpload: async (input) => ({
-    folderKey: input.folderKey,
-    nodeId: input.nodeId,
-    confirmed: true,
-    confirmedCount: input.keys.length,
-    totalFolderBytes: 0,
-    missingKeys: [],
-  }),
-  deleteFolderSubPrefixes: async (input) => ({
-    folderKey: input.folderKey,
-    nodeId: input.nodeId,
-    deletedCount: 0,
-    remainingFolderBytes: 0,
-  }),
+  batchPresignUpload: async (input) =>
+    BatchPresignUploadRes.of(
+      input.folderKey,
+      input.nodeId,
+      new Date(0).toISOString(),
+      [],
+    ),
+  batchConfirmUpload: async (input) =>
+    BatchConfirmUploadRes.of(
+      input.folderKey,
+      input.nodeId,
+      true,
+      input.keys.length,
+      0,
+      [],
+    ),
+  deleteFolderSubPrefixes: async (input) =>
+    DeleteFolderSubPrefixesRes.of(input.folderKey, input.nodeId, 0, 0),
 };
