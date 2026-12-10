@@ -4,17 +4,17 @@ on:
   push:
     branches: [main]
     paths:
-      - "backend/**"
+      - "app/backend/**"
       - ".github/workflows/backend.yml"
   pull_request:
     branches: [main]
     paths:
-      - "backend/**"
+      - "app/backend/**"
       - ".github/workflows/backend.yml"
 
 defaults:
   run:
-    working-directory: backend
+    working-directory: app/backend
 
 jobs:
   ci:

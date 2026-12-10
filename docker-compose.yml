@@ -3,10 +3,10 @@ services:
     image: ghcr.io/maxkepter/my-cast-backend:latest
     container_name: mycast_backend
     build:
-      context: ./backend
+      context: ./app/backend
     restart: unless-stopped
     env_file:
-      - path: ./backend/.env
+      - path: ./app/backend/.env
         required: false
     ports:
       - "${BACKEND_PORT:-3001}:3000"
@@ -15,10 +15,10 @@ services:
     image: ghcr.io/maxkepter/my-cast-transcoder:latest
     container_name: mycast_transcoder
     build:
-      context: ./video-transcoder
+      context: ./app/video-transcoder
     restart: unless-stopped
     env_file:
-      - path: ./video-transcoder/.env
+      - path: ./app/video-transcoder/.env
         required: false
     ports:
       - "${TRANSCODER_PORT:-3002}:3001"
@@ -29,10 +29,10 @@ services:
     image: ghcr.io/maxkepter/my-cast-frontend:latest
     container_name: mycast_frontend
     build:
-      context: ./frontend
+      context: ./app/frontend
     restart: unless-stopped
     env_file:
-      - path: ./frontend/.env
+      - path: ./app/frontend/.env
         required: false
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
