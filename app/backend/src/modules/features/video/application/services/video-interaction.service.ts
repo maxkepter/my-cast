@@ -12,7 +12,7 @@ import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
 import {
   CHANNEL_QUERY_CONTRACT,
   ChannelQueryContract,
-  ChannelSummary,
+  ChannelSummaryRes,
 } from '../../../channel/contracts/channel-query.contract';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoReaction } from '../../domain/entities/video-reaction.entity';
@@ -22,13 +22,13 @@ import { SharePlatform } from '../../domain/enums/share-platform.enum';
 import { VideoLikedEvent } from '../../domain/events/video-liked.event';
 import { VideoUnlikedEvent } from '../../domain/events/video-unliked.event';
 import { VideoSharedEvent } from '../../domain/events/video-shared.event';
-import { ShareVideoReqDto, ToggleVideoLikeReqDto } from '../../dtos/req.dto';
+import { ShareVideoReq, ToggleVideoLikeReq } from '../../dtos/req.dto';
 import {
   LikedVideoChannelRes,
   LikedVideoItemRes,
   PaginatedLikedVideosRes,
-  ShareVideoResDto,
-  VideoLikeResDto,
+  ShareVideoRes,
+  VideoLikeRes,
 } from '../../dtos/res.dto';
 import { ToggleVideoLikeUseCase } from '../usecases/toggle-video-like.usecase';
 import { GetVideoReactionStatusUseCase } from '../usecases/get-video-reaction-status.usecase';
@@ -73,8 +73,8 @@ export class VideoInteractionService
 
   async toggleLike(
     userId: string,
-    req: ToggleVideoLikeReqDto,
-  ): Promise<VideoLikeResDto> {
+    req: ToggleVideoLikeReq,
+  ): Promise<VideoLikeRes> {
     const video = await this.videoRepo.findOne({
       where: { videoId: req.videoId },
     });
@@ -95,7 +95,7 @@ export class VideoInteractionService
       await this.eventStreamService.publish(
         new VideoUnlikedEvent(video.videoId, userId),
       );
-      return VideoLikeResDto.of(video.videoId, false, video.likesCount);
+      return VideoLikeRes.of(video.videoId, false, video.likesCount);
     }
 
     const newReaction = VideoReaction.create(
@@ -110,13 +110,13 @@ export class VideoInteractionService
       new VideoLikedEvent(video.videoId, userId),
     );
 
-    return VideoLikeResDto.of(video.videoId, true, video.likesCount);
+    return VideoLikeRes.of(video.videoId, true, video.likesCount);
   }
 
   async getReactionStatus(
     videoId: string,
     userId?: string | null,
-  ): Promise<VideoLikeResDto> {
+  ): Promise<VideoLikeRes> {
     const video = await this.videoRepo.findOne({ where: { videoId } });
     if (!video) {
       throw new NotFoundException('Video not found');
@@ -132,13 +132,13 @@ export class VideoInteractionService
       isLiked = !!reaction;
     }
 
-    return VideoLikeResDto.of(video.videoId, isLiked, video.likesCount);
+    return VideoLikeRes.of(video.videoId, isLiked, video.likesCount);
   }
 
   async shareVideo(
-    req: ShareVideoReqDto,
+    req: ShareVideoReq,
     userId?: string | null,
-  ): Promise<ShareVideoResDto> {
+  ): Promise<ShareVideoRes> {
     const video = await this.videoRepo.findOne({
       where: { videoId: req.videoId },
     });
@@ -162,7 +162,7 @@ export class VideoInteractionService
     const shareUrl = `https://mycast.tv/watch/${video.videoId}?ref=share`;
     const embedCode = `<iframe src="https://mycast.tv/embed/${video.videoId}" width="100%" height="480" frameborder="0" allowfullscreen></iframe>`;
 
-    return ShareVideoResDto.of(
+    return ShareVideoRes.of(
       video.videoId,
       shareUrl,
       video.sharesCount,
@@ -196,7 +196,7 @@ export class VideoInteractionService
     const ownerIds = Array.from(
       new Set(itemsWithVideo.map((r) => r.video.authorId).filter(Boolean)),
     );
-    const channelMap = new Map<string, ChannelSummary>();
+    const channelMap = new Map<string, ChannelSummaryRes>();
     if (this.channelQuery && ownerIds.length > 0) {
       try {
         const channels =

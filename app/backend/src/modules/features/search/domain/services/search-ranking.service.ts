@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import {
-  SearchPlaylistCandidate,
-  SearchVideoCandidate,
+  SearchPlaylistCandidateRes,
+  SearchVideoCandidateRes,
 } from '../../../video/contracts/video-search.contract';
-import { SearchChannelCandidate } from '../../../channel/contracts/channel-search.contract';
+import { SearchChannelCandidateRes } from '../../../channel/contracts/channel-search.contract';
 import {
-  SearchChannelItemResDto,
-  SearchPlaylistItemResDto,
-  SearchResultItemResDto,
-  SearchSuggestionItemResDto,
-  SearchVideoItemResDto,
+  SearchChannelItemRes,
+  SearchPlaylistItemRes,
+  SearchResultItemRes,
+  SearchSuggestionItemRes,
+  SearchVideoItemRes,
 } from '../../dtos/res.dto';
 import { SearchSortBy } from '../enums/search-sort-by.enum';
 import { SearchQueryTerm } from '../value-objects/search-query-term.vo';
@@ -19,7 +19,7 @@ export interface RankedChannelItem {
   score: number;
   popularity: number;
   createdAtMs: number;
-  channel: SearchChannelItemResDto;
+  channel: SearchChannelItemRes;
 }
 
 export interface RankedVideoItem {
@@ -27,7 +27,7 @@ export interface RankedVideoItem {
   score: number;
   popularity: number;
   createdAtMs: number;
-  video: SearchVideoItemResDto;
+  video: SearchVideoItemRes;
 }
 
 export interface RankedPlaylistItem {
@@ -35,7 +35,7 @@ export interface RankedPlaylistItem {
   score: number;
   popularity: number;
   createdAtMs: number;
-  playlist: SearchPlaylistItemResDto;
+  playlist: SearchPlaylistItemRes;
 }
 
 export type RankedSearchItem =
@@ -83,7 +83,10 @@ export class SearchRankingService {
     return score;
   }
 
-  scoreChannel(channel: SearchChannelCandidate, term: SearchQueryTerm): number {
+  scoreChannel(
+    channel: SearchChannelCandidateRes,
+    term: SearchQueryTerm,
+  ): number {
     let score = this.scoreTextRelevance(channel.name, channel.bio ?? '', term);
 
     const handleLower = (channel.handle ?? '').trim().toLowerCase();
@@ -112,7 +115,7 @@ export class SearchRankingService {
   }
 
   scoreVideo(
-    video: SearchVideoCandidate,
+    video: SearchVideoCandidateRes,
     term: SearchQueryTerm,
     now: Date = new Date(),
   ): number {
@@ -137,7 +140,7 @@ export class SearchRankingService {
   }
 
   scorePlaylist(
-    playlist: SearchPlaylistCandidate,
+    playlist: SearchPlaylistCandidateRes,
     term: SearchQueryTerm,
   ): number {
     let score = this.scoreTextRelevance(
@@ -194,7 +197,7 @@ export class SearchRankingService {
     videos: RankedVideoItem[],
     playlists: RankedPlaylistItem[],
     sortBy: SearchSortBy,
-  ): SearchResultItemResDto[] {
+  ): SearchResultItemRes[] {
     let ordered: RankedSearchItem[];
 
     if (sortBy === SearchSortBy.RELEVANCE) {
@@ -213,38 +216,16 @@ export class SearchRankingService {
       );
     }
 
-    return ordered.map((item) => this.toResultItemDto(item));
-  }
-
-  toResultItemDto(item: RankedSearchItem): SearchResultItemResDto {
-    if (item.itemType === 'CHANNEL') {
-      return SearchResultItemResDto.of({
-        itemType: 'CHANNEL',
-        score: item.score,
-        channel: item.channel,
-      });
-    }
-    if (item.itemType === 'VIDEO') {
-      return SearchResultItemResDto.of({
-        itemType: 'VIDEO',
-        score: item.score,
-        video: item.video,
-      });
-    }
-    return SearchResultItemResDto.of({
-      itemType: 'PLAYLIST',
-      score: item.score,
-      playlist: item.playlist,
-    });
+    return ordered.map((item) => SearchResultItemRes.of(item));
   }
 
   buildSuggestions(
-    channels: SearchChannelCandidate[],
-    videos: SearchVideoCandidate[],
-    playlists: SearchPlaylistCandidate[],
+    channels: SearchChannelCandidateRes[],
+    videos: SearchVideoCandidateRes[],
+    playlists: SearchPlaylistCandidateRes[],
     term: SearchQueryTerm,
     limit: number,
-  ): SearchSuggestionItemResDto[] {
+  ): SearchSuggestionItemRes[] {
     const rankedChannels = [...channels]
       .map((c) => ({ c, score: this.scoreChannel(c, term) }))
       .sort((a, b) => b.score - a.score)
@@ -260,10 +241,10 @@ export class SearchRankingService {
       .sort((a, b) => b.score - a.score)
       .slice(0, 2);
 
-    const suggestions: SearchSuggestionItemResDto[] = [];
+    const suggestions: SearchSuggestionItemRes[] = [];
     const seen = new Set<string>();
 
-    const pushUnique = (item: SearchSuggestionItemResDto) => {
+    const pushUnique = (item: SearchSuggestionItemRes) => {
       const key = `${item.type}:${item.text.trim().toLowerCase()}`;
       if (seen.has(key)) {
         return;
@@ -275,7 +256,7 @@ export class SearchRankingService {
     for (const { c } of rankedChannels) {
       const handleLabel = c.handle.startsWith('@') ? c.handle : `@${c.handle}`;
       pushUnique(
-        SearchSuggestionItemResDto.of({
+        SearchSuggestionItemRes.of({
           type: 'CHANNEL',
           entityId: c.channelId,
           text: c.name,
@@ -288,7 +269,7 @@ export class SearchRankingService {
 
     for (const { v } of rankedVideos) {
       pushUnique(
-        SearchSuggestionItemResDto.of({
+        SearchSuggestionItemRes.of({
           type: 'VIDEO',
           entityId: v.videoId,
           text: v.title,
@@ -301,7 +282,7 @@ export class SearchRankingService {
 
     for (const { p } of rankedPlaylists) {
       pushUnique(
-        SearchSuggestionItemResDto.of({
+        SearchSuggestionItemRes.of({
           type: 'PLAYLIST',
           entityId: p.playlistId,
           text: p.title,

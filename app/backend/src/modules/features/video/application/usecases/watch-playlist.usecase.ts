@@ -24,12 +24,6 @@ export interface WatchPlaylistUseCase {
     userId?: string | null,
   ): Promise<PlaylistRes> | PlaylistRes;
 
-  watchPlaylist(
-    playlistId: string,
-    userId: string | null | undefined,
-    pageReq: PageReq,
-  ): Promise<Page<PlaylistRes>> | Page<PlaylistRes>;
-
   /**
    * Lấy danh sách phát theo kênh/tác giả (tương tự tab Playlist trên kênh YouTube).
    *

@@ -10,13 +10,17 @@ import {
 } from '../../../../core/messaging';
 import { VideoProcessCompletedHandler } from '../../application/handlers/video-process-completed.handler';
 import { VideoProcessCompletedEvent } from '../../domain/events/video-process-completed.event';
-import { VideoProcessCompletedMessageDto } from '../../dtos/video-process-completed-message.dto';
+import { VideoProcessCompletedMessageReq } from '../../dtos/req.dto';
+import {
+  VIDEO_PROCESS_COMPLETED_CONSUMER,
+  VIDEO_SERVICE_GROUP,
+} from '../messaging/video-messaging.topology';
 
 @Injectable()
 @RedisStreamConsume({
   stream: VideoProcessCompletedEvent.EVENT_NAME,
-  group: 'video-service-group',
-  consumerName: 'video-process-completed-consumer',
+  group: VIDEO_SERVICE_GROUP,
+  consumerName: VIDEO_PROCESS_COMPLETED_CONSUMER,
 })
 export class VideoProcessCompletedConsumer {
   private readonly logger = new Logger(VideoProcessCompletedConsumer.name);
@@ -41,7 +45,7 @@ export class VideoProcessCompletedConsumer {
       );
     }
 
-    const dto = plainToInstance(VideoProcessCompletedMessageDto, rawPayload);
+    const dto = plainToInstance(VideoProcessCompletedMessageReq, rawPayload);
     const errors = await validate(dto, {
       whitelist: true,
       forbidNonWhitelisted: true,

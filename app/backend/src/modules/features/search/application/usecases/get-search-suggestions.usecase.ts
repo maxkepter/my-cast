@@ -1,6 +1,6 @@
-import { SearchSuggestionsReqDto } from '../../dtos/req.dto';
-import { SearchSuggestionsResDto } from '../../dtos/res.dto';
+import { SearchSuggestionsReq } from '../../dtos/req.dto';
+import { SearchSuggestionsRes } from '../../dtos/res.dto';
 
 export interface GetSearchSuggestionsUseCase {
-  getSuggestions(req: SearchSuggestionsReqDto): Promise<SearchSuggestionsResDto>;
+  getSuggestions(req: SearchSuggestionsReq): Promise<SearchSuggestionsRes>;
 }

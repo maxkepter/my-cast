@@ -4,8 +4,8 @@ import {
   OptionalJwtGuard,
 } from '../../../auth/contracts/auth.contract';
 import { SearchService } from '../../application/services/search.service';
-import { SearchQueryReqDto, SearchSuggestionsReqDto } from '../../dtos/req.dto';
-import { SearchResDto, SearchSuggestionsResDto } from '../../dtos/res.dto';
+import { SearchQueryReq, SearchSuggestionsReq } from '../../dtos/req.dto';
+import { SearchRes, SearchSuggestionsRes } from '../../dtos/res.dto';
 
 @Controller(['search', 'api/search'])
 export class SearchController {
@@ -13,17 +13,17 @@ export class SearchController {
 
   @Get('suggestions')
   async getSuggestions(
-    @Query() query: SearchSuggestionsReqDto,
-  ): Promise<SearchSuggestionsResDto> {
+    @Query() query: SearchSuggestionsReq,
+  ): Promise<SearchSuggestionsRes> {
     return this.searchService.getSuggestions(query);
   }
 
   @Get()
   @UseGuards(OptionalJwtGuard)
   async search(
-    @Query() query: SearchQueryReqDto,
+    @Query() query: SearchQueryReq,
     @CurrentUser('userId') viewerId?: string | null,
-  ): Promise<SearchResDto> {
+  ): Promise<SearchRes> {
     return this.searchService.search(query, viewerId ?? null);
   }
 }

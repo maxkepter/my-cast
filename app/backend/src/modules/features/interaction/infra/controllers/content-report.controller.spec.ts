@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContentReportController } from './content-report.controller';
 import { ContentReportService } from '../../application/services/content-report.service';
-import { CreateReportReqDto } from '../../dtos/req.dto';
-import { ReportSubmissionResDto } from '../../dtos/res.dto';
+import { CreateReportReq } from '../../dtos/req.dto';
+import { ReportSubmissionRes } from '../../dtos/res.dto';
 import {
   ReportReason,
   ReportStatus,
@@ -30,14 +30,14 @@ describe('ContentReportController', () => {
   });
 
   it('creates report with authenticated user reporterId', async () => {
-    const dto: CreateReportReqDto = {
+    const dto: CreateReportReq = {
       targetType: ReportTargetType.VIDEO,
       targetId,
       reason: ReportReason.SPAM,
       description: 'Spam content',
     };
 
-    const expectedRes = ReportSubmissionResDto.of(
+    const expectedRes = ReportSubmissionRes.of(
       reportId,
       ReportStatus.PENDING,
       submittedAt,
@@ -56,13 +56,13 @@ describe('ContentReportController', () => {
   });
 
   it('creates report with null reporterId and x-forwarded-for IP when guest (reporterId is undefined)', async () => {
-    const dto: CreateReportReqDto = {
+    const dto: CreateReportReq = {
       targetType: ReportTargetType.COMMENT,
       targetId,
       reason: ReportReason.HARASSMENT,
     };
 
-    const expectedRes = ReportSubmissionResDto.of(
+    const expectedRes = ReportSubmissionRes.of(
       reportId,
       ReportStatus.PENDING,
       submittedAt,

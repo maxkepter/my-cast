@@ -1,14 +1,9 @@
-import { SearchQueryReqDto, SearchSuggestionsReqDto } from '../dtos/req.dto';
-import { SearchResDto, SearchSuggestionsResDto } from '../dtos/res.dto';
+import { SearchQueryReq, SearchSuggestionsReq } from '../dtos/req.dto';
+import { SearchRes, SearchSuggestionsRes } from '../dtos/res.dto';
 
 export const SEARCH_CONTRACT = Symbol('SEARCH_CONTRACT');
 
 export interface SearchContract {
-  search(
-    req: SearchQueryReqDto,
-    viewerId?: string | null,
-  ): Promise<SearchResDto>;
-  getSuggestions(
-    req: SearchSuggestionsReqDto,
-  ): Promise<SearchSuggestionsResDto>;
+  search(req: SearchQueryReq, viewerId?: string | null): Promise<SearchRes>;
+  getSuggestions(req: SearchSuggestionsReq): Promise<SearchSuggestionsRes>;
 }

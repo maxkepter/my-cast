@@ -1,5 +1,5 @@
-import { UpdateCommentReqDto } from '../../dtos/req.dto';
-import { CommentItemResDto } from '../../dtos/res.dto';
+import { UpdateCommentReq } from '../../dtos/req.dto';
+import { CommentItemRes } from '../../dtos/res.dto';
 
 export interface UpdateCommentUseCase {
   /**
@@ -8,11 +8,11 @@ export interface UpdateCommentUseCase {
    * @param commentId - ID bình luận cần sửa.
    * @param authorId - ID tác giả thực hiện sửa.
    * @param dto - Nội dung mới.
-   * @returns CommentItemResDto sau khi cập nhật.
+   * @returns CommentItemRes sau khi cập nhật.
    */
   updateComment(
     commentId: string,
     authorId: string,
-    dto: UpdateCommentReqDto,
-  ): Promise<CommentItemResDto> | CommentItemResDto;
+    dto: UpdateCommentReq,
+  ): Promise<CommentItemRes> | CommentItemRes;
 }

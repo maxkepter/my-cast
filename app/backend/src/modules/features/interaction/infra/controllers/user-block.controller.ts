@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
 import { UserBlockService } from '../../application/services/user-block.service';
-import { BlockUserReqDto } from '../../dtos/req.dto';
-import { BlockStatusResDto } from '../../dtos/res.dto';
+import { BlockUserReq } from '../../dtos/req.dto';
+import { BlockStatusRes } from '../../dtos/res.dto';
 
 @Controller(['users', 'api/users'])
 export class UserBlockController {
@@ -23,8 +23,8 @@ export class UserBlockController {
   @HttpCode(HttpStatus.OK)
   async blockUser(
     @CurrentUser('userId') blockerId: string,
-    @Body() dto: BlockUserReqDto,
-  ): Promise<BlockStatusResDto> {
+    @Body() dto: BlockUserReq,
+  ): Promise<BlockStatusRes> {
     return this.userBlockService.blockUser(blockerId, dto);
   }
 
@@ -35,7 +35,7 @@ export class UserBlockController {
     @CurrentUser('userId') blockerId: string,
     @Param('targetUserId', new ParseUUIDPipe({ version: '4' }))
     targetUserId: string,
-  ): Promise<BlockStatusResDto> {
+  ): Promise<BlockStatusRes> {
     return this.userBlockService.unblockUser(blockerId, targetUserId);
   }
 }

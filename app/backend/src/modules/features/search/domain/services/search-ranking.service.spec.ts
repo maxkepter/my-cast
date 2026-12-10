@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SearchChannelCandidate } from '../../../channel/contracts/channel-search.contract';
+import { SearchChannelCandidateRes } from '../../../channel/contracts/channel-search.contract';
 import {
-  SearchPlaylistCandidate,
-  SearchVideoCandidate,
+  SearchPlaylistCandidateRes,
+  SearchVideoCandidateRes,
 } from '../../../video/contracts/video-search.contract';
 import { SearchSortBy } from '../enums/search-sort-by.enum';
 import { SearchQueryTerm } from '../value-objects/search-query-term.vo';
@@ -56,7 +56,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
 
     it('boosts exact @handle match on channels', () => {
       const term = SearchQueryTerm.from('@mycasttech');
-      const channel: SearchChannelCandidate = {
+      const channel: SearchChannelCandidateRes = {
         channelId: 'ch-1',
         ownerId: 'u-1',
         name: 'Tech Studio',
@@ -76,7 +76,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
       const now = new Date('2026-12-08T00:00:00Z');
       const term = SearchQueryTerm.from('mycast');
 
-      const recentVideo: SearchVideoCandidate = {
+      const recentVideo: SearchVideoCandidateRes = {
         videoId: 'v-1',
         authorId: 'u-1',
         title: 'MyCast',
@@ -88,7 +88,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
         durationSeconds: 120,
         createdAt: new Date('2026-12-06T00:00:00Z'),
       };
-      const oldVideo: SearchVideoCandidate = {
+      const oldVideo: SearchVideoCandidateRes = {
         ...recentVideo,
         videoId: 'v-2',
         createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -98,7 +98,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
         service.scoreVideo(oldVideo, term, now),
       );
 
-      const nonEmptyPlaylist: SearchPlaylistCandidate = {
+      const nonEmptyPlaylist: SearchPlaylistCandidateRes = {
         playlistId: 'pl-1',
         authorId: 'u-1',
         title: 'MyCast',
@@ -108,7 +108,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
         createdAt: now,
         updatedAt: now,
       };
-      const emptyPlaylist: SearchPlaylistCandidate = {
+      const emptyPlaylist: SearchPlaylistCandidateRes = {
         ...nonEmptyPlaylist,
         playlistId: 'pl-2',
         videoCount: 0,
@@ -228,7 +228,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
     it('caps at 2 channels, 4 videos, 2 playlists and deduplicates', () => {
       const term = SearchQueryTerm.from('mycast');
       const now = new Date();
-      const channels: SearchChannelCandidate[] = [1, 2, 3].map((i) => ({
+      const channels: SearchChannelCandidateRes[] = [1, 2, 3].map((i) => ({
         channelId: `c-${i}`,
         ownerId: `o-${i}`,
         name: `MyCast Channel ${i}`,
@@ -240,7 +240,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
         totalViews: 1000,
         createdAt: now,
       }));
-      const videos: SearchVideoCandidate[] = [1, 2, 3, 4, 5].map((i) => ({
+      const videos: SearchVideoCandidateRes[] = [1, 2, 3, 4, 5].map((i) => ({
         videoId: `v-${i}`,
         authorId: `o-1`,
         title: `MyCast Video ${i}`,
@@ -252,7 +252,7 @@ describe('SearchQueryTerm & SearchRankingService', () => {
         durationSeconds: 60,
         createdAt: now,
       }));
-      const playlists: SearchPlaylistCandidate[] = [1, 2, 3].map((i) => ({
+      const playlists: SearchPlaylistCandidateRes[] = [1, 2, 3].map((i) => ({
         playlistId: `p-${i}`,
         authorId: `o-1`,
         title: `MyCast Playlist ${i}`,

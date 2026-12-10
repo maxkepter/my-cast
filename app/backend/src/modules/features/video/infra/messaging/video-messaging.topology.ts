@@ -13,6 +13,12 @@ import { VideoUpdatedEvent } from '../../domain/events/video-updated.event';
 import { VideoUploadedEvent } from '../../domain/events/video-uploaded.event';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
 
+export const VIDEO_SERVICE_GROUP = 'video-service-group';
+export const VIDEO_EVENTS_EXCHANGE = 'video.events';
+export const VIDEO_TRANSCODE_QUEUE = 'video.transcode.queue';
+export const VIDEO_PROCESS_COMPLETED_CONSUMER =
+  'video-process-completed-consumer';
+export const VIDEO_PROCESS_FAILED_CONSUMER = 'video-process-failed-consumer';
 export const VIDEO_TRANSCODE_DLX = 'video.transcode.dlx';
 export const VIDEO_TRANSCODE_DLQ = 'video.transcode.dlq';
 export const VIDEO_TRANSCODE_RETRY_2M_QUEUE = 'video.transcode.retry.2m';
@@ -34,7 +40,7 @@ const REDIS_STREAM_VIDEO_EVENTS = [
 export const VIDEO_MESSAGING_TOPOLOGY: ModuleTopology = {
   exchanges: [
     {
-      name: 'video.events',
+      name: VIDEO_EVENTS_EXCHANGE,
       type: ExchangeType.TOPIC,
       options: { durable: true },
     },
@@ -46,17 +52,17 @@ export const VIDEO_MESSAGING_TOPOLOGY: ModuleTopology = {
   ],
   queues: [
     {
-      queueName: 'video.transcode.queue',
+      queueName: VIDEO_TRANSCODE_QUEUE,
       options: {
         durable: true,
         arguments: {
-          'x-dead-letter-exchange': 'video.transcode.dlx',
-          'x-dead-letter-routing-key': 'video.transcode.dlq',
+          'x-dead-letter-exchange': VIDEO_TRANSCODE_DLX,
+          'x-dead-letter-routing-key': VIDEO_TRANSCODE_DLQ,
         },
       },
       queueBindings: [
         {
-          exchange: 'video.events',
+          exchange: VIDEO_EVENTS_EXCHANGE,
           routingKey: VideoUploadedEvent.EVENT_NAME,
         },
       ],
@@ -81,7 +87,7 @@ export const VIDEO_MESSAGING_TOPOLOGY: ModuleTopology = {
         durable: true,
         arguments: {
           'x-message-ttl': ttl,
-          'x-dead-letter-exchange': 'video.events',
+          'x-dead-letter-exchange': VIDEO_EVENTS_EXCHANGE,
           'x-dead-letter-routing-key': 'video.upload',
         },
       },
@@ -91,7 +97,7 @@ export const VIDEO_MESSAGING_TOPOLOGY: ModuleTopology = {
   routes: [
     {
       transport: TransportType.RABBITMQ,
-      destination: 'video.events',
+      destination: VIDEO_EVENTS_EXCHANGE,
       eventType: VideoUploadedEvent.EVENT_NAME,
     },
     ...REDIS_STREAM_VIDEO_EVENTS.map((eventType) => ({

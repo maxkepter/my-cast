@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
 import { VideoService } from './video.service';
+import { VideoAssetUrlService } from './video-asset-url.service';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoDailyView } from '../../domain/entities/video-daily-view.entity';
 import { WatchHistory } from '../../domain/entities/watch-history.entity';
@@ -124,7 +125,7 @@ describe('VideoService', () => {
       queueService,
       dataSource,
       watchHistoryRepo,
-      storage,
+      new VideoAssetUrlService(storage),
       new VideoPlaybackPolicy(),
     );
   });

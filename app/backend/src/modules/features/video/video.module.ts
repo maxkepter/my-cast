@@ -12,6 +12,7 @@ import { VideoPlaybackPolicy } from './domain/policies/video-playback.policy';
 import { HlsManifestRewriter } from './domain/services/hls-manifest-rewriter';
 
 import { VideoService } from './application/services/video.service';
+import { VideoAssetUrlService } from './application/services/video-asset-url.service';
 import { PlaybackTokenService } from './application/services/playback-token.service';
 import { VideoPlaybackService } from './application/services/video-playback.service';
 import { VideoUploadService } from './application/services/video-upload.service';
@@ -83,6 +84,7 @@ import { VIDEO_MESSAGING_TOPOLOGY } from './infra/messaging/video-messaging.topo
     VideoUploadPolicy,
     VideoPlaybackPolicy,
     HlsManifestRewriter,
+    VideoAssetUrlService,
     PlaybackTokenService,
     VideoPlaybackService,
     VideoUploadService,

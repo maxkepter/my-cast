@@ -1,22 +1,22 @@
 import { SearchResultType } from '../../domain/enums/search-result-type.enum';
 import { SearchSortBy } from '../../domain/enums/search-sort-by.enum';
-import { SearchQueryReqDto, SearchSuggestionsReqDto } from '../../dtos/req.dto';
+import { SearchQueryReq, SearchSuggestionsReq } from '../../dtos/req.dto';
 import {
-  SearchChannelItemResDto,
-  SearchCountsResDto,
-  SearchResDto,
-  SearchResultItemResDto,
-  SearchSuggestionItemResDto,
-  SearchSuggestionsResDto,
+  SearchChannelItemRes,
+  SearchCountsRes,
+  SearchRes,
+  SearchResultItemRes,
+  SearchSuggestionItemRes,
+  SearchSuggestionsRes,
 } from '../../dtos/res.dto';
 import { SearchContract } from '../search.contract';
 
 export const MockSearchContract: SearchContract = {
   search: async (
-    req: SearchQueryReqDto,
+    req: SearchQueryReq,
     viewerId?: string | null,
-  ): Promise<SearchResDto> => {
-    const channelItem = SearchChannelItemResDto.of(
+  ): Promise<SearchRes> => {
+    const channelItem = SearchChannelItemRes.of(
       {
         channelId: 'channel-uuid-1',
         ownerId: 'creator-uuid-1',
@@ -34,14 +34,14 @@ export const MockSearchContract: SearchContract = {
     );
 
     const items = [
-      SearchResultItemResDto.of({
+      SearchResultItemRes.of({
         itemType: 'CHANNEL',
         score: 120,
         channel: channelItem,
       }),
     ];
 
-    return SearchResDto.of({
+    return SearchRes.of({
       query: req.q,
       type: req.type ?? SearchResultType.ALL,
       sort: req.sort ?? SearchSortBy.RELEVANCE,
@@ -49,7 +49,7 @@ export const MockSearchContract: SearchContract = {
       size: req.size ?? 20,
       total: items.length,
       hasMore: false,
-      counts: SearchCountsResDto.of({
+      counts: SearchCountsRes.of({
         all: 1,
         videos: 0,
         playlists: 0,
@@ -60,15 +60,15 @@ export const MockSearchContract: SearchContract = {
   },
 
   getSuggestions: async (
-    req: SearchSuggestionsReqDto,
-  ): Promise<SearchSuggestionsResDto> => {
+    req: SearchSuggestionsReq,
+  ): Promise<SearchSuggestionsRes> => {
     const query = (req.q ?? '').trim();
     if (!query) {
-      return SearchSuggestionsResDto.of('', []);
+      return SearchSuggestionsRes.of('', []);
     }
 
-    return SearchSuggestionsResDto.of(query, [
-      SearchSuggestionItemResDto.of({
+    return SearchSuggestionsRes.of(query, [
+      SearchSuggestionItemRes.of({
         type: 'CHANNEL',
         entityId: 'channel-uuid-1',
         text: 'MyCast Tech Studio',

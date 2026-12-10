@@ -7,7 +7,7 @@ import {
 import { ChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
 import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
 import {
-  RecommendedVideoCandidate,
+  RecommendedVideoCandidateRes,
   VideoQueryContract,
 } from '../../../video/contracts/video-query.contract';
 import { MockVideoQueryContract } from '../../../video/contracts/mock/video-query.contract.mock';
@@ -228,7 +228,7 @@ describe('RecommendationService', () => {
 
     it('uses cached channel trending list and still excludes currentVideoId up to 20 items', async () => {
       const currentVideoId = 'chan-vid-2';
-      const cachedChannelVideos: RecommendedVideoCandidate[] = Array.from(
+      const cachedChannelVideos: RecommendedVideoCandidateRes[] = Array.from(
         { length: 21 },
         (_, idx) => ({
           videoId: `chan-vid-${idx + 1}`,

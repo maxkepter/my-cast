@@ -12,9 +12,8 @@ import { CommentStatus } from '../../domain/enums/comment-status.enum';
 import { CommentAuthorizationPolicy } from '../../domain/services/comment-authorization.policy';
 import { CommentCreatedEvent } from '../../domain/events/comment-created.event';
 import { CommentDeletedEvent } from '../../domain/events/comment-deleted.event';
-import { CommentContent } from '../../domain/value-objects/comment-content.vo';
-import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
-import { CommentItemResDto } from '../../dtos/res.dto';
+import { CreateCommentReq, UpdateCommentReq } from '../../dtos/req.dto';
+import { CommentItemRes } from '../../dtos/res.dto';
 import { ViewCommentsUseCase } from '../usecases/view-comments.usecase';
 import { CreateCommentUseCase } from '../usecases/create-comment.usecase';
 import { UpdateCommentUseCase } from '../usecases/update-comment.usecase';
@@ -63,7 +62,7 @@ export class CommentService
     parentId?: string | null,
     page = 1,
     limit = 20,
-  ): Promise<CommentItemResDto[]> {
+  ): Promise<CommentItemRes[]> {
     const pageNum = Math.max(1, page || 1);
     const limitNum = Math.max(1, limit || 20);
     const skip = (pageNum - 1) * limitNum;
@@ -86,8 +85,8 @@ export class CommentService
 
   async createComment(
     authorId: string,
-    dto: CreateCommentReqDto,
-  ): Promise<CommentItemResDto> {
+    dto: CreateCommentReq,
+  ): Promise<CommentItemRes> {
     const videoInfo = await this.videoService.getVideoBasicInfo(dto.videoId);
     if (!videoInfo) {
       throw new NotFoundException('Video not found');
@@ -166,8 +165,8 @@ export class CommentService
   async updateComment(
     commentId: string,
     authorId: string,
-    dto: UpdateCommentReqDto,
-  ): Promise<CommentItemResDto> {
+    dto: UpdateCommentReq,
+  ): Promise<CommentItemRes> {
     const comment = await this.commentRepo.findOne({
       where: { commentId },
     });
@@ -261,7 +260,7 @@ export class CommentService
 
   private async hydrateAuthorMetadata(
     comments: Comment[],
-  ): Promise<CommentItemResDto[]> {
+  ): Promise<CommentItemRes[]> {
     if (comments.length === 0) {
       return [];
     }
@@ -286,42 +285,11 @@ export class CommentService
       const channel = channelMap.get(comment.authorId);
       const user = userMap.get(comment.authorId);
 
-      return this.toDto(comment, {
+      return CommentItemRes.of(comment, {
         authorDisplayName: channel?.name || user?.displayName || undefined,
         authorAvatarUrl: channel?.avatarUrl || user?.avatar || undefined,
         authorChannelHandle: channel?.handle ?? null,
       });
-    });
-  }
-
-  private toDto(
-    comment: Comment,
-    authorMeta?: {
-      authorDisplayName?: string;
-      authorAvatarUrl?: string;
-      authorChannelHandle?: string | null;
-    },
-  ): CommentItemResDto {
-    const content =
-      comment.content instanceof CommentContent
-        ? comment.content.getValue()
-        : typeof (comment.content as any)?.getValue === 'function'
-          ? (comment.content as any).getValue()
-          : ((comment.content as any)?.value ?? String(comment.content ?? ''));
-
-    return CommentItemResDto.of({
-      commentId: comment.commentId,
-      videoId: comment.videoId,
-      authorId: comment.authorId,
-      authorDisplayName: authorMeta?.authorDisplayName,
-      authorAvatarUrl: authorMeta?.authorAvatarUrl,
-      authorChannelHandle: authorMeta?.authorChannelHandle,
-      content,
-      parentId: comment.parentId ?? null,
-      status: comment.status,
-      repliesCount: comment.repliesCount ?? 0,
-      createdAt: comment.createdAt ?? new Date(),
-      updatedAt: comment.updatedAt ?? new Date(),
     });
   }
 }

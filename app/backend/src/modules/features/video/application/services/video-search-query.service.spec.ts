@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { VideoAssetUrlService } from './video-asset-url.service';
 import { VideoSearchQueryService } from './video-search-query.service';
 import { Video } from '../../domain/entities/video.entity';
 import { Playlist } from '../../domain/entities/playlist.entity';
@@ -59,7 +60,8 @@ describe('VideoSearchQueryService', () => {
       height: 720,
       processedEventId: 'evt-1',
     };
-    video.createdAt = overrides.createdAt ?? new Date('2026-12-01T10:00:00.000Z');
+    video.createdAt =
+      overrides.createdAt ?? new Date('2026-12-01T10:00:00.000Z');
     return video;
   };
 
@@ -94,7 +96,11 @@ describe('VideoSearchQueryService', () => {
       })),
     };
 
-    service = new VideoSearchQueryService(videoRepo, playlistRepo, storage);
+    service = new VideoSearchQueryService(
+      videoRepo,
+      playlistRepo,
+      new VideoAssetUrlService(storage),
+    );
   });
 
   describe('searchPublicVideos', () => {
@@ -103,7 +109,11 @@ describe('VideoSearchQueryService', () => {
         service.searchPublicVideos({ query: '   ', tokens: [], limit: 10 }),
       ).resolves.toEqual([]);
       await expect(
-        service.searchPublicVideos({ query: 'mycast', tokens: ['mycast'], limit: 0 }),
+        service.searchPublicVideos({
+          query: 'mycast',
+          tokens: ['mycast'],
+          limit: 0,
+        }),
       ).resolves.toEqual([]);
       expect(videoRepo.createQueryBuilder).not.toHaveBeenCalled();
     });

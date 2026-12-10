@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CACHE_SERVICE,
   CacheService,
@@ -10,16 +10,16 @@ import {
 import {
   CHANNEL_QUERY_CONTRACT,
   ChannelQueryContract,
-  ChannelSummary,
+  ChannelSummaryRes,
 } from '../../../channel/contracts/channel-query.contract';
 import {
   CHANNEL_SEARCH_CONTRACT,
   ChannelSearchContract,
-  SearchChannelCandidate,
+  SearchChannelCandidateRes,
 } from '../../../channel/contracts/channel-search.contract';
 import {
-  SearchPlaylistCandidate,
-  SearchVideoCandidate,
+  SearchPlaylistCandidateRes,
+  SearchVideoCandidateRes,
   VIDEO_SEARCH_CONTRACT,
   VideoSearchContract,
 } from '../../../video/contracts/video-search.contract';
@@ -36,15 +36,15 @@ import {
 } from '../../domain/services/search-ranking.service';
 import { SearchQueryTerm } from '../../domain/value-objects/search-query-term.vo';
 import { SearchContract } from '../../contracts/search.contract';
-import { SearchQueryReqDto, SearchSuggestionsReqDto } from '../../dtos/req.dto';
+import { SearchQueryReq, SearchSuggestionsReq } from '../../dtos/req.dto';
 import {
-  SearchChannelItemResDto,
-  SearchCountsResDto,
-  SearchPlaylistItemResDto,
-  SearchResDto,
-  SearchResultItemResDto,
-  SearchSuggestionsResDto,
-  SearchVideoItemResDto,
+  SearchChannelItemRes,
+  SearchCountsRes,
+  SearchPlaylistItemRes,
+  SearchRes,
+  SearchResultItemRes,
+  SearchSuggestionsRes,
+  SearchVideoItemRes,
 } from '../../dtos/res.dto';
 
 const SEARCH_CACHE_TTL_SECONDS = 30;
@@ -61,18 +61,16 @@ export class SearchService
     @Inject(CHANNEL_QUERY_CONTRACT)
     private readonly channelQueryContract: ChannelQueryContract,
     private readonly rankingService: SearchRankingService,
-    @Optional()
     @Inject(CACHE_SERVICE)
-    private readonly cacheService: CacheService | null = null,
-    @Optional()
+    private readonly cacheService: CacheService,
     @Inject(EVENT_STREAM_SERVICE)
-    private readonly eventStreamService?: EventStreamServiceContract,
+    private readonly eventStreamService: EventStreamServiceContract,
   ) {}
 
   async search(
-    req: SearchQueryReqDto,
+    req: SearchQueryReq,
     viewerId?: string | null,
-  ): Promise<SearchResDto> {
+  ): Promise<SearchRes> {
     const term = SearchQueryTerm.from(req.q);
     const type = req.type ?? SearchResultType.ALL;
     const sort = req.sort ?? SearchSortBy.RELEVANCE;
@@ -81,7 +79,7 @@ export class SearchService
     const normalizedViewerId = viewerId ?? null;
 
     const cacheKey = `search:v1:results:${type}:${sort}:p${page}:s${size}:${term.cacheKey}`;
-    const cached = await this.safeCacheGet<SearchResDto>(cacheKey);
+    const cached = await this.cacheService.get<SearchRes>(cacheKey);
 
     if (cached) {
       const hydrated = await this.hydrateViewerFollowStatus(
@@ -109,21 +107,21 @@ export class SearchService
               limit: candidateLimit,
               viewerId: normalizedViewerId,
             })
-          : Promise.resolve<SearchChannelCandidate[]>([]),
+          : Promise.resolve<SearchChannelCandidateRes[]>([]),
         type === SearchResultType.ALL || type === SearchResultType.VIDEO
           ? this.videoSearchContract.searchPublicVideos({
               query: term.raw,
               tokens: term.tokens,
               limit: candidateLimit,
             })
-          : Promise.resolve<SearchVideoCandidate[]>([]),
+          : Promise.resolve<SearchVideoCandidateRes[]>([]),
         type === SearchResultType.ALL || type === SearchResultType.PLAYLIST
           ? this.videoSearchContract.searchPublicPlaylists({
               query: term.raw,
               tokens: term.tokens,
               limit: candidateLimit,
             })
-          : Promise.resolve<SearchPlaylistCandidate[]>([]),
+          : Promise.resolve<SearchPlaylistCandidateRes[]>([]),
       ]);
 
     const authorIds = Array.from(
@@ -143,7 +141,7 @@ export class SearchService
       score: this.rankingService.scoreChannel(ch, term),
       popularity: Number(ch.totalViews ?? ch.followersCount ?? 0),
       createdAtMs: new Date(ch.createdAt).getTime(),
-      channel: SearchChannelItemResDto.of(ch),
+      channel: SearchChannelItemRes.of(ch),
     }));
 
     const rankedVideos: RankedVideoItem[] = videoCandidates
@@ -156,7 +154,7 @@ export class SearchService
         score: this.rankingService.scoreVideo(v, term, now),
         popularity: Number(v.views ?? 0),
         createdAtMs: new Date(v.createdAt).getTime(),
-        video: SearchVideoItemResDto.of(v, channelMap.get(v.authorId)),
+        video: SearchVideoItemRes.of(v, channelMap.get(v.authorId)),
       }));
 
     const rankedPlaylists: RankedPlaylistItem[] = playlistCandidates
@@ -169,10 +167,10 @@ export class SearchService
         score: this.rankingService.scorePlaylist(p, term),
         popularity: Number(p.videoCount ?? 0),
         createdAtMs: new Date(p.updatedAt ?? p.createdAt).getTime(),
-        playlist: SearchPlaylistItemResDto.of(p, channelMap.get(p.authorId)),
+        playlist: SearchPlaylistItemRes.of(p, channelMap.get(p.authorId)),
       }));
 
-    let orderedItems: SearchResultItemResDto[];
+    let orderedItems: SearchResultItemRes[];
     if (type === SearchResultType.ALL) {
       orderedItems = this.rankingService.composeAllTabResults(
         rankedChannels,
@@ -183,18 +181,18 @@ export class SearchService
     } else if (type === SearchResultType.CHANNEL) {
       orderedItems = this.rankingService
         .sortItems(rankedChannels, sort)
-        .map((item) => this.rankingService.toResultItemDto(item));
+        .map((item) => SearchResultItemRes.of(item));
     } else if (type === SearchResultType.VIDEO) {
       orderedItems = this.rankingService
         .sortItems(rankedVideos, sort)
-        .map((item) => this.rankingService.toResultItemDto(item));
+        .map((item) => SearchResultItemRes.of(item));
     } else {
       orderedItems = this.rankingService
         .sortItems(rankedPlaylists, sort)
-        .map((item) => this.rankingService.toResultItemDto(item));
+        .map((item) => SearchResultItemRes.of(item));
     }
 
-    const counts = SearchCountsResDto.of({
+    const counts = SearchCountsRes.of({
       all: rankedChannels.length + rankedVideos.length + rankedPlaylists.length,
       videos: rankedVideos.length,
       playlists: rankedPlaylists.length,
@@ -206,7 +204,7 @@ export class SearchService
     const pagedItems = orderedItems.slice(offset, offset + size);
     const hasMore = offset + pagedItems.length < total;
 
-    const response = SearchResDto.of({
+    const response = SearchRes.of({
       query: term.raw,
       type,
       sort,
@@ -218,7 +216,7 @@ export class SearchService
       items: pagedItems,
     });
 
-    await this.safeCacheSet(
+    await this.cacheService.set(
       cacheKey,
       this.stripViewerFollowStatus(response),
       SEARCH_CACHE_TTL_SECONDS,
@@ -229,18 +227,18 @@ export class SearchService
   }
 
   async getSuggestions(
-    req: SearchSuggestionsReqDto,
-  ): Promise<SearchSuggestionsResDto> {
+    req: SearchSuggestionsReq,
+  ): Promise<SearchSuggestionsRes> {
     const rawInput = (req.q ?? '').trim();
     if (!rawInput) {
-      return SearchSuggestionsResDto.of('', []);
+      return SearchSuggestionsRes.of('', []);
     }
 
     const term = SearchQueryTerm.from(rawInput);
     const limit = Math.min(15, Math.max(1, Number(req.limit ?? 8)));
     const cacheKey = `search:v1:suggest:${term.cacheKey}:l${limit}`;
 
-    const cached = await this.safeCacheGet<SearchSuggestionsResDto>(cacheKey);
+    const cached = await this.cacheService.get<SearchSuggestionsRes>(cacheKey);
     if (cached) {
       return cached;
     }
@@ -291,16 +289,16 @@ export class SearchService
       limit,
     );
 
-    const response = SearchSuggestionsResDto.of(term.raw, suggestions);
+    const response = SearchSuggestionsRes.of(term.raw, suggestions);
 
-    await this.safeCacheSet(cacheKey, response, SEARCH_CACHE_TTL_SECONDS);
+    await this.cacheService.set(cacheKey, response, SEARCH_CACHE_TTL_SECONDS);
     return response;
   }
 
   private async loadChannelSummaryMap(
     ownerIds: string[],
-  ): Promise<Map<string, ChannelSummary>> {
-    const map = new Map<string, ChannelSummary>();
+  ): Promise<Map<string, ChannelSummaryRes>> {
+    const map = new Map<string, ChannelSummaryRes>();
     if (ownerIds.length === 0) {
       return map;
     }
@@ -313,8 +311,8 @@ export class SearchService
     return map;
   }
 
-  private stripViewerFollowStatus(response: SearchResDto): SearchResDto {
-    return SearchResDto.of({
+  private stripViewerFollowStatus(response: SearchRes): SearchRes {
+    return SearchRes.of({
       query: response.query,
       type: response.type,
       sort: response.sort,
@@ -322,24 +320,24 @@ export class SearchService
       size: response.size,
       total: response.total,
       hasMore: response.hasMore,
-      counts: SearchCountsResDto.of(response.counts),
+      counts: SearchCountsRes.of(response.counts),
       items: response.items.map((item) =>
         item.itemType === 'CHANNEL' && item.channel
-          ? SearchResultItemResDto.of({
+          ? SearchResultItemRes.of({
               itemType: 'CHANNEL',
               score: item.score,
-              channel: SearchChannelItemResDto.of(item.channel, false),
+              channel: SearchChannelItemRes.of(item.channel, false),
             })
-          : SearchResultItemResDto.of(item),
+          : SearchResultItemRes.of(item),
       ),
     });
   }
 
   private async hydrateViewerFollowStatus(
-    cached: SearchResDto,
+    cached: SearchRes,
     term: SearchQueryTerm,
     viewerId: string | null,
-  ): Promise<SearchResDto> {
+  ): Promise<SearchRes> {
     if (!viewerId) {
       return this.stripViewerFollowStatus(cached);
     }
@@ -364,7 +362,7 @@ export class SearchService
       followMap.set(ch.channelId, Boolean(ch.isFollowedByViewer));
     }
 
-    return SearchResDto.of({
+    return SearchRes.of({
       query: cached.query,
       type: cached.type,
       sort: cached.sort,
@@ -372,46 +370,20 @@ export class SearchService
       size: cached.size,
       total: cached.total,
       hasMore: cached.hasMore,
-      counts: SearchCountsResDto.of(cached.counts),
+      counts: SearchCountsRes.of(cached.counts),
       items: cached.items.map((item) =>
         item.itemType === 'CHANNEL' && item.channel
-          ? SearchResultItemResDto.of({
+          ? SearchResultItemRes.of({
               itemType: 'CHANNEL',
               score: item.score,
-              channel: SearchChannelItemResDto.of(
+              channel: SearchChannelItemRes.of(
                 item.channel,
                 followMap.get(item.channel.channelId) ?? false,
               ),
             })
-          : SearchResultItemResDto.of(item),
+          : SearchResultItemRes.of(item),
       ),
     });
-  }
-
-  private async safeCacheGet<T>(key: string): Promise<T | null> {
-    if (!this.cacheService) {
-      return null;
-    }
-    try {
-      return await this.cacheService.get<T>(key);
-    } catch {
-      return null;
-    }
-  }
-
-  private async safeCacheSet(
-    key: string,
-    value: unknown,
-    ttlSeconds: number,
-  ): Promise<void> {
-    if (!this.cacheService) {
-      return;
-    }
-    try {
-      await this.cacheService.set(key, value, ttlSeconds);
-    } catch {
-      // Cache failures must not block search responses
-    }
   }
 
   private emitSearchExecuted(
@@ -420,9 +392,6 @@ export class SearchService
     totalResults: number,
     userId: string | null,
   ): void {
-    if (!this.eventStreamService) {
-      return;
-    }
     void this.eventStreamService
       .publish(new SearchExecutedEvent(query, resultType, totalResults, userId))
       .catch(() => {

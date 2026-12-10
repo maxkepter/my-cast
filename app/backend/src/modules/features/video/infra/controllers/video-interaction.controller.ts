@@ -13,11 +13,11 @@ import {
   OptionalJwtGuard,
 } from '../../../auth/contracts/auth.contract';
 import { VideoInteractionService } from '../../application/services/video-interaction.service';
-import { ShareVideoReqDto, ToggleVideoLikeReqDto } from '../../dtos/req.dto';
+import { ShareVideoReq, ToggleVideoLikeReq } from '../../dtos/req.dto';
 import {
   PaginatedLikedVideosRes,
-  ShareVideoResDto,
-  VideoLikeResDto,
+  ShareVideoRes,
+  VideoLikeRes,
 } from '../../dtos/res.dto';
 
 @Controller(['videos', 'api/videos'])
@@ -45,9 +45,9 @@ export class VideoInteractionController {
   async toggleLike(
     @CurrentUser('userId') userId: string,
     @Param('videoId') videoId: string,
-    @Body() body?: ToggleVideoLikeReqDto,
-  ): Promise<VideoLikeResDto> {
-    const req: ToggleVideoLikeReqDto = {
+    @Body() body?: ToggleVideoLikeReq,
+  ): Promise<VideoLikeRes> {
+    const req: ToggleVideoLikeReq = {
       videoId: body?.videoId ?? videoId,
     };
     return this.interactionService.toggleLike(userId, req);
@@ -58,7 +58,7 @@ export class VideoInteractionController {
   async getReactionStatus(
     @Param('videoId') videoId: string,
     @CurrentUser('userId') userId?: string | null,
-  ): Promise<VideoLikeResDto> {
+  ): Promise<VideoLikeRes> {
     return this.interactionService.getReactionStatus(videoId, userId ?? null);
   }
 
@@ -66,10 +66,10 @@ export class VideoInteractionController {
   @UseGuards(OptionalJwtGuard)
   async shareVideo(
     @Param('videoId') videoId: string,
-    @Body() body: ShareVideoReqDto,
+    @Body() body: ShareVideoReq,
     @CurrentUser('userId') userId?: string | null,
-  ): Promise<ShareVideoResDto> {
-    const req: ShareVideoReqDto = {
+  ): Promise<ShareVideoRes> {
+    const req: ShareVideoReq = {
       ...body,
       videoId,
     };

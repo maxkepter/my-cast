@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { toIsoString } from '../../../../../common/utils/date.util';
 import {
   CACHE_SERVICE,
   CacheService,
@@ -8,7 +9,7 @@ import {
   ChannelQueryContract,
 } from '../../../channel/contracts/channel-query.contract';
 import {
-  RecommendedVideoCandidate,
+  RecommendedVideoCandidateRes,
   VIDEO_QUERY_CONTRACT,
   VideoQueryContract,
 } from '../../../video/contracts/video-query.contract';
@@ -168,7 +169,7 @@ export class RecommendationService
   }
 
   private async getCachedGlobalTrending7d(): Promise<
-    RecommendedVideoCandidate[]
+    RecommendedVideoCandidateRes[]
   > {
     const cached = await this.readTrendingCache(
       RECOMMENDATION_GLOBAL_TRENDING_CACHE_KEY,
@@ -190,7 +191,7 @@ export class RecommendationService
   private async getCachedChannelTrending7d(
     authorId: string,
     excludeVideoId: string,
-  ): Promise<RecommendedVideoCandidate[]> {
+  ): Promise<RecommendedVideoCandidateRes[]> {
     const cacheKey = buildChannelTrendingCacheKey(authorId);
     let candidates = await this.readTrendingCache(cacheKey);
 
@@ -209,9 +210,9 @@ export class RecommendationService
 
   private async readTrendingCache(
     key: string,
-  ): Promise<RecommendedVideoCandidate[] | null> {
+  ): Promise<RecommendedVideoCandidateRes[] | null> {
     try {
-      const cached = await this.cache.get<RecommendedVideoCandidate[]>(key);
+      const cached = await this.cache.get<RecommendedVideoCandidateRes[]>(key);
       return Array.isArray(cached) ? cached : null;
     } catch (error) {
       this.logger.warn(
@@ -223,7 +224,7 @@ export class RecommendationService
 
   private async writeTrendingCache(
     key: string,
-    candidates: RecommendedVideoCandidate[],
+    candidates: RecommendedVideoCandidateRes[],
   ): Promise<void> {
     try {
       await this.cache.set(key, candidates, TRENDING_CACHE_TTL_SECONDS);
@@ -235,7 +236,7 @@ export class RecommendationService
   }
 
   private async fetchActiveChannelsMap(
-    candidateLists: RecommendedVideoCandidate[][],
+    candidateLists: RecommendedVideoCandidateRes[][],
   ): Promise<Map<string, RecommendedChannelRes>> {
     const ownerIds = Array.from(
       new Set(
@@ -273,7 +274,7 @@ export class RecommendationService
   }
 
   private mapCandidatesWithChannels(
-    candidates: RecommendedVideoCandidate[],
+    candidates: RecommendedVideoCandidateRes[],
     channelMap: Map<string, RecommendedChannelRes>,
     source: RecommendationSourceTag,
   ): RecommendedVideoItemRes[] {
@@ -297,13 +298,13 @@ export class RecommendationService
           likesCount: candidate.likesCount,
           sharesCount: candidate.sharesCount,
           durationSeconds: candidate.durationSeconds,
-          createdAt: this.toIsoString(candidate.createdAt),
+          createdAt: toIsoString(candidate.createdAt),
           watchedAt:
             candidate.watchedAt === undefined
               ? undefined
               : candidate.watchedAt === null
                 ? null
-                : this.toIsoString(candidate.watchedAt),
+                : toIsoString(candidate.watchedAt),
           source,
           channel,
         }),
@@ -311,12 +312,5 @@ export class RecommendationService
     }
 
     return items;
-  }
-
-  private toIsoString(value: Date | string): string {
-    if (value instanceof Date) {
-      return value.toISOString();
-    }
-    return String(value);
   }
 }

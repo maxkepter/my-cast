@@ -3,7 +3,6 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -24,9 +23,12 @@ import { VideoConfigRes, VideoRes } from '../../dtos/res.dto';
 import { UpdateVideoUseCase } from '../usecases/update-video.usecase';
 import { DeleteVideoUseCase } from '../usecases/delete-video.usecase';
 import {
-  RecommendedVideoCandidate,
-  VideoBasicInfo,
+  LatestVideosByAuthorsReq,
+  RecommendedVideoCandidateRes,
+  TrendingVideosReq,
+  VideoBasicInfoRes,
   VideoQueryContract,
+  WatchHistoryVideosReq,
 } from '../../contracts/video-query.contract';
 import {
   EVENT_STREAM_SERVICE,
@@ -34,17 +36,13 @@ import {
   QUEUE_SERVICE,
   QueueServiceContract,
 } from '../../../../core/messaging';
-import {
-  DeleteStorageEvent,
-  STORAGE_CONTRACT,
-  StorageContract,
-} from '../../../../core/storage';
+import { DeleteStorageEvent } from '../../../../core/storage';
+import { VideoAssetUrlService } from './video-asset-url.service';
 
 @Injectable()
 export class VideoService
   implements UpdateVideoUseCase, DeleteVideoUseCase, VideoQueryContract
 {
-  private readonly logger = new Logger(VideoService.name);
   private readonly playbackPolicy: VideoPlaybackPolicy;
 
   constructor(
@@ -59,8 +57,7 @@ export class VideoService
     @InjectRepository(WatchHistory)
     private readonly watchHistoryRepo?: Repository<WatchHistory>,
     @Optional()
-    @Inject(STORAGE_CONTRACT)
-    private readonly storage?: StorageContract,
+    private readonly videoAssetUrlService?: VideoAssetUrlService,
     @Optional()
     playbackPolicy?: VideoPlaybackPolicy,
   ) {
@@ -163,17 +160,12 @@ export class VideoService
     );
   }
 
-  async getVideoBasicInfo(videoId: string): Promise<VideoBasicInfo | null> {
+  async getVideoBasicInfo(videoId: string): Promise<VideoBasicInfoRes | null> {
     const video = await this.videoRepo.findOne({ where: { videoId } });
     if (!video) {
       return null;
     }
-    return {
-      videoId: video.videoId,
-      authorId: video.authorId,
-      isCommentsAllowed: video.config?.allowComments ?? true,
-      isActive: true,
-    };
+    return VideoBasicInfoRes.of(video);
   }
 
   async isAuthorOfVideo(videoId: string, userId: string): Promise<boolean> {
@@ -184,11 +176,9 @@ export class VideoService
     return video.authorId === userId;
   }
 
-  async getTrendingVideosLast7Days(params: {
-    limit: number;
-    authorId?: string;
-    excludeVideoIds?: string[];
-  }): Promise<RecommendedVideoCandidate[]> {
+  async getTrendingVideosLast7Days(
+    params: TrendingVideosReq,
+  ): Promise<RecommendedVideoCandidateRes[]> {
     const limit = Math.max(0, Math.floor(params.limit ?? 0));
     if (limit === 0) {
       return [];
@@ -233,21 +223,20 @@ export class VideoService
     const { entities, raw } = await qb.getRawAndEntities();
 
     return Promise.all(
-      entities.map((video, index) => {
+      entities.map(async (video, index) => {
         const rawRow =
           raw.find((r) => (r.v_videoId ?? r.videoId) === video.videoId) ??
           raw[index];
         const views7d = Number(rawRow?.views7d ?? 0);
-        return this.toRecommendedCandidate(video, views7d);
+        const thumbnailUrl = await this.presignVideoThumbnail(video);
+        return RecommendedVideoCandidateRes.of(video, views7d, thumbnailUrl);
       }),
     );
   }
 
-  async getLatestVideosByAuthors(params: {
-    authorIds: string[];
-    limit: number;
-    excludeVideoIds?: string[];
-  }): Promise<RecommendedVideoCandidate[]> {
+  async getLatestVideosByAuthors(
+    params: LatestVideosByAuthorsReq,
+  ): Promise<RecommendedVideoCandidateRes[]> {
     const uniqueAuthorIds = Array.from(
       new Set((params.authorIds ?? []).filter(Boolean)),
     );
@@ -274,14 +263,16 @@ export class VideoService
 
     const videos = await qb.getMany();
     return Promise.all(
-      videos.map((video) => this.toRecommendedCandidate(video, 0)),
+      videos.map(async (video) => {
+        const thumbnailUrl = await this.presignVideoThumbnail(video);
+        return RecommendedVideoCandidateRes.of(video, 0, thumbnailUrl);
+      }),
     );
   }
 
-  async getRecentWatchHistoryVideos(params: {
-    userId: string;
-    limit: number;
-  }): Promise<RecommendedVideoCandidate[]> {
+  async getRecentWatchHistoryVideos(
+    params: WatchHistoryVideosReq,
+  ): Promise<RecommendedVideoCandidateRes[]> {
     const limit = Math.max(0, Math.floor(params.limit ?? 0));
     if (!params.userId || limit === 0 || !this.watchHistoryRepo) {
       return [];
@@ -306,9 +297,16 @@ export class VideoService
       .slice(0, limit);
 
     return Promise.all(
-      visibleHistories.map((history) =>
-        this.toRecommendedCandidate(history.video!, 0, history.watchedAt),
-      ),
+      visibleHistories.map(async (history) => {
+        const video = history.video!;
+        const thumbnailUrl = await this.presignVideoThumbnail(video);
+        return RecommendedVideoCandidateRes.of(
+          video,
+          0,
+          thumbnailUrl,
+          history.watchedAt,
+        );
+      }),
     );
   }
 
@@ -328,48 +326,13 @@ export class VideoService
     );
   }
 
-  private async toRecommendedCandidate(
-    video: Video,
-    views7d: number,
-    watchedAt?: Date | null,
-  ): Promise<RecommendedVideoCandidate> {
-    const thumbnailUrl = await this.presignPublicThumbnail(
-      video.thumbnail || video.processingMetadata?.thumbnailKey,
-    );
-    return {
-      videoId: video.videoId,
-      authorId: video.authorId,
-      title: video.title,
-      description: video.description ?? '',
-      thumbnailUrl,
-      views: Number(video.views ?? 0),
-      views7d: Number(views7d ?? 0),
-      likesCount: Number(video.likesCount ?? 0),
-      sharesCount: Number(video.sharesCount ?? 0),
-      durationSeconds: video.processingMetadata?.duration ?? null,
-      createdAt: video.createdAt,
-      ...(watchedAt !== undefined ? { watchedAt } : {}),
-    };
-  }
-
-  private async presignPublicThumbnail(
-    keyOrUrl?: string | null,
-  ): Promise<string> {
-    if (!keyOrUrl) {
+  private async presignVideoThumbnail(video: Video): Promise<string> {
+    const rawKey = video.thumbnail || video.processingMetadata?.thumbnailKey;
+    if (!rawKey) {
       return '';
     }
-    if (/^https?:\/\//i.test(keyOrUrl) || !this.storage) {
-      return keyOrUrl;
-    }
-    try {
-      const presigned =
-        await this.storage.getPublicPresignedDownloadUrl(keyOrUrl);
-      return presigned.url;
-    } catch (error) {
-      this.logger.warn(
-        `Failed to presign video thumbnail key=${keyOrUrl}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return '';
-    }
+    return this.videoAssetUrlService
+      ? this.videoAssetUrlService.presignPublicAsset(rawKey)
+      : rawKey;
   }
 }

@@ -13,8 +13,8 @@ import {
   OptionalJwtGuard,
 } from '../../../auth/contracts/auth.contract';
 import { ContentReportService } from '../../application/services/content-report.service';
-import { CreateReportReqDto } from '../../dtos/req.dto';
-import { ReportSubmissionResDto } from '../../dtos/res.dto';
+import { CreateReportReq } from '../../dtos/req.dto';
+import { ReportSubmissionRes } from '../../dtos/res.dto';
 
 @Controller(['api/reports', 'reports'])
 export class ContentReportController {
@@ -25,9 +25,9 @@ export class ContentReportController {
   @HttpCode(HttpStatus.CREATED)
   async createReport(
     @CurrentUser('userId') reporterId?: string,
-    @Body() dto?: CreateReportReqDto,
+    @Body() dto?: CreateReportReq,
     @Req() req?: Request,
-  ): Promise<ReportSubmissionResDto> {
+  ): Promise<ReportSubmissionRes> {
     const forwardedFor = req?.headers?.['x-forwarded-for'];
     const forwardedIp = Array.isArray(forwardedFor)
       ? forwardedFor[0]
@@ -36,7 +36,7 @@ export class ContentReportController {
 
     return this.contentReportService.createReport(
       reporterId ?? null,
-      dto as CreateReportReqDto,
+      dto as CreateReportReq,
       reporterIp,
     );
   }

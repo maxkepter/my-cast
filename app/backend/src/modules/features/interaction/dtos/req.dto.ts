@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 import { ReportReason, ReportTargetType } from '../domain/enums/report.enum';
 
-export class CreateCommentReqDto {
+export class CreateCommentReq {
   @IsNotEmpty({ message: 'videoId is required' })
   @IsUUID('4', { message: 'videoId must be a valid UUID' })
   videoId!: string;
@@ -23,20 +23,20 @@ export class CreateCommentReqDto {
   parentId?: string;
 }
 
-export class UpdateCommentReqDto {
+export class UpdateCommentReq {
   @IsNotEmpty({ message: 'content is required' })
   @IsString({ message: 'content must be a string' })
   @Length(1, 2000, { message: 'content must be between 1 and 2000 characters' })
   content!: string;
 }
 
-export class DeleteCommentReqDto {
+export class DeleteCommentReq {
   @IsNotEmpty({ message: 'commentId is required' })
   @IsUUID('4', { message: 'commentId must be a valid UUID' })
   commentId!: string;
 }
 
-export class CreateReportReqDto {
+export class CreateReportReq {
   @IsNotEmpty({ message: 'targetType is required' })
   @IsEnum(ReportTargetType, {
     message: 'targetType must be VIDEO or COMMENT',
@@ -59,7 +59,7 @@ export class CreateReportReqDto {
   description?: string;
 }
 
-export class BlockUserReqDto {
+export class BlockUserReq {
   @IsNotEmpty({ message: 'targetUserId is required' })
   @IsUUID('4', { message: 'targetUserId must be a valid UUID' })
   targetUserId!: string;

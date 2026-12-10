@@ -9,7 +9,7 @@ import {
   ReportTargetType,
 } from '../../domain/enums/report.enum';
 import { ContentReportedEvent } from '../../domain/events/content-reported.event';
-import { CreateReportReqDto } from '../../dtos/req.dto';
+import { CreateReportReq } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
 import {
   CacheService,
@@ -87,7 +87,7 @@ describe('ContentReportService', () => {
     it('throws NotFoundException when reported video does not exist', async () => {
       videoService.getVideoBasicInfo.mockResolvedValue(null);
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.VIDEO,
         targetId: videoId,
         reason: ReportReason.SPAM,
@@ -105,7 +105,7 @@ describe('ContentReportService', () => {
       expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
 
-    it('creates report for video, saves entity, publishes ContentReportedEvent, and returns ReportSubmissionResDto', async () => {
+    it('creates report for video, saves entity, publishes ContentReportedEvent, and returns ReportSubmissionRes', async () => {
       videoService.getVideoBasicInfo.mockResolvedValue({
         videoId,
         authorId: 'creator-uuid',
@@ -113,7 +113,7 @@ describe('ContentReportService', () => {
         isActive: true,
       });
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.VIDEO,
         targetId: videoId,
         reason: ReportReason.VIOLENCE,
@@ -157,7 +157,7 @@ describe('ContentReportService', () => {
     it('throws NotFoundException when reported comment does not exist', async () => {
       commentRepo.findOne.mockResolvedValue(null);
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.COMMENT,
         targetId: commentId,
         reason: ReportReason.HARASSMENT,
@@ -176,7 +176,7 @@ describe('ContentReportService', () => {
       expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
 
-    it('creates report for comment, saves entity, publishes ContentReportedEvent, and returns ReportSubmissionResDto', async () => {
+    it('creates report for comment, saves entity, publishes ContentReportedEvent, and returns ReportSubmissionRes', async () => {
       const existingComment = Comment.create(
         commentId,
         videoId,
@@ -185,7 +185,7 @@ describe('ContentReportService', () => {
       );
       commentRepo.findOne.mockResolvedValue(existingComment);
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.COMMENT,
         targetId: commentId,
         reason: ReportReason.HATE_SPEECH,
@@ -226,7 +226,7 @@ describe('ContentReportService', () => {
         isActive: true,
       });
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.VIDEO,
         targetId: videoId,
         reason: ReportReason.COPYRIGHT,
@@ -252,7 +252,7 @@ describe('ContentReportService', () => {
         isActive: true,
       });
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.VIDEO,
         targetId: videoId,
         reason: ReportReason.OTHER,
@@ -276,7 +276,7 @@ describe('ContentReportService', () => {
         isActive: true,
       });
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.VIDEO,
         targetId: videoId,
         reason: ReportReason.SPAM,
@@ -304,7 +304,7 @@ describe('ContentReportService', () => {
       );
       commentRepo.findOne.mockResolvedValue(existingComment);
 
-      const dto: CreateReportReqDto = {
+      const dto: CreateReportReq = {
         targetType: ReportTargetType.COMMENT,
         targetId: commentId,
         reason: ReportReason.SPAM,

@@ -24,6 +24,7 @@ import { VideoRemovedFromPlaylistEvent } from '../../domain/events/video-removed
 import { VideoPlaybackPolicy } from '../../domain/policies/video-playback.policy';
 import { VideoConfig } from '../../domain/value-objects/video-config.vo';
 import { PlaylistService } from './playlist.service';
+import { VideoAssetUrlService } from './video-asset-url.service';
 
 describe('PlaylistService', () => {
   const authorId = '11111111-1111-4111-8111-111111111111';
@@ -132,7 +133,7 @@ describe('PlaylistService', () => {
       playlistRepo,
       videoRepo,
       eventStreamService,
-      storage,
+      new VideoAssetUrlService(storage),
       new VideoPlaybackPolicy(),
     );
   });

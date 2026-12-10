@@ -1,9 +1,9 @@
-import { ShareVideoReqDto } from '../../dtos/req.dto';
-import { ShareVideoResDto } from '../../dtos/res.dto';
+import { ShareVideoReq } from '../../dtos/req.dto';
+import { ShareVideoRes } from '../../dtos/res.dto';
 
 export interface ShareVideoUseCase {
   shareVideo(
-    req: ShareVideoReqDto,
+    req: ShareVideoReq,
     userId?: string | null,
-  ): Promise<ShareVideoResDto> | ShareVideoResDto;
+  ): Promise<ShareVideoRes> | ShareVideoRes;
 }

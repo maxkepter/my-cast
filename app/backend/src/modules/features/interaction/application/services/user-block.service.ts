@@ -4,8 +4,8 @@ import { Repository } from 'typeorm';
 import { UserBlock } from '../../domain/entities/user-block.entity';
 import { UserBlockedEvent } from '../../domain/events/user-blocked.event';
 import { UserUnblockedEvent } from '../../domain/events/user-unblocked.event';
-import { BlockUserReqDto } from '../../dtos/req.dto';
-import { BlockStatusResDto } from '../../dtos/res.dto';
+import { BlockUserReq } from '../../dtos/req.dto';
+import { BlockStatusRes } from '../../dtos/res.dto';
 import { BlockUserUseCase } from '../usecases/block-user.usecase';
 import { UnblockUserUseCase } from '../usecases/unblock-user.usecase';
 import { UserBlockQueryContract } from '../../contracts/user-block-query.contract';
@@ -29,8 +29,8 @@ export class UserBlockService
 
   async blockUser(
     blockerId: string,
-    dto: BlockUserReqDto,
-  ): Promise<BlockStatusResDto> {
+    dto: BlockUserReq,
+  ): Promise<BlockStatusRes> {
     if (blockerId === dto.targetUserId) {
       throw new BadRequestException('You cannot block yourself');
     }
@@ -45,7 +45,7 @@ export class UserBlockService
     });
 
     if (existing) {
-      return BlockStatusResDto.of(blockerId, dto.targetUserId, true);
+      return BlockStatusRes.of(blockerId, dto.targetUserId, true);
     }
 
     const block = UserBlock.create(undefined, blockerId, dto.targetUserId);
@@ -55,13 +55,13 @@ export class UserBlockService
       new UserBlockedEvent(blockerId, dto.targetUserId),
     );
 
-    return BlockStatusResDto.of(blockerId, dto.targetUserId, true);
+    return BlockStatusRes.of(blockerId, dto.targetUserId, true);
   }
 
   async unblockUser(
     blockerId: string,
     targetUserId: string,
-  ): Promise<BlockStatusResDto> {
+  ): Promise<BlockStatusRes> {
     if (blockerId === targetUserId) {
       throw new BadRequestException('You cannot unblock yourself');
     }
@@ -82,7 +82,7 @@ export class UserBlockService
       );
     }
 
-    return BlockStatusResDto.of(blockerId, targetUserId, false);
+    return BlockStatusRes.of(blockerId, targetUserId, false);
   }
 
   async isUserBlocked(

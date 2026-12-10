@@ -1,6 +1,6 @@
-import { SearchQueryReqDto } from '../../dtos/req.dto';
-import { SearchResDto } from '../../dtos/res.dto';
+import { SearchQueryReq } from '../../dtos/req.dto';
+import { SearchRes } from '../../dtos/res.dto';
 
 export interface SearchCatalogUseCase {
-  search(req: SearchQueryReqDto, viewerId?: string | null): Promise<SearchResDto>;
+  search(req: SearchQueryReq, viewerId?: string | null): Promise<SearchRes>;
 }

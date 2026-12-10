@@ -13,8 +13,8 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
 import { CommentService } from '../../application/services/comment.service';
-import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
-import { CommentItemResDto } from '../../dtos/res.dto';
+import { CreateCommentReq, UpdateCommentReq } from '../../dtos/req.dto';
+import { CommentItemRes } from '../../dtos/res.dto';
 
 @Controller(['comments', 'api/comments'])
 export class CommentController {
@@ -26,7 +26,7 @@ export class CommentController {
     @Query('parentId') parentId?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<CommentItemResDto[]> {
+  ): Promise<CommentItemRes[]> {
     return this.commentService.viewComments(
       videoId,
       parentId,
@@ -40,8 +40,8 @@ export class CommentController {
   @HttpCode(HttpStatus.CREATED)
   async createComment(
     @CurrentUser('userId') userId: string,
-    @Body() dto: CreateCommentReqDto,
-  ): Promise<CommentItemResDto> {
+    @Body() dto: CreateCommentReq,
+  ): Promise<CommentItemRes> {
     return this.commentService.createComment(userId, dto);
   }
 
@@ -50,8 +50,8 @@ export class CommentController {
   async updateComment(
     @Param('commentId') commentId: string,
     @CurrentUser('userId') userId: string,
-    @Body() dto: UpdateCommentReqDto,
-  ): Promise<CommentItemResDto> {
+    @Body() dto: UpdateCommentReq,
+  ): Promise<CommentItemRes> {
     return this.commentService.updateComment(commentId, userId, dto);
   }
 
