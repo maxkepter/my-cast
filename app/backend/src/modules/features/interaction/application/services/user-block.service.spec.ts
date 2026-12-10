@@ -4,7 +4,7 @@ import { UserBlockService } from './user-block.service';
 import { UserBlock } from '../../domain/entities/user-block.entity';
 import { UserBlockedEvent } from '../../domain/events/user-blocked.event';
 import { UserUnblockedEvent } from '../../domain/events/user-unblocked.event';
-import { BlockUserReqDto } from '../../dtos/req.dto';
+import { BlockUserReq } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
 
 describe('UserBlockService', () => {
@@ -56,7 +56,7 @@ describe('UserBlockService', () => {
   });
 
   it('throws BadRequestException when user attempts to block themselves (BR-INT-08)', async () => {
-    const dto: BlockUserReqDto = { targetUserId: blockerId };
+    const dto: BlockUserReq = { targetUserId: blockerId };
 
     await expect(service.blockUser(blockerId, dto)).rejects.toThrow(
       BadRequestException,
@@ -71,7 +71,7 @@ describe('UserBlockService', () => {
   });
 
   it('throws NotFoundException when targetUserId does not exist on blockUser (BR-INT-08)', async () => {
-    const dto: BlockUserReqDto = { targetUserId: missingUserId };
+    const dto: BlockUserReq = { targetUserId: missingUserId };
 
     await expect(service.blockUser(blockerId, dto)).rejects.toThrow(
       NotFoundException,
@@ -81,7 +81,7 @@ describe('UserBlockService', () => {
   });
 
   it('returns idempotent success without saving or publishing when already blocked', async () => {
-    const dto: BlockUserReqDto = { targetUserId };
+    const dto: BlockUserReq = { targetUserId };
     const existingBlock = UserBlock.create(undefined, blockerId, targetUserId);
     blockRepo.findOne.mockResolvedValue(existingBlock);
 
@@ -102,7 +102,7 @@ describe('UserBlockService', () => {
   });
 
   it('creates block record, saves it, and publishes UserBlockedEvent when not yet blocked', async () => {
-    const dto: BlockUserReqDto = { targetUserId };
+    const dto: BlockUserReq = { targetUserId };
     blockRepo.findOne.mockResolvedValue(null);
 
     const result = await service.blockUser(blockerId, dto);
@@ -192,7 +192,7 @@ describe('UserBlockService', () => {
   });
 
   it('blocks and unblocks via blockUser() and unblockUser()', async () => {
-    const dto: BlockUserReqDto = { targetUserId };
+    const dto: BlockUserReq = { targetUserId };
     blockRepo.findOne.mockResolvedValue(null);
 
     const blockRes = await service.blockUser(blockerId, dto);

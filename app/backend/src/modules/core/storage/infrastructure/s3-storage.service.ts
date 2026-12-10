@@ -12,12 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   StorageContract,
-  StorageBatchPublicPresignInput,
-  StorageUploadPayload,
-  StorageUploadResult,
-  StoragePresignedUrlOptions,
-  StoragePresignedDownloadResult,
-  StoragePresignedUploadResult,
+  StorageBatchPublicPresignReq,
+  StorageUploadReq,
+  StorageUploadRes,
+  StoragePresignedUrlOptionsReq,
+  StoragePresignedDownloadRes,
+  StoragePresignedUploadRes,
 } from '../contracts/storage.contract';
 import {
   DeleteObjectCommand,
@@ -42,19 +42,19 @@ import {
   StorageNodeQuotaExceededException,
 } from '../domain/exceptions';
 import {
-  StorageFolderConfirmInput,
-  StorageFolderConfirmResult,
+  StorageFolderConfirmReq,
+  StorageFolderConfirmRes,
 } from '../contracts/storage.contract';
 
 import { ConfigService } from '@nestjs/config';
 import {
   StorageInternalContract,
-  BatchPresignUploadInput,
-  BatchPresignUploadResult,
-  BatchConfirmUploadInput,
-  BatchConfirmUploadResult,
-  DeleteFolderSubPrefixesInput,
-  DeleteFolderSubPrefixesResult,
+  BatchPresignUploadReq,
+  BatchPresignUploadRes,
+  BatchConfirmUploadReq,
+  BatchConfirmUploadRes,
+  DeleteFolderSubPrefixesReq,
+  DeleteFolderSubPrefixesRes,
 } from '../application/ports/storage-internal.port';
 
 const MAX_PRESIGNED_UPLOAD_BYTES = 104_857_600;
@@ -167,12 +167,15 @@ export class S3StorageService
     }
     if (!storage)
       throw new NotFoundException(`Storage with ID ${storageId} not found`);
-    return this.resolveNode(storage.storageNodeId ?? undefined, usePublicClient);
+    return this.resolveNode(
+      storage.storageNodeId ?? undefined,
+      usePublicClient,
+    );
   }
 
   async getUrlByStorageId(
     storageId: string,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     await this.resolveStorageNode(storageId);
     return this.getPresignedDownloadUrl(storageId);
   }
@@ -202,7 +205,7 @@ export class S3StorageService
   async updateStorageEntityStatus(
     storageKey: string,
     status: StorageObjectStatus,
-  ): Promise<StorageUploadResult> {
+  ): Promise<StorageUploadRes> {
     const storage = await this.storageRepo.findOne({
       where: { storageKey },
     });
@@ -258,7 +261,7 @@ export class S3StorageService
     };
   }
 
-  async upload(payload: StorageUploadPayload): Promise<StorageUploadResult> {
+  async upload(payload: StorageUploadReq): Promise<StorageUploadRes> {
     const node = this.resolveNode();
     const command = new PutObjectCommand({
       Bucket: node.bucket,
@@ -415,7 +418,7 @@ export class S3StorageService
   async getPresignedDownloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     const node = await this.resolveStorageNode(storageId);
     const command = new GetObjectCommand({
       Bucket: node.bucket,
@@ -494,9 +497,8 @@ export class S3StorageService
     }
 
     if (
-      typeof (
-        body as { transformToByteArray?: () => Promise<Uint8Array> }
-      ).transformToByteArray === 'function'
+      typeof (body as { transformToByteArray?: () => Promise<Uint8Array> })
+        .transformToByteArray === 'function'
     ) {
       const bytes = await (
         body as { transformToByteArray: () => Promise<Uint8Array> }
@@ -537,7 +539,7 @@ export class S3StorageService
   async getPublicPresignedDownloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     const node = await this.resolveStorageNode(storageId, true);
     const ttl = this.resolveDownloadTtl(expiresIn);
     const command = new GetObjectCommand({
@@ -553,7 +555,7 @@ export class S3StorageService
   }
 
   async batchGetPublicPresignedDownloadUrls(
-    input: StorageBatchPublicPresignInput,
+    input: StorageBatchPublicPresignReq,
   ): Promise<Record<string, string>> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
     const folderKey = policy.validateFolderKey(input.folderKey);
@@ -594,9 +596,9 @@ export class S3StorageService
   }
 
   async uploadGetPresignedDownloadUrl(
-    payload: StorageUploadPayload,
+    payload: StorageUploadReq,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     const uploadResponse = await this.upload(payload);
     return this.getPresignedDownloadUrl(uploadResponse.storageId, expiresIn);
   }
@@ -605,21 +607,21 @@ export class S3StorageService
   async getPresignedDowloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     return this.getPresignedDownloadUrl(storageId, expiresIn);
   }
 
   // Backwards compatibility alias
   async uploadGetPresignedDowloadUrl(
-    payload: StorageUploadPayload,
+    payload: StorageUploadReq,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult> {
+  ): Promise<StoragePresignedDownloadRes> {
     return this.uploadGetPresignedDownloadUrl(payload, expiresIn);
   }
 
   async confirmFolderUpload(
-    input: StorageFolderConfirmInput,
-  ): Promise<StorageFolderConfirmResult> {
+    input: StorageFolderConfirmReq,
+  ): Promise<StorageFolderConfirmRes> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
     const folderKey = policy.validateFolderKey(input.folderKey);
     if (!input.requiredKeys.length)
@@ -676,8 +678,8 @@ export class S3StorageService
   }
 
   async batchPresignUpload(
-    input: BatchPresignUploadInput,
-  ): Promise<BatchPresignUploadResult> {
+    input: BatchPresignUploadReq,
+  ): Promise<BatchPresignUploadRes> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
     const folderKey = policy.validateFolderKey(input.folderKey);
     const maxItems =
@@ -747,8 +749,8 @@ export class S3StorageService
   }
 
   async batchConfirmUpload(
-    input: BatchConfirmUploadInput,
-  ): Promise<BatchConfirmUploadResult> {
+    input: BatchConfirmUploadReq,
+  ): Promise<BatchConfirmUploadRes> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
     const folderKey = policy.validateFolderKey(input.folderKey);
     const maxKeys =
@@ -845,8 +847,8 @@ export class S3StorageService
   }
 
   async deleteFolderSubPrefixes(
-    input: DeleteFolderSubPrefixesInput,
-  ): Promise<DeleteFolderSubPrefixesResult> {
+    input: DeleteFolderSubPrefixesReq,
+  ): Promise<DeleteFolderSubPrefixesRes> {
     const policy = this.keyPolicy ?? new StorageKeyValidationPolicy();
     const folderKey = policy.validateFolderKey(input.folderKey);
     if (!input.subPrefixes.length || input.subPrefixes.length > 50) {
@@ -936,8 +938,8 @@ export class S3StorageService
 
   async getPresignedUploadUrl(
     storageId: string,
-    options?: StoragePresignedUrlOptions,
-  ): Promise<StoragePresignedUploadResult> {
+    options?: StoragePresignedUrlOptionsReq,
+  ): Promise<StoragePresignedUploadRes> {
     const rawFolderKey = options?.folderKey;
     const folderKey = rawFolderKey
       ? (() => {

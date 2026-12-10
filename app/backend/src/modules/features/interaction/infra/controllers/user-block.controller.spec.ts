@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { UserBlockController } from './user-block.controller';
 import { UserBlockService } from '../../application/services/user-block.service';
-import { BlockUserReqDto } from '../../dtos/req.dto';
-import { BlockStatusResDto } from '../../dtos/res.dto';
+import { BlockUserReq } from '../../dtos/req.dto';
+import { BlockStatusRes } from '../../dtos/res.dto';
 
 describe('UserBlockController', () => {
   let controller: UserBlockController;
@@ -26,9 +26,9 @@ describe('UserBlockController', () => {
     );
   });
 
-  it('delegates block request to UserBlockService and returns BlockStatusResDto', async () => {
-    const dto: BlockUserReqDto = { targetUserId };
-    const expectedRes = BlockStatusResDto.of(blockerId, targetUserId, true);
+  it('delegates block request to UserBlockService and returns BlockStatusRes', async () => {
+    const dto: BlockUserReq = { targetUserId };
+    const expectedRes = BlockStatusRes.of(blockerId, targetUserId, true);
     userBlockService.blockUser.mockResolvedValue(expectedRes);
 
     const result = await controller.blockUser(blockerId, dto);
@@ -39,7 +39,7 @@ describe('UserBlockController', () => {
   });
 
   it('propagates exceptions thrown by UserBlockService', async () => {
-    const dto: BlockUserReqDto = { targetUserId: blockerId };
+    const dto: BlockUserReq = { targetUserId: blockerId };
     userBlockService.blockUser.mockRejectedValue(
       new BadRequestException('You cannot block yourself'),
     );
@@ -50,7 +50,7 @@ describe('UserBlockController', () => {
   });
 
   it('delegates unblockUser request to UserBlockService and returns isBlocked=false (UC-INT-07)', async () => {
-    const expectedRes = BlockStatusResDto.of(blockerId, targetUserId, false);
+    const expectedRes = BlockStatusRes.of(blockerId, targetUserId, false);
     userBlockService.unblockUser.mockResolvedValue(expectedRes);
 
     const result = await controller.unblockUser(blockerId, targetUserId);

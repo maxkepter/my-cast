@@ -14,9 +14,9 @@ import {
 } from '../../../../core/messaging';
 import {
   UserQueryContract,
-  UserSummary,
+  UserSummaryRes,
 } from '../../contracts/user-query.contract';
-import { UserRes } from '../../dtos/dto.res';
+import { UserRes } from '../../dtos/res.dto';
 import {
   UserCreateReq,
   UserFilterReq,
@@ -149,7 +149,7 @@ export class UserService
     return result;
   }
 
-  async getUserSummary(userId: string): Promise<UserSummary | null> {
+  async getUserSummary(userId: string): Promise<UserSummaryRes | null> {
     if (!userId) {
       return null;
     }
@@ -159,10 +159,10 @@ export class UserService
       return null;
     }
 
-    return this.toUserSummary(user);
+    return UserSummaryRes.of(user);
   }
 
-  async getUsersByIds(userIds: string[]): Promise<UserSummary[]> {
+  async getUsersByIds(userIds: string[]): Promise<UserSummaryRes[]> {
     const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
     if (uniqueIds.length === 0) {
       return [];
@@ -171,7 +171,7 @@ export class UserService
     const users = await this.userRepo.find({
       where: { userId: In(uniqueIds) },
     });
-    return users.map((user) => this.toUserSummary(user));
+    return users.map((user) => UserSummaryRes.of(user));
   }
 
   async syncAvatarFromChannel(
@@ -194,15 +194,6 @@ export class UserService
     }
 
     await this.userRepo.save(user);
-  }
-
-  private toUserSummary(user: User): UserSummary {
-    return {
-      userId: user.userId,
-      username: user.username,
-      displayName: user.profile?.displayName ?? user.username,
-      avatar: user.profile?.avatar,
-    };
   }
 
   async updateRole(userId: string, newRole: Role): Promise<UserRes> {

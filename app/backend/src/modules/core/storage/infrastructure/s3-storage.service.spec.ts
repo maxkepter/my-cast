@@ -525,7 +525,7 @@ describe('S3StorageService', () => {
   });
 
   describe('updateStorageEntityStatus', () => {
-    it('updates status and returns StorageUploadResult when S3 client/pool is unconfigured', async () => {
+    it('updates status and returns StorageUploadRes when S3 client/pool is unconfigured', async () => {
       const entity = StorageObject.create({
         storageKey: 'videos/sample.mp4',
         originName: 'sample.mp4',
@@ -1233,10 +1233,7 @@ describe('S3StorageService', () => {
             Body: Readable.from([Buffer.from('01234567890123456789')]),
           })
           .mockResolvedValueOnce({
-            Body: Readable.from([
-              Buffer.from('123456'),
-              Buffer.from('789012'),
-            ]),
+            Body: Readable.from([Buffer.from('123456'), Buffer.from('789012')]),
           }),
       } as unknown as S3Client;
       const pool = {
@@ -1431,11 +1428,7 @@ describe('S3StorageService', () => {
       const storageRepo = {
         findOne: vi.fn(),
       } as unknown as Repository<StorageObject>;
-      const service = new S3StorageService(
-        undefined,
-        undefined,
-        storageRepo,
-      );
+      const service = new S3StorageService(undefined, undefined, storageRepo);
 
       await expect(
         service.batchGetPublicPresignedDownloadUrls({
@@ -1450,11 +1443,7 @@ describe('S3StorageService', () => {
       const storageRepo = {
         findOne: vi.fn().mockResolvedValue(null),
       } as unknown as Repository<StorageObject>;
-      const service = new S3StorageService(
-        undefined,
-        undefined,
-        storageRepo,
-      );
+      const service = new S3StorageService(undefined, undefined, storageRepo);
 
       await expect(
         service.batchGetPublicPresignedDownloadUrls({

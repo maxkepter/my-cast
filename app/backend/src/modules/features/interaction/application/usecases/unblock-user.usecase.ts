@@ -1,4 +1,4 @@
-import { BlockStatusResDto } from '../../dtos/res.dto';
+import { BlockStatusRes } from '../../dtos/res.dto';
 
 export interface UnblockUserUseCase {
   /**
@@ -6,10 +6,10 @@ export interface UnblockUserUseCase {
    *
    * @param blockerId - ID người yêu cầu bỏ chặn.
    * @param targetUserId - ID người dùng được bỏ chặn.
-   * @returns BlockStatusResDto.
+   * @returns BlockStatusRes.
    */
   unblockUser(
     blockerId: string,
     targetUserId: string,
-  ): Promise<BlockStatusResDto> | BlockStatusResDto;
+  ): Promise<BlockStatusRes> | BlockStatusRes;
 }

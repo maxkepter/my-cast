@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { extractEventId, parseObjectPayload } from './event-payload.util';
+import { DomainEvent } from '../domain/domain-event';
+import {
+  extractEventId,
+  normalizeDomainEventPayload,
+  parseObjectPayload,
+} from './event-payload.util';
 import { isRfcUuid, toDeterministicUuid } from './uuid.util';
 
 describe('event-payload.util', () => {
@@ -73,6 +78,49 @@ describe('event-payload.util', () => {
       expect(withPrefix).not.toBe(withoutPrefix);
       expect(isRfcUuid(withoutPrefix)).toBe(true);
       expect(isRfcUuid(withPrefix)).toBe(true);
+    });
+  });
+
+  describe('normalizeDomainEventPayload', () => {
+    class TestEvent extends DomainEvent {
+      static readonly EVENT_NAME = 'test.event';
+      constructor(public readonly value: string) {
+        super();
+      }
+      getEventName(): string {
+        return TestEvent.EVENT_NAME;
+      }
+    }
+
+    it('normalizes an object DomainEvent and extracts id', () => {
+      const event = new TestEvent('hello');
+      const result = normalizeDomainEventPayload(event, (json) =>
+        TestEvent.deserialize(json),
+      );
+      expect(result.payload).toBe(event);
+      expect(result.serialized).toBe(JSON.stringify(event));
+      expect(result.rawId).toBe(event.id);
+    });
+
+    it('deserializes a JSON string DomainEvent and extracts id', () => {
+      const event = new TestEvent('world');
+      const json = JSON.stringify(event);
+      const result = normalizeDomainEventPayload(json, (raw) =>
+        TestEvent.deserialize(raw),
+      );
+      expect(result.payload).toBeInstanceOf(TestEvent);
+      expect(result.payload.value).toBe('world');
+      expect(result.serialized).toBe(json);
+      expect(result.rawId).toBe(event.id);
+    });
+
+    it('returns undefined rawId when id is missing or empty', () => {
+      const rawJson = JSON.stringify({ id: '', value: 'no-id' });
+      const result = normalizeDomainEventPayload(rawJson, (raw) =>
+        TestEvent.deserialize(raw),
+      );
+      expect(result.rawId).toBeUndefined();
+      expect(result.serialized).toBe(rawJson);
     });
   });
 });

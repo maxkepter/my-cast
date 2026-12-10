@@ -14,7 +14,7 @@ import { BaseService } from '../../../../../common/application/service/base.serv
 import { User } from '../../../user/domain/entities/user.entity';
 import { Role } from '../../../user/domain/enums/role.enum';
 import { UserProfile } from '../../../user/domain/value-objects/user-profile.vo';
-import { UserRes } from '../../../user/dtos/dto.res';
+import { UserRes } from '../../../user/dtos/res.dto';
 import { GoogleLoginReq } from '../../dtos/req.dto';
 import { AuthRes, JwtRes } from '../../dtos/res.dto';
 import { RefreshTokenUseCase } from '../usecases/refresh-token.usecase';

@@ -12,7 +12,7 @@ import {
 import { SearchResultType } from '../domain/enums/search-result-type.enum';
 import { SearchSortBy } from '../domain/enums/search-sort-by.enum';
 
-export class SearchQueryReqDto {
+export class SearchQueryReq {
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty()
@@ -41,7 +41,7 @@ export class SearchQueryReqDto {
   size?: number = 20;
 }
 
-export class SearchSuggestionsReqDto {
+export class SearchSuggestionsReq {
   @IsOptional()
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : ''))

@@ -1,4 +1,4 @@
-import { CommentItemResDto } from '../../dtos/res.dto';
+import { CommentItemRes } from '../../dtos/res.dto';
 
 export interface ViewCommentsUseCase {
   /**
@@ -8,12 +8,12 @@ export interface ViewCommentsUseCase {
    * @param parentId - ID bình luận cha (nếu muốn lấy reply của comment đó; null/undefined để lấy top-level).
    * @param page - Số trang (bắt đầu từ 1).
    * @param limit - Số lượng item mỗi trang.
-   * @returns Danh sách CommentItemResDto.
+   * @returns Danh sách CommentItemRes.
    */
   viewComments(
     videoId: string,
     parentId?: string | null,
     page?: number,
     limit?: number,
-  ): Promise<CommentItemResDto[]> | CommentItemResDto[];
+  ): Promise<CommentItemRes[]> | CommentItemRes[];
 }

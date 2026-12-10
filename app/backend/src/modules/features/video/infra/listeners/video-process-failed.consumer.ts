@@ -10,12 +10,16 @@ import {
 import { VideoProcessFailedHandler } from '../../application/handlers/video-process-failed.handler';
 import { VideoProcessFailureStage } from '../../domain/enums/video-process-failure-stage.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
+import {
+  VIDEO_PROCESS_FAILED_CONSUMER,
+  VIDEO_SERVICE_GROUP,
+} from '../messaging/video-messaging.topology';
 
 @Injectable()
 @RedisStreamConsume({
   stream: VideoProcessFailedEvent.EVENT_NAME,
-  group: 'video-service-group',
-  consumerName: 'video-process-failed-consumer',
+  group: VIDEO_SERVICE_GROUP,
+  consumerName: VIDEO_PROCESS_FAILED_CONSUMER,
 })
 export class VideoProcessFailedConsumer {
   private readonly logger = new Logger(VideoProcessFailedConsumer.name);

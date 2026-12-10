@@ -6,7 +6,7 @@ import { Comment } from '../../domain/entities/comment.entity';
 import { CommentStatus } from '../../domain/enums/comment-status.enum';
 import { CommentCreatedEvent } from '../../domain/events/comment-created.event';
 import { CommentDeletedEvent } from '../../domain/events/comment-deleted.event';
-import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
+import { CreateCommentReq, UpdateCommentReq } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
 import { Role } from '../../../auth/contracts/auth.contract';
 import { UserQueryContract } from '../../../user/contracts/user-query.contract';
@@ -149,7 +149,7 @@ describe('CommentService', () => {
   describe('createComment', () => {
     it('throws NotFoundException when video is not found', async () => {
       videoService.getVideoBasicInfo.mockResolvedValue(null);
-      const dto: CreateCommentReqDto = { videoId, content: 'Nice video' };
+      const dto: CreateCommentReq = { videoId, content: 'Nice video' };
 
       await expect(service.createComment(authorId, dto)).rejects.toThrow(
         NotFoundException,
@@ -165,7 +165,7 @@ describe('CommentService', () => {
         isCommentsAllowed: true,
         isActive: false,
       });
-      const dto: CreateCommentReqDto = { videoId, content: 'Nice video' };
+      const dto: CreateCommentReq = { videoId, content: 'Nice video' };
 
       await expect(service.createComment(authorId, dto)).rejects.toThrow(
         ForbiddenException,
@@ -180,7 +180,7 @@ describe('CommentService', () => {
         isCommentsAllowed: false,
         isActive: true,
       });
-      const dto: CreateCommentReqDto = { videoId, content: 'Nice video' };
+      const dto: CreateCommentReq = { videoId, content: 'Nice video' };
 
       await expect(service.createComment(authorId, dto)).rejects.toThrow(
         ForbiddenException,
@@ -189,7 +189,7 @@ describe('CommentService', () => {
     });
 
     it('creates top-level comment and publishes CommentCreatedEvent', async () => {
-      const dto: CreateCommentReqDto = { videoId, content: 'Hello world' };
+      const dto: CreateCommentReq = { videoId, content: 'Hello world' };
 
       const result = await service.createComment(authorId, dto);
 
@@ -214,7 +214,7 @@ describe('CommentService', () => {
 
     it('throws NotFoundException when parent comment is not found for reply', async () => {
       commentRepo.findOne.mockResolvedValue(null);
-      const dto: CreateCommentReqDto = {
+      const dto: CreateCommentReq = {
         videoId,
         content: 'Replying here',
         parentId,
@@ -243,7 +243,7 @@ describe('CommentService', () => {
       parentComment.repliesCount = 2;
       commentRepo.findOne.mockResolvedValue(parentComment);
 
-      const dto: CreateCommentReqDto = {
+      const dto: CreateCommentReq = {
         videoId,
         content: 'Replying here',
         parentId,
@@ -264,7 +264,7 @@ describe('CommentService', () => {
   describe('updateComment', () => {
     it('throws NotFoundException when comment is not found', async () => {
       commentRepo.findOne.mockResolvedValue(null);
-      const dto: UpdateCommentReqDto = { content: 'Updated' };
+      const dto: UpdateCommentReq = { content: 'Updated' };
 
       await expect(
         service.updateComment(commentId, authorId, dto),
@@ -274,17 +274,17 @@ describe('CommentService', () => {
     it('throws ForbiddenException when current user is not author', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Original');
       commentRepo.findOne.mockResolvedValue(existing);
-      const dto: UpdateCommentReqDto = { content: 'Updated' };
+      const dto: UpdateCommentReq = { content: 'Updated' };
 
       await expect(
         service.updateComment(commentId, otherUserId, dto),
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('updates comment content and returns updated CommentItemResDto', async () => {
+    it('updates comment content and returns updated CommentItemRes', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Original');
       commentRepo.findOne.mockResolvedValue(existing);
-      const dto: UpdateCommentReqDto = { content: 'Brand new text' };
+      const dto: UpdateCommentReq = { content: 'Brand new text' };
 
       const result = await service.updateComment(commentId, authorId, dto);
 
@@ -475,7 +475,7 @@ describe('CommentService', () => {
     });
 
     it('calls createComment', async () => {
-      const dto: CreateCommentReqDto = { videoId, content: 'Created' };
+      const dto: CreateCommentReq = { videoId, content: 'Created' };
       const res = await service.createComment(authorId, dto);
       expect(res.content).toBe('Created');
     });
@@ -483,7 +483,7 @@ describe('CommentService', () => {
     it('calls updateComment', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Old');
       commentRepo.findOne.mockResolvedValue(existing);
-      const dto: UpdateCommentReqDto = { content: 'New' };
+      const dto: UpdateCommentReq = { content: 'New' };
 
       const res = await service.updateComment(commentId, authorId, dto);
       expect(res.content).toBe('New');
@@ -585,7 +585,7 @@ describe('CommentService', () => {
     });
 
     it('hydrates author metadata on createComment', async () => {
-      const dto: CreateCommentReqDto = { videoId, content: 'Hydrated create' };
+      const dto: CreateCommentReq = { videoId, content: 'Hydrated create' };
 
       const result = await hydratedService.createComment(authorId, dto);
 
@@ -601,7 +601,7 @@ describe('CommentService', () => {
     it('hydrates author metadata on updateComment', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Old');
       commentRepo.findOne.mockResolvedValue(existing);
-      const dto: UpdateCommentReqDto = { content: 'Updated' };
+      const dto: UpdateCommentReq = { content: 'Updated' };
 
       const result = await hydratedService.updateComment(
         commentId,

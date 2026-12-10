@@ -1,11 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { DomainEvent } from '../../../../../common/domain/domain-event';
 import { TransportType } from '../../contracts/topology-registry/topology-registry';
+import { RehydratedOutboxEvent } from '../../domain/events/rehydrated-outbox.event';
 import {
   OUTBOX_REPOSITORY,
   OutboxRepository,
 } from '../../domain/repositories/outbox.repository.interface';
-import { OutboxRes } from '../../dtos/res.dto';
 import { EVENT_STREAM_PORT, EventStreamPort } from '../ports/event-stream.port';
 import { QUEUE_PORT, QueuePort } from '../ports/queue.port';
 
@@ -14,21 +13,6 @@ export interface OutboxProcessSummary {
   processed: number;
   failed: number;
   skipped: boolean;
-}
-
-class RehydratedOutboxEvent extends DomainEvent {
-  constructor(private readonly outboxMessage: OutboxRes) {
-    super();
-    (this as { id: string }).id = outboxMessage.eventId;
-  }
-
-  getEventName(): string {
-    return this.outboxMessage.eventType;
-  }
-
-  override serialize(): string {
-    return this.outboxMessage.payload;
-  }
 }
 
 /** Relays claimed transactional outbox messages to RabbitMQ and Redis Streams. */

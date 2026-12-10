@@ -11,7 +11,7 @@ import { AtLeastNonEmpty } from '../../../../common/validators/at-least-non-empt
 @AtLeastNonEmpty(1, {
   message: 'At least one field must be provided to update the channel',
 })
-export class UpdateChannelReqDto {
+export class UpdateChannelReq {
   @IsOptional()
   @IsString({ message: 'Channel name must be a string' })
   @Length(3, 50, {
@@ -39,7 +39,7 @@ export class UpdateChannelReqDto {
   socialLinks?: Record<string, string>;
 }
 
-export class FollowChannelReqDto {
+export class FollowChannelReq {
   @IsNotEmpty({ message: 'Channel ID is required' })
   @IsString({ message: 'Channel ID must be a string' })
   channelId!: string;

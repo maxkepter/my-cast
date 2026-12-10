@@ -11,8 +11,8 @@ import { ContentReport } from '../../domain/entities/content-report.entity';
 import { Comment } from '../../domain/entities/comment.entity';
 import { ReportTargetType } from '../../domain/enums/report.enum';
 import { ContentReportedEvent } from '../../domain/events/content-reported.event';
-import { CreateReportReqDto } from '../../dtos/req.dto';
-import { ReportSubmissionResDto } from '../../dtos/res.dto';
+import { CreateReportReq } from '../../dtos/req.dto';
+import { ReportSubmissionRes } from '../../dtos/res.dto';
 import { CreateReportUseCase } from '../usecases/create-report.usecase';
 import { VideoService } from '../../../video/application/services/video.service';
 import {
@@ -42,9 +42,9 @@ export class ContentReportService implements CreateReportUseCase {
 
   async createReport(
     reporterId: string | null,
-    dto: CreateReportReqDto,
+    dto: CreateReportReq,
     reporterIp?: string | null,
-  ): Promise<ReportSubmissionResDto> {
+  ): Promise<ReportSubmissionRes> {
     if (dto.targetType === ReportTargetType.VIDEO) {
       const video = await this.videoService.getVideoBasicInfo(dto.targetId);
       if (!video) {
@@ -98,7 +98,7 @@ export class ContentReportService implements CreateReportUseCase {
       REPORT_RATELIMIT_TTL_SECONDS,
     );
 
-    return ReportSubmissionResDto.of(
+    return ReportSubmissionRes.of(
       saved.reportId,
       saved.status,
       saved.createdAt ?? new Date(),

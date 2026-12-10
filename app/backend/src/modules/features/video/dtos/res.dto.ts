@@ -129,7 +129,7 @@ export class CompleteVideoUploadRes {
 export type VideoStatusSseEventType =
   'status' | 'processing' | 'completed' | 'failed';
 
-export class VideoStatusEventDto {
+export class VideoStatusEventRes {
   videoId!: string;
   status!: VideoStatus;
   event?: VideoStatusSseEventType;
@@ -146,8 +146,8 @@ export class VideoStatusEventDto {
     reason?: string | null;
     errorCode?: string | null;
     updatedAt?: string;
-  }): VideoStatusEventDto {
-    const res = new VideoStatusEventDto();
+  }): VideoStatusEventRes {
+    const res = new VideoStatusEventRes();
     res.videoId = params.videoId;
     res.status = params.status;
     if (params.event !== undefined) {
@@ -348,7 +348,7 @@ export class PlaylistRes {
   }
 }
 
-export class ShareVideoResDto {
+export class ShareVideoRes {
   videoId!: string;
   shareUrl!: string;
   embedCode?: string;
@@ -359,8 +359,8 @@ export class ShareVideoResDto {
     shareUrl: string,
     totalShares: number,
     embedCode?: string,
-  ): ShareVideoResDto {
-    const res = new ShareVideoResDto();
+  ): ShareVideoRes {
+    const res = new ShareVideoRes();
     res.videoId = videoId;
     res.shareUrl = shareUrl;
     res.totalShares = totalShares;
@@ -369,7 +369,7 @@ export class ShareVideoResDto {
   }
 }
 
-export class VideoLikeResDto {
+export class VideoLikeRes {
   videoId!: string;
   isLiked!: boolean;
   totalLikes!: number;
@@ -378,8 +378,8 @@ export class VideoLikeResDto {
     videoId: string,
     isLiked: boolean,
     totalLikes: number,
-  ): VideoLikeResDto {
-    const res = new VideoLikeResDto();
+  ): VideoLikeRes {
+    const res = new VideoLikeRes();
     res.videoId = videoId;
     res.isLiked = isLiked;
     res.totalLikes = totalLikes;

@@ -1,9 +1,9 @@
 import { Readable } from 'node:stream';
 import { StorageObjectStatus } from '../domain/enums/storage-object-status.enum';
 
-export interface StorageUploadPayload {
-  key: string;
-  body: Buffer | Uint8Array | Readable;
+export class StorageUploadReq {
+  key!: string;
+  body!: Buffer | Uint8Array | Readable;
   originalName?: string;
   contentType?: string;
   contentLength?: number;
@@ -11,15 +11,31 @@ export interface StorageUploadPayload {
   metadata?: Record<string, string>;
 }
 
-export interface StorageUploadResult {
-  storageId: string;
-  key: string;
-  etag: string;
+export class StorageUploadRes {
+  storageId!: string;
+  key!: string;
+  etag!: string;
   originalName?: string;
   nodeId?: string;
+
+  static of(params: {
+    storageId: string;
+    key: string;
+    etag: string;
+    originalName?: string;
+    nodeId?: string;
+  }): StorageUploadRes {
+    const res = new StorageUploadRes();
+    res.storageId = params.storageId;
+    res.key = params.key;
+    res.etag = params.etag;
+    res.originalName = params.originalName;
+    res.nodeId = params.nodeId;
+    return res;
+  }
 }
 
-export interface StoragePresignedUrlOptions {
+export class StoragePresignedUrlOptionsReq {
   expiresIn?: number;
   contentType?: string;
   originalName?: string;
@@ -28,36 +44,80 @@ export interface StoragePresignedUrlOptions {
   folderKey?: string;
 }
 
-export interface StorageFolderConfirmInput {
-  folderKey: string;
-  requiredKeys: string[];
+export class StorageFolderConfirmReq {
+  folderKey!: string;
+  requiredKeys!: string[];
 }
 
-export interface StorageFolderConfirmResult {
-  folderKey: string;
-  nodeId: string;
-  etag: string;
-  totalBytes: number;
+export class StorageFolderConfirmRes {
+  folderKey!: string;
+  nodeId!: string;
+  etag!: string;
+  totalBytes!: number;
+
+  static of(params: {
+    folderKey: string;
+    nodeId: string;
+    etag: string;
+    totalBytes: number;
+  }): StorageFolderConfirmRes {
+    const res = new StorageFolderConfirmRes();
+    res.folderKey = params.folderKey;
+    res.nodeId = params.nodeId;
+    res.etag = params.etag;
+    res.totalBytes = params.totalBytes;
+    return res;
+  }
 }
 
-export interface StoragePresignedDownloadResult {
-  storageId: string;
-  key: string;
-  url: string;
+export class StoragePresignedDownloadRes {
+  storageId!: string;
+  key!: string;
+  url!: string;
   expiresIn?: number;
+
+  static of(params: {
+    storageId: string;
+    key: string;
+    url: string;
+    expiresIn?: number;
+  }): StoragePresignedDownloadRes {
+    const res = new StoragePresignedDownloadRes();
+    res.storageId = params.storageId;
+    res.key = params.key;
+    res.url = params.url;
+    res.expiresIn = params.expiresIn;
+    return res;
+  }
 }
 
-export interface StoragePresignedUploadResult {
-  storageId: string;
-  key: string;
-  url: string;
+export class StoragePresignedUploadRes {
+  storageId!: string;
+  key!: string;
+  url!: string;
   nodeId?: string;
-  options?: StoragePresignedUrlOptions;
+  options?: StoragePresignedUrlOptionsReq;
+
+  static of(params: {
+    storageId: string;
+    key: string;
+    url: string;
+    nodeId?: string;
+    options?: StoragePresignedUrlOptionsReq;
+  }): StoragePresignedUploadRes {
+    const res = new StoragePresignedUploadRes();
+    res.storageId = params.storageId;
+    res.key = params.key;
+    res.url = params.url;
+    res.nodeId = params.nodeId;
+    res.options = params.options;
+    return res;
+  }
 }
 
-export interface StorageBatchPublicPresignInput {
-  folderKey: string;
-  keys: string[];
+export class StorageBatchPublicPresignReq {
+  folderKey!: string;
+  keys!: string[];
   expiresIn?: number;
 }
 
@@ -70,7 +130,7 @@ export interface StorageContract {
    * @param payload - Dữ liệu tệp tải lên (Buffer/Stream, metadata, contentType, v.v.).
    * @returns Thông tin kết quả lưu trữ gồm storageId, key, etag và tên gốc.
    */
-  upload(payload: StorageUploadPayload): Promise<StorageUploadResult>;
+  upload(payload: StorageUploadReq): Promise<StorageUploadRes>;
 
   /**
    * Xóa một đối tượng lưu trữ khỏi hệ thống theo định danh `storageId`.
@@ -97,7 +157,7 @@ export interface StorageContract {
   getPresignedDownloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult>;
+  ): Promise<StoragePresignedDownloadRes>;
 
   /**
    * Tải tệp tin lên hệ thống lưu trữ đồng thời sinh ngay presigned URL để tải về sau khi tải lên thành công.
@@ -107,9 +167,9 @@ export interface StorageContract {
    * @returns Kết quả chứa URL tải xuống vừa được sinh.
    */
   uploadGetPresignedDownloadUrl(
-    payload: StorageUploadPayload,
+    payload: StorageUploadReq,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult>;
+  ): Promise<StoragePresignedDownloadRes>;
 
   /**
    * Sinh URL presigned cho phép client tải dữ liệu trực tiếp (upload) lên storage node tương ứng.
@@ -120,8 +180,8 @@ export interface StorageContract {
    */
   getPresignedUploadUrl(
     storageId: string,
-    options?: StoragePresignedUrlOptions,
-  ): Promise<StoragePresignedUploadResult>;
+    options?: StoragePresignedUrlOptionsReq,
+  ): Promise<StoragePresignedUploadRes>;
 
   /**
    * Lấy URL tải xuống dựa theo `storageId` đã lưu trữ trong cơ sở dữ liệu.
@@ -129,7 +189,7 @@ export interface StorageContract {
    * @param storageId - Định danh đối tượng lưu trữ.
    * @returns Thông tin đường dẫn tải xuống của đối tượng.
    */
-  getUrlByStorageId(storageId: string): Promise<StoragePresignedDownloadResult>;
+  getUrlByStorageId(storageId: string): Promise<StoragePresignedDownloadRes>;
 
   /**
    * Cập nhật trạng thái của đối tượng lưu trữ theo `storageKey`.
@@ -141,10 +201,10 @@ export interface StorageContract {
   updateStorageEntityStatus(
     storageKey: string,
     status: StorageObjectStatus,
-  ): Promise<StorageUploadResult>;
+  ): Promise<StorageUploadRes>;
   confirmFolderUpload(
-    input: StorageFolderConfirmInput,
-  ): Promise<StorageFolderConfirmResult>;
+    input: StorageFolderConfirmReq,
+  ): Promise<StorageFolderConfirmRes>;
 
   /**
    * Đọc nội dung văn bản UTF-8 của một đối tượng lưu trữ qua kết nối nội bộ với giới hạn kích thước tối đa.
@@ -165,7 +225,7 @@ export interface StorageContract {
   getPublicPresignedDownloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult>;
+  ): Promise<StoragePresignedDownloadRes>;
 
   /**
    * Ký lô song song các URL presigned tải xuống công khai cho danh sách khóa con trong cùng một thư mục.
@@ -174,7 +234,7 @@ export interface StorageContract {
    * @returns Bản đồ ánh xạ từ từng khóa con sang URL presigned công khai tương ứng.
    */
   batchGetPublicPresignedDownloadUrls(
-    input: StorageBatchPublicPresignInput,
+    input: StorageBatchPublicPresignReq,
   ): Promise<Record<string, string>>;
 
   // Backwards compatibility aliases
@@ -187,7 +247,7 @@ export interface StorageContract {
   getPresignedDowloadUrl(
     storageId: string,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult>;
+  ): Promise<StoragePresignedDownloadRes>;
 
   /**
    * Alias tương thích ngược cho `uploadGetPresignedDownloadUrl`.
@@ -196,7 +256,7 @@ export interface StorageContract {
    * @param expiresIn - Thời gian hiệu lực tính bằng giây.
    */
   uploadGetPresignedDowloadUrl(
-    payload: StorageUploadPayload,
+    payload: StorageUploadReq,
     expiresIn?: number,
-  ): Promise<StoragePresignedDownloadResult>;
+  ): Promise<StoragePresignedDownloadRes>;
 }

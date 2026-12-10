@@ -350,7 +350,7 @@ describe('VideoInteractionService', () => {
   });
 
   describe('domain method calls', () => {
-    it('calls shareVideo when given ShareVideoReqDto', async () => {
+    it('calls shareVideo when given ShareVideoReq', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
       const res = await service.shareVideo({
         videoId: 'v-101',
@@ -359,7 +359,7 @@ describe('VideoInteractionService', () => {
       expect(res).toHaveProperty('shareUrl');
     });
 
-    it('calls toggleLike when given userId and ToggleVideoLikeReqDto', async () => {
+    it('calls toggleLike when given userId and ToggleVideoLikeReq', async () => {
       videoRepo.findOne.mockResolvedValue(mockVideo());
       reactionRepo.findOne.mockResolvedValue(null);
       const res = await service.toggleLike('u-user-1', { videoId: 'v-101' });

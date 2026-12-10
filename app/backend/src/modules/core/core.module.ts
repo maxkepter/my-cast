@@ -3,7 +3,6 @@ import { CacheModule } from './cache/cache.module';
 import { InternalComModule } from './internal-com/internal-com.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
-import { VideoTranscodeModule } from './video-transcode/video-transcode.module';
 import { MessagingModule } from './messaging/messaging.module';
 
 @Module({
@@ -12,7 +11,6 @@ import { MessagingModule } from './messaging/messaging.module';
     MailModule,
     InternalComModule,
     StorageModule,
-    VideoTranscodeModule,
     MessagingModule,
   ],
   controllers: [],
@@ -22,7 +20,6 @@ import { MessagingModule } from './messaging/messaging.module';
     MailModule,
     InternalComModule,
     StorageModule,
-    VideoTranscodeModule,
     MessagingModule,
   ],
 })

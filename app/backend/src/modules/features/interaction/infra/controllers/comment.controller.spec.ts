@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CommentController } from './comment.controller';
 import { CommentService } from '../../application/services/comment.service';
-import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
-import { CommentItemResDto } from '../../dtos/res.dto';
+import { CreateCommentReq, UpdateCommentReq } from '../../dtos/req.dto';
+import { CommentItemRes } from '../../dtos/res.dto';
 import { CommentStatus } from '../../domain/enums/comment-status.enum';
 
 describe('CommentController', () => {
@@ -20,7 +20,7 @@ describe('CommentController', () => {
   const commentId = '33333333-3333-4333-8333-333333333333';
   const parentId = '44444444-4444-4444-8444-444444444444';
 
-  const mockCommentRes = CommentItemResDto.of({
+  const mockCommentRes = CommentItemRes.of({
     commentId,
     videoId,
     authorId: userId,
@@ -76,7 +76,7 @@ describe('CommentController', () => {
 
   describe('createComment', () => {
     it('delegates to commentService.createComment with userId and dto', async () => {
-      const dto: CreateCommentReqDto = {
+      const dto: CreateCommentReq = {
         videoId,
         content: 'New comment',
       };
@@ -89,7 +89,7 @@ describe('CommentController', () => {
     });
 
     it('propagates NotFoundException from service', async () => {
-      const dto: CreateCommentReqDto = {
+      const dto: CreateCommentReq = {
         videoId,
         content: 'New comment',
       };
@@ -105,7 +105,7 @@ describe('CommentController', () => {
 
   describe('updateComment', () => {
     it('delegates to commentService.updateComment with commentId, userId, and dto', async () => {
-      const dto: UpdateCommentReqDto = {
+      const dto: UpdateCommentReq = {
         content: 'Updated content',
       };
       commentService.updateComment.mockResolvedValue(mockCommentRes);
@@ -121,7 +121,7 @@ describe('CommentController', () => {
     });
 
     it('propagates ForbiddenException when unauthorized', async () => {
-      const dto: UpdateCommentReqDto = { content: 'Updated' };
+      const dto: UpdateCommentReq = { content: 'Updated' };
       commentService.updateComment.mockRejectedValue(
         new ForbiddenException('Only the author can edit this comment'),
       );

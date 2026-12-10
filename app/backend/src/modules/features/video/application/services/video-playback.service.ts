@@ -19,6 +19,7 @@ import { VideoStorageKeys } from '../../domain/value-objects/video-storage-keys.
 import { WatchVideoChannelRes, WatchVideoRes } from '../../dtos/res.dto';
 import { WatchVideoUseCase } from '../usecases/watch-video.usecase';
 import { PlaybackTokenService } from './playback-token.service';
+import { VideoAssetUrlService } from './video-asset-url.service';
 import { WatchHistoryService } from './watch-history.service';
 
 const VIEW_COOLDOWN_TTL_SECONDS = 30;
@@ -29,6 +30,7 @@ const DEFAULT_PRESIGN_TTL_SECONDS = 3600;
 export class VideoPlaybackService implements WatchVideoUseCase {
   private readonly logger = new Logger(VideoPlaybackService.name);
   private readonly presignTtlSeconds: number;
+  private readonly assetUrlService: VideoAssetUrlService;
 
   constructor(
     @InjectRepository(Video)
@@ -48,6 +50,8 @@ export class VideoPlaybackService implements WatchVideoUseCase {
     @Optional()
     @Inject(CHANNEL_QUERY_CONTRACT)
     private readonly channelQuery?: ChannelQueryContract,
+    @Optional()
+    videoAssetUrlService?: VideoAssetUrlService,
   ) {
     const rawTtl = Number(
       configService?.get<string | number>(
@@ -60,6 +64,8 @@ export class VideoPlaybackService implements WatchVideoUseCase {
       Number.isFinite(rawTtl) && rawTtl > 0
         ? Math.floor(rawTtl)
         : DEFAULT_PRESIGN_TTL_SECONDS;
+    this.assetUrlService =
+      videoAssetUrlService ?? new VideoAssetUrlService(this.storage);
   }
 
   async watchVideo(
@@ -97,11 +103,15 @@ export class VideoPlaybackService implements WatchVideoUseCase {
       : null;
     const ptQuery = pt ? `?pt=${encodeURIComponent(pt)}` : '';
 
-    const thumbnailUrl = await this.presignPublicAsset(
+    const thumbnailUrl = await this.assetUrlService.presignPublicAsset(
       video.thumbnail || video.processingMetadata?.thumbnailKey,
+      { expiresIn: this.presignTtlSeconds },
     );
     const previewUrl = video.processingMetadata?.previewKey
-      ? await this.presignPublicAsset(video.processingMetadata.previewKey)
+      ? await this.assetUrlService.presignPublicAsset(
+          video.processingMetadata.previewKey,
+          { expiresIn: this.presignTtlSeconds },
+        )
       : null;
 
     const hasExternalStaticVideo =
@@ -284,27 +294,6 @@ export class VideoPlaybackService implements WatchVideoUseCase {
       this.logger.warn(
         `Failed to upsert video_daily_views for videoId=${videoId}: ${error instanceof Error ? error.message : String(error)}`,
       );
-    }
-  }
-
-  private async presignPublicAsset(keyOrUrl?: string | null): Promise<string> {
-    if (!keyOrUrl) {
-      return '';
-    }
-    if (/^https?:\/\//i.test(keyOrUrl)) {
-      return keyOrUrl;
-    }
-    try {
-      const presigned = await this.storage.getPublicPresignedDownloadUrl(
-        keyOrUrl,
-        this.presignTtlSeconds,
-      );
-      return presigned.url;
-    } catch (error) {
-      this.logger.warn(
-        `Failed to presign public asset key=${keyOrUrl}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return '';
     }
   }
 }

@@ -49,9 +49,9 @@ describe('RabbitmqQueueService', () => {
 
   describe('consume', () => {
     it('should assert queue and register consumer', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('order-queue', handler);
 
@@ -65,9 +65,9 @@ describe('RabbitmqQueueService', () => {
     });
 
     it('should parse message, invoke handler, and ack upon success', async () => {
-      const handler: Handler<{ name: string }> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<{ name: string }>;
 
       await service.consume('notification-queue', handler);
 
@@ -84,9 +84,9 @@ describe('RabbitmqQueueService', () => {
     });
 
     it('should do nothing when receiving null message', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('ping-queue', handler);
 
@@ -99,9 +99,9 @@ describe('RabbitmqQueueService', () => {
     });
 
     it('should nack message with requeue=false when handler throws', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockRejectedValue(new Error('Handler failed')),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('fail-queue', handler);
 
@@ -117,9 +117,9 @@ describe('RabbitmqQueueService', () => {
     });
 
     it('should nack message when payload is invalid JSON', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('invalid-json-queue', handler);
 
@@ -135,9 +135,9 @@ describe('RabbitmqQueueService', () => {
     });
 
     it('should skip duplicate consume calls for the same queue', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('dedup-queue', handler);
       await service.consume('dedup-queue', handler);
@@ -153,8 +153,12 @@ describe('RabbitmqQueueService', () => {
         .mockResolvedValueOnce({ consumerTag: 'tag-1' })
         .mockResolvedValueOnce({ consumerTag: 'tag-2' });
 
-      await service.consume('q1', { handle: vi.fn() });
-      await service.consume('q2', { handle: vi.fn() });
+      await service.consume('q1', {
+        handle: vi.fn(),
+      } as unknown as Handler<unknown>);
+      await service.consume('q2', {
+        handle: vi.fn(),
+      } as unknown as Handler<unknown>);
 
       await service.onModuleDestroy();
 
@@ -166,7 +170,9 @@ describe('RabbitmqQueueService', () => {
       channelMock.consume.mockResolvedValueOnce({ consumerTag: 'tag-err' });
       channelMock.cancel.mockRejectedValueOnce(new Error('Channel closed'));
 
-      await service.consume('q-err', { handle: vi.fn() });
+      await service.consume('q-err', {
+        handle: vi.fn(),
+      } as unknown as Handler<unknown>);
 
       await expect(service.onModuleDestroy()).resolves.toBeUndefined();
     });

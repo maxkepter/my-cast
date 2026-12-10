@@ -94,9 +94,9 @@ describe('BullmqQueueService', () => {
 
   describe('consume', () => {
     it('should create worker and register job handler', async () => {
-      const handler: Handler<{ id: string }> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<{ id: string }>;
 
       await service.consume('job-queue', handler);
 
@@ -115,9 +115,9 @@ describe('BullmqQueueService', () => {
     });
 
     it('should not create a second worker for the same queue', async () => {
-      const handler: Handler<any> = {
+      const handler = {
         handle: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as Handler<any>;
 
       await service.consume('duplicate-queue', handler);
       await service.consume('duplicate-queue', handler);
@@ -129,7 +129,9 @@ describe('BullmqQueueService', () => {
   describe('onModuleDestroy', () => {
     it('should close all workers and queues upon destroy', async () => {
       await service.publish('q1', 'data1');
-      await service.consume('w1', { handle: vi.fn() });
+      await service.consume('w1', {
+        handle: vi.fn(),
+      } as unknown as Handler<unknown>);
 
       const queueInstance = vi.mocked(Queue).mock.results[0].value;
       const workerInstance = vi.mocked(Worker).mock.results[0].value;

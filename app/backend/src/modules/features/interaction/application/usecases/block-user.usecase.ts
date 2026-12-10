@@ -1,5 +1,5 @@
-import { BlockUserReqDto } from '../../dtos/req.dto';
-import { BlockStatusResDto } from '../../dtos/res.dto';
+import { BlockUserReq } from '../../dtos/req.dto';
+import { BlockStatusRes } from '../../dtos/res.dto';
 
 export interface BlockUserUseCase {
   /**
@@ -7,10 +7,10 @@ export interface BlockUserUseCase {
    *
    * @param blockerId - ID người yêu cầu chặn.
    * @param dto - Thông tin người bị chặn.
-   * @returns BlockStatusResDto.
+   * @returns BlockStatusRes.
    */
   blockUser(
     blockerId: string,
-    dto: BlockUserReqDto,
-  ): Promise<BlockStatusResDto> | BlockStatusResDto;
+    dto: BlockUserReq,
+  ): Promise<BlockStatusRes> | BlockStatusRes;
 }

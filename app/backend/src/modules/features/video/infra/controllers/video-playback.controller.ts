@@ -17,7 +17,7 @@ import {
 import { PlaybackTokenService } from '../../application/services/playback-token.service';
 import { VideoPlaybackService } from '../../application/services/video-playback.service';
 import { VideoSearchQueryService } from '../../application/services/video-search-query.service';
-import { SearchVideoCandidate } from '../../contracts/video-search.contract';
+import { SearchVideoCandidateRes } from '../../contracts/video-search.contract';
 import { WatchVideoRes } from '../../dtos/res.dto';
 
 @Controller(['videos', 'api/videos'])
@@ -35,7 +35,7 @@ export class VideoPlaybackController {
     @Param('authorId') authorId: string,
     @Query('page') page = '1',
     @Query('size') size = '20',
-  ): Promise<Page<SearchVideoCandidate>> {
+  ): Promise<Page<SearchVideoCandidateRes>> {
     const parsedPage = Number.parseInt(page, 10);
     const parsedSize = Number.parseInt(size, 10);
     const safePage =

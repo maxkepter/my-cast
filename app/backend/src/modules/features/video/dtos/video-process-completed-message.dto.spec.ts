@@ -1,7 +1,8 @@
+import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { VideoProcessCompletedMessageDto } from './video-process-completed-message.dto';
+import { VideoProcessCompletedMessageReq } from './req.dto';
 
 const valid = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -20,10 +21,10 @@ const valid = {
   height: 720,
 };
 
-describe('VideoProcessCompletedMessageDto', () => {
+describe('VideoProcessCompletedMessageReq', () => {
   it('accepts C3', async () => {
     expect(
-      await validate(plainToInstance(VideoProcessCompletedMessageDto, valid)),
+      await validate(plainToInstance(VideoProcessCompletedMessageReq, valid)),
     ).toHaveLength(0);
   });
   it.each([
@@ -45,7 +46,7 @@ describe('VideoProcessCompletedMessageDto', () => {
     expect(
       (
         await validate(
-          plainToInstance(VideoProcessCompletedMessageDto, {
+          plainToInstance(VideoProcessCompletedMessageReq, {
             ...valid,
             ...change,
           }),

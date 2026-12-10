@@ -1,14 +1,19 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDate,
+  IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -206,7 +211,7 @@ export class CompleteVideoUploadReq {
   videoId!: string;
 }
 
-export class ShareVideoReqDto {
+export class ShareVideoReq {
   @IsNotEmpty({ message: 'Video ID is required' })
   @IsUUID('4', { message: 'Video ID must be a valid UUID' })
   videoId!: string;
@@ -218,8 +223,49 @@ export class ShareVideoReqDto {
   platform?: SharePlatform = SharePlatform.DIRECT_LINK;
 }
 
-export class ToggleVideoLikeReqDto {
+export class ToggleVideoLikeReq {
   @IsNotEmpty({ message: 'Video ID is required' })
   @IsUUID('4', { message: 'Video ID must be a valid UUID' })
   videoId!: string;
+}
+
+const STORAGE_KEY_PATTERN =
+  /^(?!\/)(?!.*\.\.)(?!.*[\\\x00-\x1f\x7f])\S(?:.*\S)?$/;
+
+export class VideoProcessCompletedMessageReq {
+  @IsUUID() id!: string;
+  @IsDateString({ strict: true }) occuredOn!: string;
+  @IsUUID() videoId!: string;
+  @IsUUID() authorId!: string;
+  @IsString() @MaxLength(500) @Matches(STORAGE_KEY_PATTERN) videoKey!: string;
+  @IsString()
+  @MaxLength(500)
+  @Matches(STORAGE_KEY_PATTERN)
+  masterPlaylistKey!: string;
+  @IsString()
+  @MaxLength(500)
+  @Matches(STORAGE_KEY_PATTERN)
+  thumbnailKey!: string;
+  @IsString()
+  @MaxLength(500)
+  @Matches(STORAGE_KEY_PATTERN)
+  storyboardVttKey!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10000)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  @Matches(STORAGE_KEY_PATTERN, { each: true })
+  storyboardSpriteKeys!: string[];
+  @IsString() @MaxLength(500) @Matches(STORAGE_KEY_PATTERN) previewKey!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(4)
+  @IsIn(['1080p', '720p', '480p', '360p'], { each: true })
+  renditions!: string[];
+  @IsNumber({ allowInfinity: false, allowNaN: false })
+  @Min(Number.MIN_VALUE)
+  duration!: number;
+  @IsInt() @Min(1) width!: number;
+  @IsInt() @Min(1) height!: number;
 }

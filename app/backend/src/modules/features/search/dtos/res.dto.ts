@@ -1,13 +1,13 @@
-import { ChannelSummary } from '../../channel/contracts/channel-query.contract';
-import { SearchChannelCandidate } from '../../channel/contracts/channel-search.contract';
+import { ChannelSummaryRes } from '../../channel/contracts/channel-query.contract';
+import { SearchChannelCandidateRes } from '../../channel/contracts/channel-search.contract';
 import {
-  SearchPlaylistCandidate,
-  SearchVideoCandidate,
+  SearchPlaylistCandidateRes,
+  SearchVideoCandidateRes,
 } from '../../video/contracts/video-search.contract';
 import { SearchResultType } from '../domain/enums/search-result-type.enum';
 import { SearchSortBy } from '../domain/enums/search-sort-by.enum';
 
-export class SearchChannelSummaryResDto {
+export class SearchChannelSummaryRes {
   channelId!: string;
   ownerId!: string;
   name!: string;
@@ -15,12 +15,12 @@ export class SearchChannelSummaryResDto {
   avatarUrl!: string;
 
   static of(
-    summary?: ChannelSummary | null,
-  ): SearchChannelSummaryResDto | null {
+    summary?: ChannelSummaryRes | null,
+  ): SearchChannelSummaryRes | null {
     if (!summary) {
       return null;
     }
-    const dto = new SearchChannelSummaryResDto();
+    const dto = new SearchChannelSummaryRes();
     dto.channelId = summary.channelId;
     dto.ownerId = summary.ownerId;
     dto.name = summary.name;
@@ -30,7 +30,7 @@ export class SearchChannelSummaryResDto {
   }
 }
 
-export class SearchVideoItemResDto {
+export class SearchVideoItemRes {
   videoId!: string;
   authorId!: string;
   title!: string;
@@ -41,13 +41,13 @@ export class SearchVideoItemResDto {
   sharesCount!: number;
   durationSeconds!: number | null;
   createdAt!: Date | string;
-  channel!: SearchChannelSummaryResDto | null;
+  channel!: SearchChannelSummaryRes | null;
 
   static of(
-    video: SearchVideoCandidate,
-    channelSummary?: ChannelSummary | null,
-  ): SearchVideoItemResDto {
-    const dto = new SearchVideoItemResDto();
+    video: SearchVideoCandidateRes,
+    channelSummary?: ChannelSummaryRes | null,
+  ): SearchVideoItemRes {
+    const dto = new SearchVideoItemRes();
     dto.videoId = video.videoId;
     dto.authorId = video.authorId;
     dto.title = video.title;
@@ -58,12 +58,12 @@ export class SearchVideoItemResDto {
     dto.sharesCount = video.sharesCount;
     dto.durationSeconds = video.durationSeconds;
     dto.createdAt = video.createdAt;
-    dto.channel = SearchChannelSummaryResDto.of(channelSummary);
+    dto.channel = SearchChannelSummaryRes.of(channelSummary);
     return dto;
   }
 }
 
-export class SearchPlaylistItemResDto {
+export class SearchPlaylistItemRes {
   playlistId!: string;
   authorId!: string;
   title!: string;
@@ -72,13 +72,13 @@ export class SearchPlaylistItemResDto {
   thumbnailUrl!: string;
   createdAt!: Date | string;
   updatedAt!: Date | string;
-  channel!: SearchChannelSummaryResDto | null;
+  channel!: SearchChannelSummaryRes | null;
 
   static of(
-    playlist: SearchPlaylistCandidate,
-    channelSummary?: ChannelSummary | null,
-  ): SearchPlaylistItemResDto {
-    const dto = new SearchPlaylistItemResDto();
+    playlist: SearchPlaylistCandidateRes,
+    channelSummary?: ChannelSummaryRes | null,
+  ): SearchPlaylistItemRes {
+    const dto = new SearchPlaylistItemRes();
     dto.playlistId = playlist.playlistId;
     dto.authorId = playlist.authorId;
     dto.title = playlist.title;
@@ -87,12 +87,12 @@ export class SearchPlaylistItemResDto {
     dto.thumbnailUrl = playlist.thumbnailUrl;
     dto.createdAt = playlist.createdAt;
     dto.updatedAt = playlist.updatedAt;
-    dto.channel = SearchChannelSummaryResDto.of(channelSummary);
+    dto.channel = SearchChannelSummaryRes.of(channelSummary);
     return dto;
   }
 }
 
-export class SearchChannelItemResDto {
+export class SearchChannelItemRes {
   channelId!: string;
   ownerId!: string;
   name!: string;
@@ -106,10 +106,10 @@ export class SearchChannelItemResDto {
   isFollowedByViewer!: boolean;
 
   static of(
-    channel: SearchChannelCandidate | SearchChannelItemResDto,
+    channel: SearchChannelCandidateRes | SearchChannelItemRes,
     isFollowedByViewerOverride?: boolean,
-  ): SearchChannelItemResDto {
-    const dto = new SearchChannelItemResDto();
+  ): SearchChannelItemRes {
+    const dto = new SearchChannelItemRes();
     dto.channelId = channel.channelId;
     dto.ownerId = channel.ownerId;
     dto.name = channel.name;
@@ -128,21 +128,21 @@ export class SearchChannelItemResDto {
   }
 }
 
-export class SearchResultItemResDto {
+export class SearchResultItemRes {
   itemType!: 'VIDEO' | 'PLAYLIST' | 'CHANNEL';
   score!: number;
-  video?: SearchVideoItemResDto;
-  playlist?: SearchPlaylistItemResDto;
-  channel?: SearchChannelItemResDto;
+  video?: SearchVideoItemRes;
+  playlist?: SearchPlaylistItemRes;
+  channel?: SearchChannelItemRes;
 
   static of(params: {
     itemType: 'VIDEO' | 'PLAYLIST' | 'CHANNEL';
     score: number;
-    video?: SearchVideoItemResDto;
-    playlist?: SearchPlaylistItemResDto;
-    channel?: SearchChannelItemResDto;
-  }): SearchResultItemResDto {
-    const dto = new SearchResultItemResDto();
+    video?: SearchVideoItemRes;
+    playlist?: SearchPlaylistItemRes;
+    channel?: SearchChannelItemRes;
+  }): SearchResultItemRes {
+    const dto = new SearchResultItemRes();
     dto.itemType = params.itemType;
     dto.score = params.score;
     if (params.video !== undefined) {
@@ -158,7 +158,7 @@ export class SearchResultItemResDto {
   }
 }
 
-export class SearchCountsResDto {
+export class SearchCountsRes {
   all!: number;
   videos!: number;
   playlists!: number;
@@ -169,8 +169,8 @@ export class SearchCountsResDto {
     videos: number;
     playlists: number;
     channels: number;
-  }): SearchCountsResDto {
-    const dto = new SearchCountsResDto();
+  }): SearchCountsRes {
+    const dto = new SearchCountsRes();
     dto.all = counts.all;
     dto.videos = counts.videos;
     dto.playlists = counts.playlists;
@@ -179,7 +179,7 @@ export class SearchCountsResDto {
   }
 }
 
-export class SearchResDto {
+export class SearchRes {
   query!: string;
   type!: SearchResultType;
   sort!: SearchSortBy;
@@ -187,8 +187,8 @@ export class SearchResDto {
   size!: number;
   total!: number;
   hasMore!: boolean;
-  counts!: SearchCountsResDto;
-  items!: SearchResultItemResDto[];
+  counts!: SearchCountsRes;
+  items!: SearchResultItemRes[];
 
   static of(params: {
     query: string;
@@ -198,10 +198,10 @@ export class SearchResDto {
     size: number;
     total: number;
     hasMore: boolean;
-    counts: SearchCountsResDto;
-    items: SearchResultItemResDto[];
-  }): SearchResDto {
-    const dto = new SearchResDto();
+    counts: SearchCountsRes;
+    items: SearchResultItemRes[];
+  }): SearchRes {
+    const dto = new SearchRes();
     dto.query = params.query;
     dto.type = params.type;
     dto.sort = params.sort;
@@ -215,7 +215,7 @@ export class SearchResDto {
   }
 }
 
-export class SearchSuggestionItemResDto {
+export class SearchSuggestionItemRes {
   type!: 'CHANNEL' | 'VIDEO' | 'PLAYLIST';
   entityId!: string;
   text!: string;
@@ -230,8 +230,8 @@ export class SearchSuggestionItemResDto {
     subtitle: string;
     thumbnailUrl: string;
     targetHref: string;
-  }): SearchSuggestionItemResDto {
-    const dto = new SearchSuggestionItemResDto();
+  }): SearchSuggestionItemRes {
+    const dto = new SearchSuggestionItemRes();
     dto.type = params.type;
     dto.entityId = params.entityId;
     dto.text = params.text;
@@ -242,15 +242,15 @@ export class SearchSuggestionItemResDto {
   }
 }
 
-export class SearchSuggestionsResDto {
+export class SearchSuggestionsRes {
   query!: string;
-  suggestions!: SearchSuggestionItemResDto[];
+  suggestions!: SearchSuggestionItemRes[];
 
   static of(
     query: string,
-    suggestions: SearchSuggestionItemResDto[],
-  ): SearchSuggestionsResDto {
-    const dto = new SearchSuggestionsResDto();
+    suggestions: SearchSuggestionItemRes[],
+  ): SearchSuggestionsRes {
+    const dto = new SearchSuggestionsRes();
     dto.query = query;
     dto.suggestions = suggestions;
     return dto;

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
-import { DomainEvent } from '../../../../../common/domain/domain-event';
+import { normalizeDomainEventPayload } from '../../../../../common/utils/event-payload.util';
 import { toDeterministicUuid } from '../../../../../common/utils/uuid.util';
 import {
   INBOX_SERVICE,
@@ -11,8 +11,11 @@ import { UserRegisteredEvent } from '../../../../features/auth/domain/events/use
 import { UserCreatedEvent } from '../../../../features/user/domain/events/user-created.event';
 import { SendVerificationEmailHandler } from '../../application/handlers/send-verification-email.handler';
 import { SendWelcomeEmailHandler } from '../../application/handlers/send-welcome-email.handler';
-
-const USER_EVENTS_EXCHANGE = 'user.events';
+import {
+  MAIL_USER_CREATED_QUEUE,
+  MAIL_USER_EVENTS_EXCHANGE,
+  MAIL_USER_REGISTERED_QUEUE,
+} from '../messaging/mail-messaging.topology';
 
 @Injectable()
 export class MailListener {
@@ -25,15 +28,16 @@ export class MailListener {
   ) {}
 
   @RabbitSubscribe({
-    exchange: USER_EVENTS_EXCHANGE,
+    exchange: MAIL_USER_EVENTS_EXCHANGE,
     routingKey: UserRegisteredEvent.EVENT_NAME,
-    queue: 'mail.user-registered.queue',
+    queue: MAIL_USER_REGISTERED_QUEUE,
   })
   async handleUserRegistered(
     event: UserRegisteredEvent | string,
   ): Promise<void> {
-    const { payload, serialized, rawId } = this.normalizePayload(event, (raw) =>
-      UserRegisteredEvent.deserialize(raw),
+    const { payload, serialized, rawId } = normalizeDomainEventPayload(
+      event,
+      (raw) => UserRegisteredEvent.deserialize(raw),
     );
     const eventId =
       rawId ??
@@ -53,7 +57,7 @@ export class MailListener {
         eventType: UserRegisteredEvent.EVENT_NAME,
         payload: serialized,
         transport: TransportType.RABBITMQ,
-        source: USER_EVENTS_EXCHANGE,
+        source: MAIL_USER_EVENTS_EXCHANGE,
       },
       payload,
       this.sendVerificationEmailHandler,
@@ -61,13 +65,14 @@ export class MailListener {
   }
 
   @RabbitSubscribe({
-    exchange: USER_EVENTS_EXCHANGE,
+    exchange: MAIL_USER_EVENTS_EXCHANGE,
     routingKey: UserCreatedEvent.EVENT_NAME,
-    queue: 'mail.user-created.queue',
+    queue: MAIL_USER_CREATED_QUEUE,
   })
   async handleUserCreated(event: UserCreatedEvent | string): Promise<void> {
-    const { payload, serialized, rawId } = this.normalizePayload(event, (raw) =>
-      UserCreatedEvent.deserialize(raw),
+    const { payload, serialized, rawId } = normalizeDomainEventPayload(
+      event,
+      (raw) => UserCreatedEvent.deserialize(raw),
     );
     const eventId =
       rawId ??
@@ -87,36 +92,10 @@ export class MailListener {
         eventType: UserCreatedEvent.EVENT_NAME,
         payload: serialized,
         transport: TransportType.RABBITMQ,
-        source: USER_EVENTS_EXCHANGE,
+        source: MAIL_USER_EVENTS_EXCHANGE,
       },
       payload,
       this.sendWelcomeEmailHandler,
     );
-  }
-
-  private normalizePayload<T extends DomainEvent>(
-    raw: T | string,
-    deserializeFn: (json: string) => T,
-  ): { payload: T; serialized: string; rawId?: string } {
-    if (typeof raw === 'string') {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const rawId =
-        typeof parsed?.id === 'string' && parsed.id.length > 0
-          ? parsed.id
-          : undefined;
-      return {
-        payload: deserializeFn(raw),
-        serialized: raw,
-        rawId,
-      };
-    }
-
-    const rawId =
-      typeof raw?.id === 'string' && raw.id.length > 0 ? raw.id : undefined;
-    return {
-      payload: raw,
-      serialized: JSON.stringify(raw),
-      rawId,
-    };
   }
 }

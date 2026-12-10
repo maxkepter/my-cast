@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
   Optional,
   UnauthorizedException,
@@ -17,7 +16,6 @@ import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
 } from '../../../../core/messaging';
-import { STORAGE_CONTRACT, StorageContract } from '../../../../core/storage';
 import { Playlist } from '../../domain/entities/playlist.entity';
 import { Video } from '../../domain/entities/video.entity';
 import { PlaylistVisibility } from '../../domain/enums/playlist-visibility.enum';
@@ -38,6 +36,7 @@ import { AddVideoToPlaylistUseCase } from '../usecases/add-video-to-playlist.use
 import { CreatePlaylistUseCase } from '../usecases/create-playlist.usecase';
 import { ManagePlaylistUseCase } from '../usecases/manage-playlist.usecase';
 import { WatchPlaylistUseCase } from '../usecases/watch-playlist.usecase';
+import { VideoAssetUrlService } from './video-asset-url.service';
 
 @Injectable()
 export class PlaylistService
@@ -47,7 +46,6 @@ export class PlaylistService
     ManagePlaylistUseCase,
     WatchPlaylistUseCase
 {
-  private readonly logger = new Logger(PlaylistService.name);
   private readonly policy: VideoPlaybackPolicy;
 
   constructor(
@@ -58,8 +56,7 @@ export class PlaylistService
     @Inject(EVENT_STREAM_SERVICE)
     private readonly eventStreamService: EventStreamServiceContract,
     @Optional()
-    @Inject(STORAGE_CONTRACT)
-    private readonly storage?: StorageContract,
+    private readonly videoAssetUrlService?: VideoAssetUrlService,
     @Optional()
     playbackPolicy?: VideoPlaybackPolicy,
   ) {
@@ -96,7 +93,19 @@ export class PlaylistService
       new PlaylistCreatedEvent(saved.playlistId, authorId, saved.title),
     );
 
-    return this.toPlaylistRes(saved, []);
+    return PlaylistRes.of(
+      saved.playlistId,
+      saved.title,
+      saved.description ?? '',
+      [],
+      {
+        authorId: saved.authorId,
+        visibility: saved.visibility,
+        videoCount: 0,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+      },
+    );
   }
 
   async updatePlaylist(
@@ -104,16 +113,7 @@ export class PlaylistService
     playlistId: string,
     req: UpdatePlaylistReq,
   ): Promise<PlaylistRes> {
-    const playlist = await this.playlistRepo.findOne({
-      where: { playlistId },
-    });
-    if (!playlist) {
-      throw new NotFoundException('Playlist not found');
-    }
-
-    if (playlist.authorId !== authorId) {
-      throw new ForbiddenException('You are not the owner of this playlist');
-    }
+    const playlist = await this.getOwnedPlaylist(playlistId, authorId);
 
     if (req.playlistName !== undefined) {
       const nextTitle = req.playlistName.trim();
@@ -149,20 +149,23 @@ export class PlaylistService
     );
 
     const videos = await this.loadPlaylistVideos(saved.videoIds, authorId);
-    return this.toPlaylistRes(saved, videos);
+    return PlaylistRes.of(
+      saved.playlistId,
+      saved.title,
+      saved.description ?? '',
+      videos,
+      {
+        authorId: saved.authorId,
+        visibility: saved.visibility,
+        videoCount: videos.length,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+      },
+    );
   }
 
   async deletePlaylist(authorId: string, playlistId: string): Promise<void> {
-    const playlist = await this.playlistRepo.findOne({
-      where: { playlistId },
-    });
-    if (!playlist) {
-      throw new NotFoundException('Playlist not found');
-    }
-
-    if (playlist.authorId !== authorId) {
-      throw new ForbiddenException('You are not the owner of this playlist');
-    }
+    await this.getOwnedPlaylist(playlistId, authorId);
 
     await this.playlistRepo.delete({ playlistId });
     await this.eventStreamService.publish(
@@ -178,16 +181,7 @@ export class PlaylistService
       throw new BadRequestException('Playlist ID is required');
     }
 
-    const playlist = await this.playlistRepo.findOne({
-      where: { playlistId: req.playlistId },
-    });
-    if (!playlist) {
-      throw new NotFoundException('Playlist not found');
-    }
-
-    if (playlist.authorId !== authorId) {
-      throw new ForbiddenException('You are not the owner of this playlist');
-    }
+    const playlist = await this.getOwnedPlaylist(req.playlistId, authorId);
 
     const video = await this.videoRepo.findOne({
       where: { videoId: req.videoId },
@@ -223,7 +217,19 @@ export class PlaylistService
     );
 
     const videos = await this.loadPlaylistVideos(saved.videoIds, authorId);
-    return this.toPlaylistRes(saved, videos);
+    return PlaylistRes.of(
+      saved.playlistId,
+      saved.title,
+      saved.description ?? '',
+      videos,
+      {
+        authorId: saved.authorId,
+        visibility: saved.visibility,
+        videoCount: videos.length,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+      },
+    );
   }
 
   async removeVideoFromPlaylist(
@@ -231,16 +237,7 @@ export class PlaylistService
     playlistId: string,
     videoId: string,
   ): Promise<PlaylistRes> {
-    const playlist = await this.playlistRepo.findOne({
-      where: { playlistId },
-    });
-    if (!playlist) {
-      throw new NotFoundException('Playlist not found');
-    }
-
-    if (playlist.authorId !== authorId) {
-      throw new ForbiddenException('You are not the owner of this playlist');
-    }
+    const playlist = await this.getOwnedPlaylist(playlistId, authorId);
 
     playlist.removeVideo(videoId);
     const saved = await this.playlistRepo.save(playlist);
@@ -250,23 +247,25 @@ export class PlaylistService
     );
 
     const videos = await this.loadPlaylistVideos(saved.videoIds, authorId);
-    return this.toPlaylistRes(saved, videos);
+    return PlaylistRes.of(
+      saved.playlistId,
+      saved.title,
+      saved.description ?? '',
+      videos,
+      {
+        authorId: saved.authorId,
+        visibility: saved.visibility,
+        videoCount: videos.length,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+      },
+    );
   }
 
-  watchPlaylist(
-    playlistId: string,
-    userId?: string | null,
-  ): Promise<PlaylistRes>;
-  watchPlaylist(
-    playlistId: string,
-    userId: string | null | undefined,
-    pageReq: PageReq,
-  ): Promise<Page<PlaylistRes>>;
   async watchPlaylist(
     playlistId: string,
     userId?: string | null,
-    pageReq?: PageReq,
-  ): Promise<PlaylistRes | Page<PlaylistRes>> {
+  ): Promise<PlaylistRes> {
     const playlist = await this.playlistRepo.findOne({
       where: { playlistId },
     });
@@ -282,13 +281,19 @@ export class PlaylistService
     }
 
     const videos = await this.loadPlaylistVideos(playlist.videoIds, userId);
-    const playlistRes = this.toPlaylistRes(playlist, videos);
-
-    if (pageReq) {
-      return Page.of([playlistRes], 1, pageReq);
-    }
-
-    return playlistRes;
+    return PlaylistRes.of(
+      playlist.playlistId,
+      playlist.title,
+      playlist.description ?? '',
+      videos,
+      {
+        authorId: playlist.authorId,
+        visibility: playlist.visibility,
+        videoCount: videos.length,
+        createdAt: playlist.createdAt,
+        updatedAt: playlist.updatedAt,
+      },
+    );
   }
 
   getPlayListByAuthorId(
@@ -335,7 +340,19 @@ export class PlaylistService
       const resList = await Promise.all(
         playlists.map(async (pl) => {
           const videos = await this.loadPlaylistVideos(pl.videoIds, userId);
-          return this.toPlaylistRes(pl, videos);
+          return PlaylistRes.of(
+            pl.playlistId,
+            pl.title,
+            pl.description ?? '',
+            videos,
+            {
+              authorId: pl.authorId,
+              visibility: pl.visibility,
+              videoCount: videos.length,
+              createdAt: pl.createdAt,
+              updatedAt: pl.updatedAt,
+            },
+          );
         }),
       );
 
@@ -350,28 +367,37 @@ export class PlaylistService
     return Promise.all(
       playlists.map(async (pl) => {
         const videos = await this.loadPlaylistVideos(pl.videoIds, userId);
-        return this.toPlaylistRes(pl, videos);
+        return PlaylistRes.of(
+          pl.playlistId,
+          pl.title,
+          pl.description ?? '',
+          videos,
+          {
+            authorId: pl.authorId,
+            visibility: pl.visibility,
+            videoCount: videos.length,
+            createdAt: pl.createdAt,
+            updatedAt: pl.updatedAt,
+          },
+        );
       }),
     );
   }
 
-  private toPlaylistRes(
-    playlist: Playlist,
-    videos?: WatchVideoRes[],
-  ): PlaylistRes {
-    return PlaylistRes.of(
-      playlist.playlistId,
-      playlist.title,
-      playlist.description ?? '',
-      videos,
-      {
-        authorId: playlist.authorId,
-        visibility: playlist.visibility,
-        videoCount: videos ? videos.length : (playlist.videoIds?.length ?? 0),
-        createdAt: playlist.createdAt,
-        updatedAt: playlist.updatedAt,
-      },
-    );
+  private async getOwnedPlaylist(
+    playlistId: string,
+    authorId: string,
+  ): Promise<Playlist> {
+    const playlist = await this.playlistRepo.findOne({
+      where: { playlistId },
+    });
+    if (!playlist) {
+      throw new NotFoundException('Playlist not found');
+    }
+    if (playlist.authorId !== authorId) {
+      throw new ForbiddenException('You are not the owner of this playlist');
+    }
+    return playlist;
   }
 
   private async loadPlaylistVideos(
@@ -403,9 +429,12 @@ export class PlaylistService
 
     return Promise.all(
       visibleVideos.map(async (v) => {
-        const thumbnail = await this.presignPublicThumbnail(
-          v.thumbnail || v.processingMetadata?.thumbnailKey,
-        );
+        const rawThumbnail = v.thumbnail || v.processingMetadata?.thumbnailKey;
+        const thumbnail = this.videoAssetUrlService
+          ? await this.videoAssetUrlService.presignPublicAsset(rawThumbnail, {
+              fallback: rawThumbnail ?? '',
+            })
+          : (rawThumbnail ?? '');
         return WatchVideoRes.of(
           v.videoId,
           v.authorId,
@@ -424,26 +453,5 @@ export class PlaylistService
         );
       }),
     );
-  }
-
-  private async presignPublicThumbnail(
-    keyOrUrl?: string | null,
-  ): Promise<string> {
-    if (!keyOrUrl) {
-      return '';
-    }
-    if (/^https?:\/\//i.test(keyOrUrl) || !this.storage) {
-      return keyOrUrl;
-    }
-    try {
-      const presigned =
-        await this.storage.getPublicPresignedDownloadUrl(keyOrUrl);
-      return presigned.url;
-    } catch (error) {
-      this.logger.warn(
-        `Failed to presign playlist video thumbnail key=${keyOrUrl}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return keyOrUrl;
-    }
   }
 }

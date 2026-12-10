@@ -13,12 +13,10 @@ import { CHANNEL_SEARCH_CONTRACT } from './contracts/channel-search.contract';
 import { ChannelFollower } from './domain/entities/channel-follower.entity';
 import { Channel } from './domain/entities/channel.entity';
 import { ChannelController } from './infra/controllers/channel.controller';
-import {
-  ChannelEventsConsumer,
-  ChannelUserUpdatedConsumer,
-  ChannelVideoDeletedConsumer,
-  ChannelVideoProcessCompletedConsumer,
-} from './infra/listeners/channel-events.consumer';
+import { ChannelEventsConsumer } from './infra/listeners/channel-user-created.consumer';
+import { ChannelUserUpdatedConsumer } from './infra/listeners/channel-user-updated.consumer';
+import { ChannelVideoDeletedConsumer } from './infra/listeners/channel-video-deleted.consumer';
+import { ChannelVideoProcessCompletedConsumer } from './infra/listeners/channel-video-process-completed.consumer';
 import { CHANNEL_MESSAGING_TOPOLOGY } from './infra/messaging/channel-messaging.topology';
 
 @Module({

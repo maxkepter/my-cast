@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { UserRes } from '../../../user/dtos/dto.res';
+import { UserRes } from '../../../user/dtos/res.dto';
 
 export const CurrentUser = createParamDecorator(
   (data: keyof UserRes | undefined, ctx: ExecutionContext) => {

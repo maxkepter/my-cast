@@ -1,11 +1,11 @@
 import {
   ChannelSearchContract,
-  ChannelSearchParams,
-  SearchChannelCandidate,
+  ChannelSearchReq,
+  SearchChannelCandidateRes,
 } from '../channel-search.contract';
 
 export const MOCK_ACTIVE_CHANNELS: Omit<
-  SearchChannelCandidate,
+  SearchChannelCandidateRes,
   'isFollowedByViewer'
 >[] = [
   {
@@ -76,7 +76,7 @@ export const MockChannelSearchContract: ChannelSearchContract = {
     tokens,
     limit,
     viewerId,
-  }: ChannelSearchParams): Promise<SearchChannelCandidate[]> => {
+  }: ChannelSearchReq): Promise<SearchChannelCandidateRes[]> => {
     if (limit <= 0) {
       return [];
     }
@@ -118,11 +118,13 @@ export const MockChannelSearchContract: ChannelSearchContract = {
 
     const hasAuthenticatedViewer = Boolean(viewerId && viewerId !== 'guest');
 
-    return matched.map((channel) => ({
-      ...channel,
-      isFollowedByViewer: hasAuthenticatedViewer
-        ? channel.channelId === 'channel-uuid-1'
-        : false,
-    }));
+    return matched.map((channel) =>
+      Object.assign(new SearchChannelCandidateRes(), {
+        ...channel,
+        isFollowedByViewer: hasAuthenticatedViewer
+          ? channel.channelId === 'channel-uuid-1'
+          : false,
+      }),
+    );
   },
 };

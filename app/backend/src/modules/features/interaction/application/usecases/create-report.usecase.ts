@@ -1,5 +1,5 @@
-import { CreateReportReqDto } from '../../dtos/req.dto';
-import { ReportSubmissionResDto } from '../../dtos/res.dto';
+import { CreateReportReq } from '../../dtos/req.dto';
+import { ReportSubmissionRes } from '../../dtos/res.dto';
 
 export interface CreateReportUseCase {
   /**
@@ -7,11 +7,11 @@ export interface CreateReportUseCase {
    *
    * @param reporterId - ID người báo cáo (null nếu guest báo cáo).
    * @param dto - Nội dung báo cáo.
-   * @returns ReportSubmissionResDto.
+   * @returns ReportSubmissionRes.
    */
   createReport(
     reporterId: string | null,
-    dto: CreateReportReqDto,
+    dto: CreateReportReq,
     reporterIp?: string | null,
-  ): Promise<ReportSubmissionResDto> | ReportSubmissionResDto;
+  ): Promise<ReportSubmissionRes> | ReportSubmissionRes;
 }

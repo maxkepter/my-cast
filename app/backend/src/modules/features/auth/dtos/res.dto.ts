@@ -1,5 +1,5 @@
 import { Role } from '../../user/domain/enums/role.enum';
-import { UserRes } from '../../user/dtos/dto.res';
+import { UserRes } from '../../user/dtos/res.dto';
 
 export class JwtRes {
   sub: string;

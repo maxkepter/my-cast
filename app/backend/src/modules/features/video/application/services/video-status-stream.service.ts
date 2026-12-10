@@ -12,7 +12,7 @@ import {
 } from 'rxjs';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import {
-  VideoStatusEventDto,
+  VideoStatusEventRes,
   VideoStatusSseEventType,
 } from '../../dtos/res.dto';
 
@@ -29,10 +29,10 @@ const HEARTBEAT_INTERVAL_MS = 20_000;
 
 @Injectable()
 export class VideoStatusStreamService implements OnModuleDestroy {
-  private readonly streams = new Map<string, Subject<VideoStatusEventDto>>();
+  private readonly streams = new Map<string, Subject<VideoStatusEventRes>>();
 
-  emitStatus(payload: VideoStatusEventDto): void {
-    const normalized = VideoStatusEventDto.of({
+  emitStatus(payload: VideoStatusEventRes): void {
+    const normalized = VideoStatusEventRes.of({
       videoId: payload.videoId,
       status: payload.status,
       event: payload.event ?? this.mapStatusToEventType(payload.status),
@@ -59,7 +59,7 @@ export class VideoStatusStreamService implements OnModuleDestroy {
     videoId: string,
     initialSnapshot: VideoStatusSnapshot,
   ): Observable<MessageEvent> {
-    const initialEvent = VideoStatusEventDto.of({
+    const initialEvent = VideoStatusEventRes.of({
       videoId,
       status: initialSnapshot.status,
       event: this.mapStatusToEventType(initialSnapshot.status),
@@ -113,10 +113,10 @@ export class VideoStatusStreamService implements OnModuleDestroy {
     this.streams.clear();
   }
 
-  private getOrCreateSubject(videoId: string): Subject<VideoStatusEventDto> {
+  private getOrCreateSubject(videoId: string): Subject<VideoStatusEventRes> {
     let subject = this.streams.get(videoId);
     if (!subject) {
-      subject = new Subject<VideoStatusEventDto>();
+      subject = new Subject<VideoStatusEventRes>();
       this.streams.set(videoId, subject);
     }
     return subject;
@@ -151,7 +151,7 @@ export class VideoStatusStreamService implements OnModuleDestroy {
     }
   }
 
-  private toMessageEvent(dto: VideoStatusEventDto): MessageEvent {
+  private toMessageEvent(dto: VideoStatusEventRes): MessageEvent {
     return {
       type: dto.event ?? this.mapStatusToEventType(dto.status),
       data: dto,

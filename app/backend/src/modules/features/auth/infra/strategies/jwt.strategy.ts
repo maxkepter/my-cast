@@ -4,7 +4,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UserService } from '../../../user/application/services/user.service';
 import { JwtRes } from '../../dtos/res.dto';
-import { UserRes } from '../../../user/dtos/dto.res';
+import { UserRes } from '../../../user/dtos/res.dto';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {

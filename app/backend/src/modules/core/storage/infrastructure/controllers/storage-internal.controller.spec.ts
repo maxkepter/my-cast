@@ -13,7 +13,7 @@ import {
   BatchConfirmUploadReq,
   BatchPresignUploadReq,
   DeleteFolderSubPrefixesReq,
-} from '../../dtos/internal-storage.dto';
+} from '../../dtos/req.dto';
 import { StorageExceptionInterceptor } from '../interceptors/storage-exception.interceptor';
 import { StorageInternalController } from './storage-internal.controller';
 

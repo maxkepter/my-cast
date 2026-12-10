@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChannelController } from './channel.controller';
 import { ChannelService } from '../../application/services/channel.service';
 import {
-  ChannelDetailResDto,
-  ChannelStatsResDto,
-  FollowStatusResDto,
-  SubscribedChannelResDto,
+  ChannelDetailRes,
+  ChannelStatsRes,
+  FollowStatusRes,
+  SubscribedChannelRes,
 } from '../../dtos/res.dto';
 
 describe('ChannelController', () => {
@@ -22,7 +22,7 @@ describe('ChannelController', () => {
   const userId = '11111111-1111-4111-8111-111111111111';
   const channelId = '22222222-2222-4222-8222-222222222222';
 
-  const mockDetail = ChannelDetailResDto.of({
+  const mockDetail = Object.assign(new ChannelDetailRes(), {
     channelId,
     ownerId: userId,
     name: 'Test Channel',
@@ -30,7 +30,7 @@ describe('ChannelController', () => {
     bio: 'Bio',
     avatarUrl: '',
     bannerUrl: '',
-    stats: ChannelStatsResDto.of(5, 2, 100),
+    stats: ChannelStatsRes.of(5, 2, 100),
     isFollowedByViewer: false,
   });
 
@@ -59,7 +59,7 @@ describe('ChannelController', () => {
 
   it('getSubscriptions delegates to channelService.getSubscriptions', async () => {
     const subs = [
-      SubscribedChannelResDto.of({
+      SubscribedChannelRes.of({
         channelId,
         ownerId: userId,
         name: 'Test Channel',
@@ -106,8 +106,8 @@ describe('ChannelController', () => {
   });
 
   it('followChannel and unfollowChannel delegate to service', async () => {
-    const followRes = FollowStatusResDto.of(channelId, true, 6);
-    const unfollowRes = FollowStatusResDto.of(channelId, false, 5);
+    const followRes = FollowStatusRes.of(channelId, true, 6);
+    const unfollowRes = FollowStatusRes.of(channelId, false, 5);
     channelService.followCreator.mockResolvedValue(followRes);
     channelService.unfollowCreator.mockResolvedValue(unfollowRes);
 

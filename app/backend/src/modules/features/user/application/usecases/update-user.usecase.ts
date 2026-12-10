@@ -1,4 +1,4 @@
-import { UserRes } from '../../dtos/dto.res';
+import { UserRes } from '../../dtos/res.dto';
 import { UserUpdateReq } from '../../dtos/req.dto';
 import { Role } from '../../domain/enums/role.enum';
 

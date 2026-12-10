@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  Injectable,
   ConflictException,
   ForbiddenException,
   Inject,
-  Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -30,6 +31,7 @@ import {
 } from '../../dtos/res.dto';
 import { CompleteVideoUploadUseCase } from '../usecases/complete-video-upload.usecase';
 import { UploadVideoUseCase } from '../usecases/upload-video.usecase';
+import { VideoAssetUrlService } from './video-asset-url.service';
 import {
   VideoStatusSnapshot,
   VideoStatusStreamService,
@@ -41,6 +43,8 @@ const PRESIGNED_UPLOAD_EXPIRES_IN = 3600;
 export class VideoUploadService
   implements UploadVideoUseCase, CompleteVideoUploadUseCase
 {
+  private readonly assetUrlService: VideoAssetUrlService;
+
   constructor(
     @InjectRepository(Video)
     private readonly videoRepo: Repository<Video>,
@@ -51,7 +55,12 @@ export class VideoUploadService
     private readonly dataSource: DataSource,
     private readonly videoUploadPolicy: VideoUploadPolicy,
     private readonly videoStatusStreamService: VideoStatusStreamService,
-  ) {}
+    @Optional()
+    videoAssetUrlService?: VideoAssetUrlService,
+  ) {
+    this.assetUrlService =
+      videoAssetUrlService ?? new VideoAssetUrlService(this.storageContract);
+  }
 
   async initiateUpload(
     authorId: string,
@@ -157,7 +166,10 @@ export class VideoUploadService
     }
 
     const videoKeys = VideoStorageKeys.for(video.videoId);
-    const storageKey = this.extractStorageFolder(video, videoKeys);
+    const storageKey = this.assetUrlService.extractStorageFolder(
+      video,
+      videoKeys,
+    );
 
     if (video.videoStatus === VideoStatus.FAILED) {
       throw new ConflictException(
@@ -267,18 +279,5 @@ export class VideoUploadService
       reason: video.failureReason ?? null,
       updatedAt: video.updatedAt?.toISOString?.() ?? new Date().toISOString(),
     };
-  }
-
-  private extractStorageFolder(
-    video: Video,
-    videoKeys: VideoStorageKeys,
-  ): string {
-    if (!video.videoFile) {
-      return videoKeys.storagePrefix;
-    }
-    const lastSlash = video.videoFile.lastIndexOf('/');
-    return lastSlash > 0
-      ? video.videoFile.slice(0, lastSlash)
-      : videoKeys.storagePrefix;
   }
 }
