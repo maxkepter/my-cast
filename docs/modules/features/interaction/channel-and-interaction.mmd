@@ -1,0 +1,79 @@
+sequenceDiagram
+    autonumber
+    actor User as User / Viewer
+    participant Frontend as Frontend
+    participant ChannelCtrl as ChannelController
+    participant ChannelSvc as ChannelService
+    participant ChannelEvents as ChannelEventsHandler
+    participant UserSvc as UserService
+    participant UserEvents as UserEventsHandler
+    participant VideoIntCtrl as VideoInteractionController
+    participant VideoIntSvc as VideoInteractionService
+    participant CommentCtrl as CommentController
+    participant CommentSvc as CommentService
+    box rgb(33, 66, 99) "Persistence & Event Bus"
+        participant EventBus as EventEmitter2 / Outbox
+        participant Postgres as PostgreSQL
+    end
+
+    Note over User,Postgres: 1. Channel Customization & Bidirectional User <-> Channel Avatar Sync
+    User->>Frontend: Update channel profile / avatar
+    Frontend->>+ChannelCtrl: PATCH /api/channels/:channelId (JwtGuard)
+    ChannelCtrl->>+ChannelSvc: updateChannel(channelId, userId, UpdateChannelReqDto)
+    ChannelSvc->>Postgres: Save Channel (name, handle, bio, avatarUrl, bannerUrl, socialLinks)
+    opt avatarUrl changed
+        ChannelSvc-)EventBus: Emit channel.avatar.updated (ChannelAvatarUpdatedEvent)
+        EventBus-)UserEvents: @OnEvent('channel.avatar.updated') handleChannelAvatarUpdated
+        UserEvents->>UserSvc: syncAvatarFromChannel(ownerId, avatarUrl)
+        UserSvc->>Postgres: Update users.avatar
+    end
+    ChannelSvc-->>-ChannelCtrl: ChannelDetailResDto
+    ChannelCtrl-->>-Frontend: 200 OK
+
+    opt User profile updated or new user created
+        UserSvc-)EventBus: UserCreatedEvent / UserUpdatedEvent
+        EventBus-)ChannelEvents: @OnEvent('user.created' / 'user.updated')
+        ChannelEvents->>ChannelSvc: createDefaultChannelForUser(...) / syncAvatarFromUser(userId, avatar)
+        ChannelSvc->>Postgres: Insert or update channels.avatarUrl
+    end
+
+    Note over User,Postgres: 2. Channel Subscription (Follow / Unfollow)
+    User->>Frontend: Click Subscribe / Unsubscribe
+    alt Follow
+        Frontend->>+ChannelCtrl: POST /api/channels/:channelId/follow (JwtGuard)
+        ChannelCtrl->>+ChannelSvc: followCreator(channelId, userId)
+        ChannelSvc->>Postgres: Insert ChannelFollower & increment channels.followersCount
+        ChannelSvc-)EventBus: Publish CreatorFollowedEvent
+        ChannelSvc-->>-ChannelCtrl: FollowStatusResDto (isFollowing: true)
+        ChannelCtrl-->>-Frontend: 200 OK
+    else Unfollow
+        Frontend->>+ChannelCtrl: DELETE /api/channels/:channelId/follow (JwtGuard)
+        ChannelCtrl->>+ChannelSvc: unfollowCreator(channelId, userId)
+        ChannelSvc->>Postgres: Delete ChannelFollower & decrement channels.followersCount
+        ChannelSvc-)EventBus: Publish CreatorUnfollowedEvent
+        ChannelSvc-->>-ChannelCtrl: FollowStatusResDto (isFollowing: false)
+        ChannelCtrl-->>-Frontend: 200 OK
+    end
+
+    Note over User,Postgres: 3. Video Like / Share & Nested Comments
+    User->>Frontend: Like / Share video
+    Frontend->>+VideoIntCtrl: POST /api/videos/:videoId/like (or /share)
+    VideoIntCtrl->>+VideoIntSvc: toggleLike(userId, req) / shareVideo(req, userId)
+    VideoIntSvc->>Postgres: Upsert/delete VideoReaction (or VideoShare) & update counts
+    VideoIntSvc-)EventBus: Publish VideoLikedEvent / VideoUnlikedEvent / VideoSharedEvent
+    VideoIntSvc-->>-VideoIntCtrl: VideoLikeResDto / ShareVideoResDto
+    VideoIntCtrl-->>-Frontend: 200 OK
+
+    User->>Frontend: Post comment or reply (parentId)
+    Frontend->>+CommentCtrl: POST /api/comments (JwtGuard, CreateCommentReqDto)
+    CommentCtrl->>+CommentSvc: createComment(userId, dto)
+    CommentSvc->>Postgres: Save Comment (parentId optional for nested replies)
+    CommentSvc-)EventBus: Publish CommentCreatedEvent
+    CommentSvc-->>-CommentCtrl: CommentItemResDto
+    CommentCtrl-->>-Frontend: 201 Created
+
+    Frontend->>+CommentCtrl: GET /api/comments/video/:videoId?parentId=...
+    CommentCtrl->>+CommentSvc: viewComments(videoId, parentId, page, limit)
+    CommentSvc->>Postgres: Query root comments or nested replies
+    CommentSvc-->>-CommentCtrl: CommentItemResDto[]
+    CommentCtrl-->>-Frontend: 200 OK

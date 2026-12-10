@@ -1,0 +1,69 @@
+sequenceDiagram
+    autonumber
+    actor Outbox as Backend OutboxProcessorService
+
+    box rgb(33, 66, 99) "RabbitMQ Broker (VIDEO_PROCESS_TOPOLOGY)"
+        participant EventsEx as Exchange: video.events (topic, durable)
+        participant MainQ as Queue: video.transcode.queue (durable)
+        participant Retry2m as video.transcode.retry.2m (TTL 120s)
+        participant Retry5m as video.transcode.retry.5m (TTL 300s)
+        participant Retry10m as video.transcode.retry.10m (TTL 600s)
+        participant Retry30m as video.transcode.retry.30m (TTL 1800s)
+        participant Dlx as Exchange: video.transcode.dlx (direct)
+        participant Dlq as Queue: video.transcode.dlq (durable)
+    end
+
+    box rgb(40, 75, 55) "Consumers"
+        participant Worker as VideoUploadConsumer (video-transcoder)
+        participant DlqConsumer as VideoTranscodeDlqConsumer (backend)
+        participant FailedHandler as VideoProcessFailedHandler (backend)
+    end
+
+    Outbox-)EventsEx: Publish VideoUploadedEvent (routingKey: video.upload)
+    EventsEx-)MainQ: Route to video.transcode.queue
+
+    MainQ-)Worker: Deliver message (prefetch=1)
+    Worker->>Worker: Validate DTO & inbox.claimWithLease(ttl=120s, maxRetries=7)
+
+    alt Invalid DTO / malformed payload
+        Worker-)MainQ: Nack(requeue=false) -> dead-letter via x-dead-letter-exchange
+        MainQ-)Dlx: Route to video.transcode.dlx (routingKey: video.transcode.dlq)
+        Dlx-)Dlq: Enqueue poison message
+    else claim.status === 'BUSY_ACTIVE_LEASE'
+        Worker-)Retry2m: Publish to video.transcode.retry.2m (without incrementing retryCount)
+        Worker-)MainQ: ACK original delivery
+    else claim.status === 'CLAIMED_NEW' or 'CLAIMED_RETRY'
+        Worker->>Worker: VideoProcessService.processAttempt()
+
+        alt Transient error (5xx / network / STALL_TIMEOUT) & retryCount < 7
+            Worker->>Worker: markFailedReleaseLease(eventId, consumer, attemptId, err)
+            Note over Worker,Retry30m: Tiered backoff by retryCount:<br/>0-1 -> 2m | 2-3 -> 5m | 4-5 -> 10m | 6+ -> 30m
+            alt retryCount <= 1
+                Worker-)Retry2m: Publish VideoUploadedEvent (TTL 2m)
+            else retryCount <= 3
+                Worker-)Retry5m: Publish VideoUploadedEvent (TTL 5m)
+            else retryCount <= 5
+                Worker-)Retry10m: Publish VideoUploadedEvent (TTL 10m)
+            else retryCount >= 6
+                Worker-)Retry30m: Publish VideoUploadedEvent (TTL 30m)
+            end
+            Worker-)MainQ: ACK old delivery
+            Note over Retry2m,MainQ: On TTL expiration, DLX routes back to video.events (key: video.upload) -> video.transcode.queue
+            Retry2m-)EventsEx: Dead-letter on TTL expiry
+            EventsEx-)MainQ: Redeliver for next attempt
+        else Exhausted (retryCount >= 7) or HARD_MAX_DURATION_EXCEEDED
+            Worker->>Worker: markExhausted() -> publishToDlq() with x-failed-stage & x-last-error
+            Worker-)Dlx: Publish to video.transcode.dlx (routingKey: video.transcode.dlq)
+            Dlx-)Dlq: Enqueue to video.transcode.dlq
+            Worker-)MainQ: ACK
+        end
+    else Consumer crash / channel closed / consumer-timeout (12h)
+        MainQ-)Dlx: Broker dead-letters unacked message
+        Dlx-)Dlq: Enqueue to video.transcode.dlq
+    end
+
+    Dlq-)DlqConsumer: Consume video.transcode.dlq
+    DlqConsumer->>DlqConsumer: inboxService.executeOnce(transport: RABBITMQ)
+    DlqConsumer->>+FailedHandler: handle(VideoProcessFailedEvent with stage=DLQ)
+    FailedHandler->>FailedHandler: Set Video FAILED + DeleteStorageEvent(folderKey) + SSE
+    FailedHandler-->>-DlqConsumer: Done -> ACK

@@ -1,0 +1,81 @@
+sequenceDiagram
+    autonumber
+    actor Worker as VideoUploadConsumer / VideoProcessService
+
+    box rgb(33, 66, 99) "Messaging Module - InboxService"
+        participant InboxService as InboxService
+        participant InboxRepo as TypeOrmInboxRepository
+        participant OutboxService as OutboxService
+    end
+
+    box rgb(70, 50, 85) "Persistence (PostgreSQL)"
+        participant InboxDB as inbox_messages (attemptId, lockedUntil)
+        participant OutboxDB as outbox_messages
+    end
+
+    Worker->>+InboxService: claimWithLease(req, { leaseTtlSeconds: 120, maxRetries: 7 })
+    InboxService->>+InboxRepo: claimWithLease(req, options)
+    InboxRepo->>InboxRepo: Generate attemptId = randomUUID()
+    InboxRepo->>+InboxDB: INSERT INTO inbox_messages (..., status='PENDING', attemptId, lockedUntil=now()+120s, retryCount=0)<br/>ON CONFLICT DO NOTHING RETURNING *
+    PostgresDB-->>-InboxRepo: inserted.raw[0] | undefined
+    InboxDB-->>-InboxRepo: inserted.raw[0] | undefined
+
+    alt inserted (first claim)
+        InboxRepo-->>InboxService: { status: 'CLAIMED_NEW', attemptId, retryCount: 0, lockedUntil }
+    else row exists
+        InboxRepo->>+InboxDB: SELECT * FROM inbox_messages WHERE eventId=:eventId AND consumer=:consumer
+        InboxDB-->>-InboxRepo: row
+        alt row.status === 'PROCESSED'
+            InboxRepo-->>InboxService: { status: 'PROCESSED', retryCount }
+        else row.retryCount < maxRetries
+            InboxRepo->>+InboxDB: UPDATE inbox_messages SET status='PENDING', attemptId=:newId,<br/>lockedUntil=now()+120s, retryCount=retryCount+1<br/>WHERE eventId=:eventId AND consumer=:consumer AND retryCount < :max<br/>AND (status='FAILED' OR (status='PENDING' AND (lockedUntil IS NULL OR lockedUntil <= now())))<br/>RETURNING *
+            InboxDB-->>-InboxRepo: reclaimed.raw[0] | undefined
+            alt reclaimed
+                InboxRepo-->>InboxService: { status: 'CLAIMED_RETRY', attemptId: newId, retryCount, lockedUntil }
+            else active lease held by another worker or exhausted
+                InboxRepo-->>InboxService: { status: 'BUSY_ACTIVE_LEASE' | 'EXHAUSTED' }
+            end
+        else row.retryCount >= maxRetries
+            InboxRepo->>InboxDB: Conditional UPDATE status='FAILED', lastError='maximum retries exceeded',<br/>lockedUntil=NULL, attemptId=NULL (only if not PROCESSED & not active lease)
+            InboxRepo-->>InboxService: { status: 'EXHAUSTED' | 'BUSY_ACTIVE_LEASE' | 'PROCESSED' }
+        end
+    end
+    deactivate InboxRepo
+    InboxService-->>-Worker: InboxLeaseClaimResult
+
+    Note over Worker,InboxDB: During long-running execution (JobWatcher condition slot + control-plane checkpoints)
+    loop Progress-gated Lease Renewal (when hasProgressSinceLastCheck == true)
+        Worker->>+InboxService: renewLease(eventId, consumer, attemptId, 120)
+        InboxService->>+InboxDB: UPDATE inbox_messages SET lockedUntil = now() + 120s<br/>WHERE eventId=:id AND consumer=:c AND attemptId=:attemptId AND status='PENDING' AND lockedUntil > now()
+        InboxDB-->>-InboxService: affected (1 | 0)
+        InboxService-->>-Worker: boolean (false => LEASE_LOST -> cancelExternally & AbortSignal)
+    end
+
+    opt Checkpoint before deleteSubPrefixes / batchPresignUpload / batchConfirmUpload
+        Worker->>+InboxService: verifyAttempt(eventId, consumer, attemptId)
+        InboxService->>+InboxDB: SELECT 1 WHERE eventId=:id AND consumer=:c AND attemptId=:attemptId AND status='PENDING' AND lockedUntil > now()
+        InboxDB-->>-InboxService: exists (boolean)
+        InboxService-->>-Worker: boolean (false => throw InboxLeaseLostException)
+    end
+
+    alt Execution succeeds (or permanent 4xx failure)
+        Worker->>+InboxService: completeWithOutbox({ eventId, consumer, attemptId, events })<br/>or failTerminalWithOutbox(...)
+        Note over InboxService,OutboxDB: Single atomic DataSource.transaction()
+        InboxService->>+InboxDB: UPDATE inbox_messages SET status='PROCESSED'|'FAILED', lockedUntil=NULL<br/>WHERE eventId=:id AND consumer=:c AND attemptId=:attemptId AND status='PENDING' AND lockedUntil > now()
+        InboxDB-->>-InboxService: result.affected
+
+        alt result.affected !== 1 (Zombie worker detected!)
+            InboxService-->>Worker: Rollback TX -> return false (InboxLeaseLostException swallowed)
+        else result.affected === 1
+            InboxService->>+OutboxService: publishMany(events, manager)
+            OutboxService->>OutboxDB: INSERT outbox_messages (within same TX)
+            OutboxService-->>-InboxService: saved
+            InboxService-->>-Worker: true (Commit TX)
+        end
+    else Transient failure & retryCount < 7
+        Worker->>+InboxService: markFailedReleaseLease(eventId, consumer, attemptId, error)
+        Note over InboxService,InboxDB: Matches attemptId & status='PENDING' (omits lockedUntil > now() so stalled 180s jobs can release)
+        InboxService->>+InboxDB: UPDATE inbox_messages SET status='FAILED', lastError=:err, lockedUntil=NULL, attemptId=NULL<br/>WHERE eventId=:id AND consumer=:c AND attemptId=:attemptId AND status='PENDING'
+        InboxDB-->>-InboxService: affected === 1
+        InboxService-->>-Worker: boolean
+    end

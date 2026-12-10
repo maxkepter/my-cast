@@ -52,8 +52,8 @@ sequenceDiagram
         InboxEntity-->>-InboxRepo: record (InboxRes)
         InboxRepo-->>InboxService: { status: 'CLAIMED', record, claimToken: entity.retryCount }
     else !entity (row already exists for eventId + consumer)
-        Note over InboxRepo,PostgresDB: 4. Step 2 - Atomic conditional re-claim (FAILED or stale PENDING)
-        InboxRepo->>+PostgresDB: UPDATE inbox_messages SET<br/>status = 'PENDING',<br/>retryCount = CASE WHEN status='PENDING' THEN retryCount+1 ELSE retryCount END,<br/>lastError = NULL, updatedAt = now()<br/>WHERE eventId = :eventId AND consumer = :consumer<br/>AND retryCount < :maxRetries<br/>AND (status = 'FAILED' OR (status = 'PENDING' AND updatedAt <= now() - :stalePendingSeconds))<br/>RETURNING *
+        Note over InboxRepo,PostgresDB: 4. Step 2 - Atomic conditional re-claim (FAILED or stale non-leased PENDING)
+        InboxRepo->>+PostgresDB: UPDATE inbox_messages SET<br/>status = 'PENDING',<br/>retryCount = CASE WHEN status='PENDING' THEN retryCount+1 ELSE retryCount END,<br/>lastError = NULL, updatedAt = now()<br/>WHERE eventId = :eventId AND consumer = :consumer<br/>AND retryCount < :maxRetries<br/>AND (status = 'FAILED' OR (status = 'PENDING' AND lockedUntil IS NULL AND updatedAt <= now() - :stalePendingSeconds))<br/>RETURNING *
         PostgresDB-->>-InboxRepo: result.raw[0] (entity | undefined)
 
         alt entity exists (re-claim succeeded)
@@ -83,3 +83,21 @@ sequenceDiagram
     deactivate InboxRepo
 
     InboxService-->>-Caller: Promise<InboxClaimResult>
+
+    opt executeOnce() wrapping handler execution
+        Caller->>InboxService: executeOnce(req, data, handler, tx?)
+        alt claim.status === 'CLAIMED'
+            InboxService->>Caller: handler.handle(data)
+            alt handler succeeds
+                InboxService->>PostgresDB: markAsProcessed(id, claimToken, tx)<br/>WHERE id = :id AND status = 'PENDING' AND retryCount = :claimToken
+                opt affected !== 1
+                    InboxService-->>Caller: throw InboxOwnershipLostException
+                end
+            else handler throws error
+                InboxService->>PostgresDB: markAsFailed(id, claimToken, error, tx)<br/>SET status = 'FAILED', retryCount = retryCount + 1<br/>WHERE id = :id AND status = 'PENDING' AND retryCount = :claimToken
+                opt affected !== 1
+                    InboxService-->>Caller: throw InboxOwnershipLostException
+                end
+            end
+        end
+    end

@@ -1,0 +1,74 @@
+sequenceDiagram
+    autonumber
+    actor Caller as VideoProcessService
+
+    box rgb(40, 75, 55) "JobWatcher Module (Zero Domain Coupling)"
+        participant Factory as JobWatcherFactoryService
+        participant Root as RootJobWatcherSession (Master Tick <= 1000ms)
+        participant Cond as ConditionSlot (Lease Renewal)
+        participant Child as ChildJobWatcherSession (Shared Tick)
+    end
+
+    box rgb(33, 66, 99) "External / Downstream"
+        participant Inbox as InboxService (renewLease)
+        participant Worker as FFmpeg / HttpCloudStorageService
+    end
+
+    Caller->>+Factory: createSession({ conditions: [renewLeaseSlot], externalSignals })
+    Factory->>+Root: new RootJobWatcherSession() & start()
+    Factory-->>-Caller: JobWatcherSession (Stage = SURVEY, Settlement = OPEN)
+
+    Note over Root,Cond: Stage 1: SURVEY (default budget 300s, stall 60s)
+    Caller->>Worker: deleteFolderSubPrefixes + download + ffprobe (hooks: { signal, onProgress })
+    Worker->>Root: reportProgress('download') -> O(1) monotonic timestamp update
+
+    loop Master Tick (reconcileTickInterval <= 1000ms)
+        Root->>Root: Check hardMaxDuration (11h), stage budget & stallTimeout
+        opt Condition intervalMs elapsed
+            Root->>+Cond: tick(context: { elapsedMs, isPaused, hasProgressSinceLastCheck })
+            alt hasProgressSinceLastCheck == true
+                Cond->>+Inbox: renewLease(eventId, consumer, attemptId, 120)
+                Inbox-->>-Cond: true (or false => { ok: false, code: 'LEASE_LOST' })
+            else No new progress since last check
+                Cond-->>Root: Skip DB renewLease (progress-gated)
+            end
+            deactivate Cond
+        end
+    end
+
+    Note over Caller,Root: Transition to Stage 2 after ffprobe determines duration & renditions
+    Caller->>Root: enterExecutionStage({ executionBudgetMs, stallTimeoutMs: 180_000 })
+    Root->>Root: Stage = EXECUTION (clamped by hardMaxDurationMs = 11h)
+
+    opt Parallel sub-task with ChildJobWatcher
+        Caller->>+Root: runChild({ id, stallTimeoutMs, budgetMs, isolateFailure }, fn)
+        Root->>+Child: new ChildJobWatcherSession (shares Root Master Tick, no new timer)
+        Child->>Worker: Execute sub-task with childHooks { signal, onProgress }
+        Worker->>Child: child.reportProgress() -> propagates up to Root.reportProgress()
+
+        alt Child succeeds
+            Child-->>Root: child.complete() -> detach from activeChildren
+        else Child stalls / exceeds budget
+            alt isolateFailure == true (Bulkhead)
+                Child->>Child: Abort only child.signal (CHILD_STALL_TIMEOUT / CHILD_BUDGET_EXCEEDED)
+                Child-->>Root: Detach child; Root & siblings continue
+            else isolateFailure == false (Default)
+                Child->>Root: Propagate failure -> Root triggers 5-step atomic abort
+            end
+        end
+        deactivate Child
+    end
+
+    opt Upload pool all workers sleeping on backoff
+        Worker->>Root: pause({ autoResumeMs }) -> pauses stall timer only (budgets & conditions keep running)
+        Worker->>Root: resume() -> resumes stall timer
+    end
+
+    alt Normal completion
+        Caller->>Root: complete()
+        Root->>Root: settlement = COMPLETED -> clear Master Tick, conditions, external listeners (no AbortSignal)
+    else Abort triggered (STALL / BUDGET / CONDITION_FAILED / CONDITION_TIMEOUT / EXTERNAL_ABORT)
+        Root->>Root: 5-step synchronous settleAborted():<br/>1. Lock settlement = ABORTED<br/>2. Object.freeze(JobAbortInfo)<br/>3. Clear timers & external listeners<br/>4. Cascade PARENT_ABORTED to activeChildren<br/>5. abortController.abort(abortInfo)
+        Root--)Worker: AbortSignal fires (kill FFmpeg SIGKILL, cancel HTTP/PUT requests)
+    end
+    deactivate Root

@@ -1,42 +1,52 @@
 ---
-title: My Cast - DDD Context Map
+title: MyCast - DDD Context Map
 ---
 
 flowchart LR
     subgraph core[Core Domain]
-        video((Video Content Context))
-        discovery((Discovery Context))
-        interaction((Interaction Context))
+        video(("Video & Playlist Context"))
+        channel(("Channel Context"))
+        interaction(("Interaction Context"))
+        recommendation(("Recommendation Context"))
+        search(("Search Context"))
+        transcoder(("VideoTranscoder Service"))
     end
-
-    
 
     subgraph supporting[Supporting Domains]
-        account((Account Context))
-        moderation((Moderation Context))
+        auth(("Auth Context"))
+        user(("User Context"))
     end
 
-    subgraph generic[Generic Domains]
-        notification((Notification Context))
+    subgraph infrastructure[Core Infrastructure & Shared Kernel]
+        storage(("Storage Context (Multi-Node Pool)"))
+        messaging(("Messaging Context (Outbox / Inbox)"))
+        internalcom(("InternalCom Context (HMAC HTTP)"))
+        identity(("Google OAuth 2.0 Provider"))
     end
 
-    subgraph infrastructure[Infrastructure Domain]
-        media((Video Storage Service))
-        identity((External Identity Provider))
-    end
+    auth -->|Customer Supplier: UserCreatedEvent| user
+    user -->|Published Language: UserCreated / UserUpdated| channel
+    channel -->|Published Language: channel.avatar.updated| user
+    channel -->|Open Host Service: ChannelQueryContract| video
+    user -->|Open Host Service: UserQueryContract| interaction
 
-    account -->|Customer Supplier: identity data| video
-    account -->|Customer Supplier: user profile| interaction
-    video -->|Published Language: video metadata| discovery
-    interaction -->|Published Language: engagement events| discovery
-    video -->|Open Host Service: moderation request| moderation
-    moderation -->|Customer Supplier: moderation decision| video
-    interaction -->|Open Host Service: notification request| notification
-    video -->|Open Host Service: media storage| media
-    account -->|Anti-Corruption Layer| identity
+    video -->|RabbitMQ: video.upload| transcoder
+    transcoder -->|Redis Streams: video.process.completed / failed| video
+    transcoder -->|Open Host Service: Internal HTTP + Presign| internalcom
+    internalcom -->|HMAC-SHA256 Auth| storage
+
+    video -->|Open Host Service: StorageContract| storage
+    video -->|Published Language: VideoQueryContract / Events| recommendation
+    video -->|Published Language: VideoSearchContract| search
+    channel -->|Published Language: ChannelSearchContract| search
+    interaction -->|Published Language: Comment / Report Events| video
+
+    video -->|Transactional Outbox / Inbox| messaging
+    transcoder -->|Lease-Fenced Inbox / Outbox| messaging
+    auth -->|Anti-Corruption Layer: OAuth2Client| identity
 
     classDef context fill:#e8f1ff,stroke:#2563eb,stroke-width:2px,color:#172554;
     classDef external fill:#fff7ed,stroke:#ea580c,stroke-width:2px,color:#431407;
 
-    class account,video,interaction,discovery,moderation,notification context;
-    class media,identity external;
+    class auth,user,channel,video,interaction,recommendation,search,transcoder context;
+    class storage,messaging,internalcom,identity external;

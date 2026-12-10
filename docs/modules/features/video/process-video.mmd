@@ -1,87 +1,90 @@
 sequenceDiagram
-    actor Creator as Creator
-    participant Frontend as Frontend
-    participant Backend as Backend (VideoModule / SSE)
+    autonumber
     box rgb(33, 66, 99) "Messaging & Persistence"
-        participant RabbitMQ as RabbitMQ (video.events)
-        participant PostgresDB as PostgreSQL (inbox & outbox)
+        participant RabbitMQ as RabbitMQ (video.transcode.queue / retry / dlq)
+        participant Postgres as PostgreSQL (inbox_messages / outbox_messages)
+        participant RedisStream as Redis Streams (video.process.completed / failed)
     end
     box rgb(40, 75, 55) "Video Transcoder Service"
-        participant VideoProcess as Video Process Module
-        participant MessagingModule as Messaging Module (Inbox/Outbox)
-        participant VideoTranscode as Video Transcode Module (FFmpeg)
-        participant Storage as Storage Module (Local & S3)
+        participant Consumer as VideoUploadConsumer
+        participant Inbox as InboxService (INBOX_SERVICE)
+        participant ProcessSvc as VideoProcessService
+        participant Watcher as RootJobWatcherSession
+        participant Transcode as VideoTranscodeContract (FFmpeg)
+        participant Storage as StorageContract & LocalStorageService
     end
 
-    Note over Frontend,Backend: After PUT video to S3 returns 200 OK (from upload-video.mmd)
-    Frontend->>+Backend: GET /videos/:videoId/events (SSE)
-    Backend-->>Frontend: event: status (current snapshot: PROCESSING / READY / FAILED)
-    Frontend-->>Creator: Show loading state
+    RabbitMQ-)Consumer: Deliver video.upload (VideoUploadedMessageDto)
+    Consumer->>Consumer: plainToInstance + validate(dto)
+    Consumer->>+Inbox: claimWithLease(req, { leaseTtlSeconds: 120, maxRetries: 7 })
+    Inbox->>Postgres: Atomic claim / lease acquire (attemptId, lockedUntil)
+    Postgres-->>-Inbox: claim result
 
-    RabbitMQ-)VideoProcess: Consume video.upload (videoId, videoKey, hasThumbnail)
-    VideoProcess->>+MessagingModule: inboxService.executeOnce(req, event, handler)
-    MessagingModule->>+PostgresDB: tryInsert(inbox_messages: eventId, consumer)
+    alt claim.status == PROCESSED
+        Consumer-)RabbitMQ: ACK (skip duplicate)
+    else claim.status == BUSY_ACTIVE_LEASE
+        Consumer-)RabbitMQ: Publish to video.transcode.retry.2m & ACK
+    else claim.status == EXHAUSTED
+        Consumer->>Inbox: markExhausted(eventId, consumer, reason)
+        Consumer-)RabbitMQ: Publish to video.transcode.dlx / video.transcode.dlq & ACK
+    else claim.status == CLAIMED or CLAIMED_RETRY
+        Consumer->>+ProcessSvc: processAttempt(event, { eventId, attemptId, isRetry, retryCount })
+        ProcessSvc->>+Watcher: jobWatcherFactory.createSession(surveyBudgetMs: 300s, stallTimeoutMs: 180s)
+        Note over Watcher: Registers AMQP disconnect listener & progress-gated inbox-lease-renew (30s)
+        Note over Watcher: Supports ChildJobWatcherSession with isolateFailure for non-critical child tasks
 
-    alt Duplicate message (inserted = false)
-        PostgresDB-->>MessagingModule: false
-        MessagingModule-->>VideoProcess: false
-        VideoProcess-)RabbitMQ: ACK (skip)
-    else New message (inserted = true)
-        PostgresDB-->>-MessagingModule: true
-
-        Note over VideoProcess,Storage: Execute handler inside try / catch / finally
-        VideoProcess->>+Storage: createTempDir("job-") & download source video from S3
-        Storage-->>-VideoProcess: localInputPath
-
-        VideoProcess->>+VideoTranscode: probe(localInputPath)
-        alt Invalid video (INVALID_MEDIA / PROBE_FAILED)
-            VideoTranscode-->>VideoProcess: throw VideoTranscodeException
-        else Valid video
-            VideoTranscode-->>-VideoProcess: VideoMetadata (width, height, duration...)
-            VideoProcess->>VideoProcess: Filter HLS renditions <= metadata.height
-
-            VideoProcess->>+VideoTranscode: transcodeHls(localInputPath, hlsDir, renditions)
-            VideoTranscode-->>-VideoProcess: master.m3u8 + variants + .ts segments
-
-            opt hasThumbnail == false
-                VideoProcess->>+VideoTranscode: generateThumbnail(localInputPath, thumbPath)
-                VideoTranscode-->>-VideoProcess: thumbPath
-            end
-
-            VideoProcess->>+VideoTranscode: generateStoryboard(localInputPath, storyboardDir)
-            VideoTranscode-->>-VideoProcess: vttPath + spritePaths
-
-            VideoProcess->>+VideoTranscode: generatePreview(localInputPath, previewPath)
-            VideoTranscode-->>-VideoProcess: previewPath
-
-            VideoProcess->>+Storage: Upload segments, playlists, assets & master.m3u8 (last) to S3
-            Storage-->>-VideoProcess: S3 keys
-
-            VideoProcess->>MessagingModule: publish(video.process.completed) -> PostgresDB (outbox_messages)
-            MessagingModule->>PostgresDB: markAsProcessed(inbox_messages: inboxId)
-            MessagingModule-->>-VideoProcess: true
-            VideoProcess->>Storage: [finally] deleteDir(tempDir)
-            VideoProcess-)RabbitMQ: ACK
-
-            Note over PostgresDB,Backend: OutboxProcessor publishes event to RabbitMQ
-            PostgresDB-)RabbitMQ: video.process.completed
-            RabbitMQ-)Backend: Consume completed -> Update Video status = READY
-            Backend-->>Frontend: SSE event: completed (masterUrl, thumbnailUrl...)
-            Backend-->>-Frontend: Close SSE stream
-            Frontend-->>Creator: Notify processing succeeded
+        opt isRetry == true
+            ProcessSvc->>Inbox: verifyAttempt(eventId, consumer, attemptId)
+            ProcessSvc->>Storage: deleteFolderSubPrefixes(folderKey, nodeId, ARTIFACT_SUBPREFIXES, { signal })
         end
 
-        opt Error at any step (catch)
-            VideoProcess->>MessagingModule: publish(video.process.failed, reason) -> PostgresDB (outbox_messages)
-            VideoProcess->>Storage: [finally] deleteDir(tempDir)
-            MessagingModule->>PostgresDB: markAsFailed(inbox_messages: inboxId, error)
-            VideoProcess-)RabbitMQ: NACK (no requeue / DLQ)
+        ProcessSvc->>Storage: createTempDir('job-') & downloadToFile(videoKey, inputPath, { signal, onProgress })
+        ProcessSvc->>+Transcode: probe(inputPath, { signal, onProgressHeartbeat })
+        Transcode-->>-ProcessSvc: VideoMetadata (duration, width, height)
 
-            PostgresDB-)RabbitMQ: video.process.failed
-            RabbitMQ-)Backend: Consume failed -> Update Video status = FAILED
-            activate Backend
-            Backend-->>Frontend: SSE event: failed (reason)
-            Backend-->>-Frontend: Close SSE stream
-            Frontend-->>Creator: Notify processing failed
+        ProcessSvc->>ProcessSvc: HlsRenditionLadder.DEFAULT.select(metadata)
+        ProcessSvc->>ProcessSvc: computeDynamicExecutionBudgetMs(duration, renditions)
+        ProcessSvc->>Watcher: enterExecutionStage({ executionBudgetMs, stallTimeoutMs })
+
+        ProcessSvc->>+Transcode: transcodeHls(inputPath, hlsDir, { segmentDuration: 6, renditions })
+        Transcode-->>-ProcessSvc: master.m3u8 + variant playlists + .ts segments
+
+        opt !event.hasThumbnail
+            ProcessSvc->>Transcode: generateThumbnail(inputPath, thumbnail.jpg)
+        end
+        ProcessSvc->>Transcode: generateStoryboard(inputPath, storyboardDir)
+        ProcessSvc->>Transcode: generatePreview(inputPath, preview.mp4)
+
+        ProcessSvc->>ProcessSvc: VideoArtifactUploadPlanner.plan(...)
+        ProcessSvc->>+Storage: uploadFolderBatch({ parallelItems, finalSequentialItems: [.m3u8 barrier], hooks })
+        Note over Storage: Bounded worker pool uploads segments/assets first, then .m3u8 manifests sequentially
+        Storage-->>-ProcessSvc: Upload complete
+
+        ProcessSvc->>+Inbox: completeWithOutbox({ eventId, consumer, attemptId, events: [VideoProcessCompletedEvent] })
+        Inbox->>Postgres: Atomic UPDATE inbox_messages=PROCESSED + INSERT outbox_messages (PENDING)
+        Postgres-->>-Inbox: committed = true
+        ProcessSvc->>Watcher: complete()
+        ProcessSvc->>Storage: [finally] deleteDir(tempDir)
+        ProcessSvc-->>-Consumer: VideoProcessResult
+        Consumer-)RabbitMQ: ACK
+
+        Note over Postgres,RedisStream: OutboxProcessor relays VideoProcessCompletedEvent
+        Postgres-)RedisStream: XADD video.process.completed
+    end
+
+    opt Error in processAttempt (catch)
+        alt isLeaseLostError (E1: Zombie attempt)
+            Consumer-)RabbitMQ: Silent ACK (no DB/queue mutation)
+        else abortInfo.code == AMQP_DISCONNECTED (E2)
+            Consumer->>Inbox: markFailedReleaseLease(eventId, consumer, attemptId, reason)
+        else isPermanentFailure: 4xx / INVALID_MEDIA / PROBE_FAILED (E3)
+            Consumer->>Inbox: failTerminalWithOutbox({ events: [VideoProcessFailedEvent] })
+            Postgres-)RedisStream: XADD video.process.failed
+        else EXECUTION_BUDGET_EXCEEDED or retryCount >= 7 (E4)
+            Consumer->>Inbox: markExhausted(eventId, consumer, reason, attemptId)
+            Consumer-)RabbitMQ: Publish to video.transcode.dlx / video.transcode.dlq
+        else Transient error with remaining retries (E5)
+            Consumer->>Inbox: markFailedReleaseLease(eventId, consumer, attemptId, reason)
+            Consumer-)RabbitMQ: Publish to retry ladder (2m / 5m / 10m / 30m)
         end
     end

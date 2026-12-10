@@ -1,0 +1,79 @@
+sequenceDiagram
+    autonumber
+    actor Viewer as Viewer
+    participant Player as Frontend (HLS.js Player)
+    participant Ctrl as VideoPlaybackController
+    participant PlaySvc as VideoPlaybackService
+    participant TokenSvc as PlaybackTokenService
+    participant Rewriter as HlsManifestRewriter
+    participant Cache as CacheService (Redis)
+    participant ChannelQ as ChannelQueryContract
+    participant Storage as StorageContract (StoragePoolManager)
+    box rgb(33, 66, 99) "Infrastructure Layer"
+        participant Postgres as PostgreSQL (videos / storage_nodes)
+        participant MinIO as S3 / MinIO (StorageNode.publicUrl)
+    end
+
+    Note over Viewer,MinIO: 1. Watch Metadata, View Cooldown & Dual-Auth Playback Token
+    Viewer->>Player: Open /watch/:videoId
+    Player->>+Ctrl: GET /api/videos/:videoId/watch (OptionalJwtGuard)
+    Ctrl->>+PlaySvc: watchVideo(videoId, viewerId, clientIp)
+    PlaySvc->>Postgres: videoRepo.findOne({ videoId })
+    PlaySvc->>PlaySvc: VideoPlaybackPolicy.assertCanWatch(found, viewerId)
+
+    PlaySvc->>Cache: exists("video:view:cooldown:${videoId}:${actorKey}")
+    alt Cooldown miss (30s TTL)
+        PlaySvc->>Postgres: videoRepo.increment({ videoId }, 'views', 1) & recordDailyView(videoId)
+        PlaySvc->>Cache: set(cooldownKey, '1', 30)
+    end
+
+    opt viewerId != null
+        PlaySvc->>PlaySvc: watchHistoryService.recordWatch(viewerId, videoId)
+        PlaySvc->>TokenSvc: issueToken(videoId, viewerId)
+        Note over TokenSvc: HMAC-SHA256 signed token (playback:v1:, ?pt=...)
+    end
+
+    PlaySvc->>Storage: getPublicPresignedDownloadUrl(thumbnailKey / previewKey)
+    PlaySvc->>ChannelQ: getChannelDetailByOwnerId(video.authorId, viewerId)
+    PlaySvc-->>-Ctrl: WatchVideoRes (playbackUrl: /api/videos/:videoId/hls/master.m3u8?pt=..., storyboardVttUrl)
+    Ctrl-->>-Player: 200 OK (WatchVideoRes)
+
+    Note over Viewer,MinIO: 2. Tier 1: Master Playlist Rewrite (Relative Variant URLs + ?pt=)
+    Player->>+Ctrl: GET /api/videos/:videoId/hls/master.m3u8?pt=... (OptionalJwtGuard)
+    Ctrl->>Ctrl: resolveEffectiveViewerId(videoId, jwtUserId, pt)
+    Ctrl->>+PlaySvc: getMasterManifest(videoId, effectiveViewerId, pt)
+    PlaySvc->>PlaySvc: VideoPlaybackPolicy.assertCanWatch(found, viewerId)
+    PlaySvc->>Storage: readObjectText(masterKey, MAX_MANIFEST_BYTES)
+    Storage->>MinIO: GetObject(master.m3u8)
+    Storage-->>PlaySvc: rawM3u8
+    PlaySvc->>Rewriter: rewriteMasterPlaylist(rawM3u8, buildVariantUrl)
+    Rewriter-->>PlaySvc: Rewritten master.m3u8 (/api/videos/:videoId/hls/:rendition/playlist.m3u8?pt=...)
+    PlaySvc-->>-Ctrl: master.m3u8 (Cache-Control: private, no-store)
+    Ctrl-->>-Player: 200 OK (application/vnd.apple.mpegurl)
+
+    Note over Viewer,MinIO: 3. Tier 2: Variant Playlist & WebVTT Storyboard Batch Presign (1 DB Query)
+    par Fetch Variant Playlist
+        Player->>+Ctrl: GET /api/videos/:videoId/hls/:rendition/playlist.m3u8?pt=...
+        Ctrl->>Ctrl: resolveEffectiveViewerId(videoId, jwtUserId, pt)
+        Ctrl->>+PlaySvc: getRenditionManifest(videoId, rendition, effectiveViewerId)
+        PlaySvc->>Storage: readObjectText(renditionPlaylistKey, MAX_MANIFEST_BYTES)
+        PlaySvc->>Rewriter: extractMediaPlaylistKeys(rawM3u8, resolveKey)
+        PlaySvc->>Storage: batchGetPublicPresignedDownloadUrls({ folderKey, keys: assetKeys, expiresIn })
+        Note over Storage,Postgres: 1 DB query resolves StorageNode.publicUrl; publicClient signs all keys in-memory
+        Storage-->>PlaySvc: urlMap (key -> presigned publicUrl)
+        PlaySvc->>Rewriter: rewriteMediaPlaylist(rawM3u8, resolveKey, urlMap)
+        PlaySvc-->>-Ctrl: Rewritten variant playlist.m3u8
+        Ctrl-->>-Player: 200 OK (presigned segment URLs)
+    and Fetch Storyboard VTT
+        Player->>+Ctrl: GET /api/videos/:videoId/storyboard.vtt?pt=...
+        Ctrl->>+PlaySvc: getStoryboardVtt(videoId, effectiveViewerId)
+        PlaySvc->>Storage: readObjectText(vttKey, MAX_MANIFEST_BYTES)
+        PlaySvc->>Rewriter: extractWebVttSpriteKeys(rawVtt, resolveKey)
+        PlaySvc->>Storage: batchGetPublicPresignedDownloadUrls({ folderKey, keys: spriteKeys, expiresIn })
+        PlaySvc->>Rewriter: rewriteWebVtt(rawVtt, resolveKey, urlMap)
+        PlaySvc-->>-Ctrl: Rewritten storyboard.vtt
+        Ctrl-->>-Player: 200 OK (text/vtt)
+    end
+
+    Player->>+MinIO: Direct GET .ts segments & sprite images (StorageNode.publicUrl)
+    MinIO-->>-Player: 200 OK (media stream)

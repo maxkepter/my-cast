@@ -1,0 +1,68 @@
+sequenceDiagram
+    autonumber
+    actor Producer as Domain Service / InboxService
+
+    box rgb(33, 66, 99) "Messaging Module - Outbox"
+        participant OutboxService as OutboxService
+        participant Topology as TopologyRegistry
+        participant Cron as OutboxProcessorCron (EVERY_MINUTE)
+        participant Processor as OutboxProcessorService
+        participant OutboxRepo as TypeOrmOutboxRepository
+    end
+
+    box rgb(70, 50, 85) "Persistence & Brokers"
+        participant PostgresDB as PostgreSQL (Business + outbox_messages)
+        participant RabbitMQ as RabbitMQ (QueuePort)
+        participant RedisStream as Redis Streams (EventStreamPort)
+    end
+
+    Note over Producer,PostgresDB: Phase 1 - Atomic Business Write + Outbox Persistence
+    Producer->>PostgresDB: BEGIN TRANSACTION
+    Producer->>PostgresDB: INSERT / UPDATE business entity (or inbox_messages)
+    Producer->>+OutboxService: publishMany(events, tx)
+    OutboxService->>+Topology: resolve(event.getEventName())
+    Topology-->>-OutboxService: targets [{ transport, destination }]
+    OutboxService->>+OutboxRepo: saveMany(reqs, tx)
+    OutboxRepo->>PostgresDB: INSERT INTO outbox_messages (status='PENDING', retryCount=0)
+    OutboxRepo-->>-OutboxService: OutboxRes[]
+    OutboxService-->>-Producer: OutboxRes[]
+    Producer->>PostgresDB: COMMIT TRANSACTION
+
+    Note over Cron,RedisStream: Phase 2 - Scheduled Relay (At-Least-Once Delivery)
+    Cron->>+Processor: handleOutboxProcessing() -> processPendingMessages()
+    alt isProcessing == true
+        Processor-->>Cron: { claimed: 0, processed: 0, failed: 0, skipped: true }
+    else isProcessing == false
+        Processor->>Processor: isProcessing = true
+        Processor->>+OutboxRepo: releaseStuckMessages(now - 5m)
+        OutboxRepo->>PostgresDB: UPDATE outbox_messages SET status='PENDING'<br/>WHERE status='PROCESSING' AND updatedAt < olderThan
+        OutboxRepo-->>-Processor: releasedCount
+
+        Processor->>+OutboxRepo: claimPendingOutboxMessages(batchSize=100, maxRetryCount=5)
+        OutboxRepo->>+PostgresDB: SELECT ... FROM outbox_messages<br/>WHERE status IN ('PENDING','FAILED') AND retryCount < 5<br/>FOR UPDATE SKIP LOCKED LIMIT 100
+        PostgresDB-->>-OutboxRepo: locked rows -> mark PROCESSING
+        OutboxRepo-->>-Processor: OutboxRes[] (messages)
+
+        loop For each claimed msg in messages
+            Processor->>Processor: Rehydrate DomainEvent (id, eventType, payload)
+            alt msg.transport === TransportType.RABBITMQ
+                Processor->>+RabbitMQ: queuePort.publish(event, { destination: msg.destination })
+                RabbitMQ-->>-Processor: Broker ACK / Confirm
+            else msg.transport === TransportType.REDIS_STREAM
+                Processor->>+RedisStream: eventStreamPort.publish(event, msg.destination)
+                RedisStream-->>-Processor: XADD Stream Entry ID
+            end
+
+            alt Publish succeeded
+                Processor->>OutboxRepo: markByIdAsProcessed(msg.id)
+                OutboxRepo->>PostgresDB: UPDATE outbox_messages SET status='PROCESSED'
+            else Publish failed (network / broker error)
+                Processor->>OutboxRepo: markByIdAsFailed(msg.id, errorMessage)
+                OutboxRepo->>PostgresDB: UPDATE outbox_messages SET status='FAILED', retryCount=retryCount+1
+            end
+            Note over Processor,PostgresDB: Trade-off: Crash between broker publish and markAsProcessed causes redelivery (At-Least-Once)
+        end
+
+        Processor->>Processor: isProcessing = false
+        Processor-->>-Cron: { claimed, processed, failed, skipped: false }
+    end

@@ -1,0 +1,66 @@
+sequenceDiagram
+    autonumber
+    actor User as User
+    participant Frontend as Frontend (AuthProvider / apiClient)
+    participant AuthCtrl as AuthController
+    participant AuthSvc as AuthService
+    participant TokenSvc as RefreshTokenService
+    participant Guards as JwtGuard & RoleGuard
+    participant ProtectedCtrl as Protected Controller (@Roles)
+    box rgb(33, 66, 99) "External & Persistence"
+        participant Google as Google OAuth2 (OAuth2Client)
+        participant Postgres as PostgreSQL (users / refresh_tokens / outbox_messages)
+    end
+
+    Note over User,Postgres: 1. Google OAuth 2.0 Login / Auto-Registration
+    User->>Frontend: Click "Sign in with Google"
+    Frontend->>Google: Google Sign-In SDK -> obtain idToken
+    Frontend->>+AuthCtrl: POST /auth/google ({ idToken })
+    AuthCtrl->>+AuthSvc: googleLogin(GoogleLoginReq)
+    AuthSvc->>Google: googleClient.verifyIdToken({ idToken, audience: GOOGLE_CLIENT_ID })
+    Google-->>AuthSvc: TokenPayload (email, sub: googleId, name, picture)
+
+    AuthSvc->>Postgres: userRepo.findOne({ where: [{ googleId }, { email }] })
+    alt Existing User
+        opt Missing googleId or avatar
+            AuthSvc->>Postgres: userRepo.save(user)
+        end
+    else New User
+        AuthSvc->>Postgres: userRepo.save(User.create(username, email, Role.USER, profile, googleId))
+        AuthSvc->>Postgres: queueService.publish(UserCreatedEvent) -> outbox_messages
+    end
+
+    AuthSvc->>AuthSvc: generateAuthRes(user) -> jwtService.signAsync({ sub: userId, role })
+    AuthSvc->>TokenSvc: createRefreshToken(userId, REFRESH_TOKEN_DAYS)
+    TokenSvc->>Postgres: refreshTokenRepo.save(RefreshToken)
+    AuthSvc-->>-AuthCtrl: AuthRes (accessToken, refreshToken, user)
+    AuthCtrl-->>-Frontend: 200 OK (AuthRes)
+
+    Note over User,Postgres: 2. JWT Access + Refresh Token Rotation & Revocation
+    Frontend->>+AuthCtrl: POST /auth/refresh-token ({ refreshToken })
+    AuthCtrl->>+AuthSvc: refreshToken(token)
+    AuthSvc->>+TokenSvc: validateRefreshToken(token)
+    TokenSvc->>Postgres: refreshTokenRepo.findOne({ where: { token }, relations: { user: true } })
+    alt isRevoked || isExpired()
+        TokenSvc-->>AuthSvc: throw UnauthorizedException
+        AuthCtrl-->>Frontend: 401 Unauthorized -> AUTH_EXPIRED_EVENT -> /login?expired=1
+    else Valid RefreshToken
+        TokenSvc-->>-AuthSvc: storedToken
+        AuthSvc->>TokenSvc: revokeRefreshToken(token)
+        TokenSvc->>Postgres: refreshToken.revoke() -> save(isRevoked=true, revokedAt)
+        AuthSvc->>AuthSvc: generateAuthRes(user) (new accessToken + new RefreshToken)
+        AuthSvc-->>-AuthCtrl: AuthRes
+        AuthCtrl-->>-Frontend: 200 OK (rotated tokens)
+    end
+
+    Note over User,Postgres: 3. JwtGuard & RoleGuard RBAC Enforcement
+    Frontend->>+Guards: Request with Authorization: Bearer <accessToken>
+    Guards->>Guards: JwtGuard (AuthGuard('jwt')) -> JwtStrategy.validate({ sub, role })
+    Guards->>Postgres: userService.getUserById(payload.sub)
+    Guards->>Guards: RoleGuard.canActivate -> Reflector.getAllAndOverride(ROLES_KEY)
+    alt Missing/invalid role for @Roles(...) endpoint
+        Guards-->>Frontend: 403 Forbidden
+    else Authorized
+        Guards->>+ProtectedCtrl: Execute controller handler (@CurrentUser)
+        ProtectedCtrl-->>-Frontend: 200 OK
+    end
