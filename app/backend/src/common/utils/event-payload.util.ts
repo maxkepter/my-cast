@@ -1,3 +1,4 @@
+import { DomainEvent } from '../domain/domain-event';
 import { isUuid, toDeterministicUuid } from './uuid.util';
 
 export interface ExtractEventIdOptions {
@@ -50,4 +51,30 @@ export function extractEventId(
     : serializedPayload;
 
   return toDeterministicUuid(seed);
+}
+
+export function normalizeDomainEventPayload<T extends DomainEvent>(
+  raw: T | string,
+  deserializeFn: (json: string) => T,
+): { payload: T; serialized: string; rawId?: string } {
+  if (typeof raw === 'string') {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const rawId =
+      typeof parsed?.id === 'string' && parsed.id.length > 0
+        ? parsed.id
+        : undefined;
+    return {
+      payload: deserializeFn(raw),
+      serialized: raw,
+      rawId,
+    };
+  }
+
+  const rawId =
+    typeof raw?.id === 'string' && raw.id.length > 0 ? raw.id : undefined;
+  return {
+    payload: raw,
+    serialized: JSON.stringify(raw),
+    rawId,
+  };
 }
