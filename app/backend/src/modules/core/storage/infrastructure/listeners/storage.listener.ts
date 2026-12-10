@@ -1,6 +1,9 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Nack, RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
+import {
+  extractEventId,
+  parseObjectPayload,
+} from '../../../../../common/utils/event-payload.util';
 import { STORAGE_DELETE_QUEUE_ARGUMENTS } from '../messaging/storage-messaging.topology';
 import { InvalidStorageInputException } from '../../domain/exceptions';
 import {
@@ -32,7 +35,7 @@ export class StorageListener {
   ): Promise<void | Nack> {
     let raw: Record<string, unknown>;
     try {
-      raw = this.parsePayload(event);
+      raw = parseObjectPayload(event, 'DeleteStorageEvent');
       const keys = raw.storageIds ?? raw.keys;
       if (
         !Array.isArray(keys) ||
@@ -45,7 +48,7 @@ export class StorageListener {
     try {
       const serializedPayload =
         typeof event === 'string' ? event : JSON.stringify(raw);
-      const eventId = this.extractEventId(raw, serializedPayload);
+      const eventId = extractEventId(raw, serializedPayload);
 
       const payload = Object.assign(
         Object.create(DeleteStorageEvent.prototype) as DeleteStorageEvent,
@@ -81,32 +84,5 @@ export class StorageListener {
       this.logger.error('Storage deletion failed', error);
       return new Nack(!permanent(error));
     }
-  }
-
-  private parsePayload(
-    event: DeleteStorageEvent | Record<string, unknown> | string,
-  ): Record<string, unknown> {
-    if (typeof event === 'string') {
-      const parsed: unknown = JSON.parse(event);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Invalid DeleteStorageEvent JSON payload');
-      }
-      return parsed as Record<string, unknown>;
-    }
-    if (!event || typeof event !== 'object' || Array.isArray(event)) {
-      throw new Error('Invalid DeleteStorageEvent payload');
-    }
-    return event as unknown as Record<string, unknown>;
-  }
-
-  private extractEventId(
-    raw: Record<string, unknown>,
-    serializedPayload: string,
-  ): string {
-    if (typeof raw.id === 'string' && raw.id.trim().length > 0) {
-      return raw.id;
-    }
-    const hex = createHash('sha256').update(serializedPayload).digest('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
   }
 }

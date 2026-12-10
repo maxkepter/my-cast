@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { UUID_REGEX } from '../../../../../common/utils/uuid.util';
 import { StorageListener } from './storage.listener';
 import { DeleteStorageEvent } from '../../domain/events/delete-storage.event';
 import { DeleteStorageHandler } from '../../application/handlers/delete-storage.handler';
@@ -94,9 +95,7 @@ describe('StorageListener', () => {
     const firstId = inboxService.executeOnce.mock.calls[0][0].eventId;
     const secondId = inboxService.executeOnce.mock.calls[1][0].eventId;
     expect(firstId).toBe(secondId);
-    expect(firstId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
-    );
+    expect(firstId).toMatch(UUID_REGEX);
   });
 
   it('skips handler invocation when inboxService.executeOnce deduplicates delivery', async () => {

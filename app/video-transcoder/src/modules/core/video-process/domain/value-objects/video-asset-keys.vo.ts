@@ -1,9 +1,7 @@
 import { posix } from 'node:path';
+import { isRfcUuid } from '../../../../../common/utils/uuid.util';
 import { VideoProcessErrorCode } from '../enums/video-process-error-code.enum';
 import { VideoProcessException } from '../exceptions/video-process.exception';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class VideoAssetKeys {
   static readonly ARTIFACT_SUBPREFIXES = [
@@ -17,7 +15,7 @@ export class VideoAssetKeys {
 
   static for(videoId: string): VideoAssetKeys {
     const trimmed = typeof videoId === 'string' ? videoId.trim() : '';
-    if (!UUID_REGEX.test(trimmed)) {
+    if (!isRfcUuid(trimmed)) {
       throw new VideoProcessException(
         'Invalid videoId for asset key generation',
         VideoProcessErrorCode.INVALID_MESSAGE,

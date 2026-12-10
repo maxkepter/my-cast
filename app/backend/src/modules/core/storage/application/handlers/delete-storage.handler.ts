@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DeleteStorageEvent } from '../../domain/events/delete-storage.event';
-import { Handler } from '../../../../../common/application/handler';
+import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
 import {
   STORAGE_CONTRACT,
   StorageContract,
 } from '../../contracts/storage.contract';
 
 @Injectable()
-export class DeleteStorageHandler implements Handler<DeleteStorageEvent> {
+export class DeleteStorageHandler implements EventHandler<DeleteStorageEvent> {
   private readonly logger = new Logger(DeleteStorageHandler.name);
 
   constructor(
