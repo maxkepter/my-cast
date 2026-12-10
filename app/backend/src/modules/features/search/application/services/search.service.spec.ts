@@ -3,12 +3,10 @@ import {
   CacheService,
   MockCacheService,
 } from '../../../../core/cache/application/interface/cache-service.interface';
-import {
-  ChannelQueryContract,
-  MockChannelQueryContract,
-} from '../../../channel/contracts/channel-query.contract';
-import { MockChannelSearchContract } from '../../../channel/contracts/channel-search.contract';
-import { MockVideoSearchContract } from '../../../video/contracts/video-search.contract';
+import { ChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
+import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
+import { MockChannelSearchContract } from '../../../channel/contracts/mock/channel-search.contract.mock';
+import { MockVideoSearchContract } from '../../../video/contracts/mock/video-search.contract.mock';
 import { SearchResultType } from '../../domain/enums/search-result-type.enum';
 import { SearchSortBy } from '../../domain/enums/search-sort-by.enum';
 import { SearchRankingService } from '../../domain/services/search-ranking.service';
@@ -28,6 +26,9 @@ describe('SearchService', () => {
       ...overrides?.channelQuery,
     };
     const rankingService = new SearchRankingService();
+    const eventStreamMock = {
+      publish: vi.fn().mockResolvedValue(undefined),
+    };
     return {
       service: new SearchService(
         MockVideoSearchContract,
@@ -35,9 +36,11 @@ describe('SearchService', () => {
         channelQueryMock,
         rankingService,
         cacheMock,
+        eventStreamMock as any,
       ),
       cacheMock,
       channelQueryMock,
+      eventStreamMock,
     };
   };
 
@@ -76,7 +79,10 @@ describe('SearchService', () => {
   it('never leaks isFollowedByViewer across users when cache is hit', async () => {
     const store = new Map<string, unknown>();
     const cache: Partial<CacheService> = {
-      get: vi.fn(async <T>(key: string) => (store.get(key) as T) ?? null),
+      get: vi.fn(
+        async <T = string>(key: string): Promise<T | null> =>
+          (store.get(key) as T | undefined) ?? null,
+      ) as CacheService['get'],
       set: vi.fn(async (key: string, val: unknown) => {
         store.set(key, val);
       }),

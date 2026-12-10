@@ -1,9 +1,11 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { CurrentUser } from '../../../auth/contracts/auth.contract';
+import {
+  CurrentUser,
+  OptionalJwtGuard,
+} from '../../../auth/contracts/auth.contract';
 import { SearchService } from '../../application/services/search.service';
 import { SearchQueryReqDto, SearchSuggestionsReqDto } from '../../dtos/req.dto';
 import { SearchResDto, SearchSuggestionsResDto } from '../../dtos/res.dto';
-import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 
 @Controller(['search', 'api/search'])
 export class SearchController {

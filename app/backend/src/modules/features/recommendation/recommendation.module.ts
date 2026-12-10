@@ -4,9 +4,9 @@ import { AuthModule } from '../auth/auth.module';
 import { ChannelModule } from '../channel/channel.module';
 import { VideoModule } from '../video/video.module';
 import { RecommendationService } from './application/services/recommendation.service';
+import { RECOMMENDATION_CONTRACT } from './contracts/recommendation.contract';
 import { RecommendationMixerService } from './domain/services/recommendation-mixer.service';
 import { RecommendationController } from './infra/controllers/recommendation.controller';
-import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 
 @Module({
   imports: [VideoModule, ChannelModule, AuthModule, CacheModule],
@@ -14,8 +14,8 @@ import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
   providers: [
     RecommendationMixerService,
     RecommendationService,
-    OptionalJwtGuard,
+    { provide: RECOMMENDATION_CONTRACT, useExisting: RecommendationService },
   ],
-  exports: [RecommendationService],
+  exports: [RECOMMENDATION_CONTRACT],
 })
 export class RecommendationModule {}

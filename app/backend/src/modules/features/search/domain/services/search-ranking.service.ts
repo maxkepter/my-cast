@@ -39,9 +39,7 @@ export interface RankedPlaylistItem {
 }
 
 export type RankedSearchItem =
-  | RankedChannelItem
-  | RankedVideoItem
-  | RankedPlaylistItem;
+  RankedChannelItem | RankedVideoItem | RankedPlaylistItem;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -85,21 +83,17 @@ export class SearchRankingService {
     return score;
   }
 
-  scoreChannel(
-    channel: SearchChannelCandidate,
-    term: SearchQueryTerm,
-  ): number {
-    let score = this.scoreTextRelevance(
-      channel.name,
-      channel.bio ?? '',
-      term,
-    );
+  scoreChannel(channel: SearchChannelCandidate, term: SearchQueryTerm): number {
+    let score = this.scoreTextRelevance(channel.name, channel.bio ?? '', term);
 
     const handleLower = (channel.handle ?? '').trim().toLowerCase();
     const handleBare = handleLower.replace(/^@+/, '');
 
     if (term.handleNormalized) {
-      if (handleBare === term.handleNormalized || handleLower === term.normalized) {
+      if (
+        handleBare === term.handleNormalized ||
+        handleLower === term.normalized
+      ) {
         score += 115; // exact handle match (+100 relevance equivalent + 15 handle priority)
       } else if (
         handleBare.startsWith(term.handleNormalized) ||
@@ -162,10 +156,7 @@ export class SearchRankingService {
     return Number(score.toFixed(4));
   }
 
-  sortItems<T extends RankedSearchItem>(
-    items: T[],
-    sortBy: SearchSortBy,
-  ): T[] {
+  sortItems<T extends RankedSearchItem>(items: T[], sortBy: SearchSortBy): T[] {
     return [...items].sort((a, b) => {
       if (sortBy === SearchSortBy.VIEWS) {
         if (b.popularity !== a.popularity) {
@@ -227,24 +218,24 @@ export class SearchRankingService {
 
   toResultItemDto(item: RankedSearchItem): SearchResultItemResDto {
     if (item.itemType === 'CHANNEL') {
-      return {
+      return SearchResultItemResDto.of({
         itemType: 'CHANNEL',
         score: item.score,
         channel: item.channel,
-      };
+      });
     }
     if (item.itemType === 'VIDEO') {
-      return {
+      return SearchResultItemResDto.of({
         itemType: 'VIDEO',
         score: item.score,
         video: item.video,
-      };
+      });
     }
-    return {
+    return SearchResultItemResDto.of({
       itemType: 'PLAYLIST',
       score: item.score,
       playlist: item.playlist,
-    };
+    });
   }
 
   buildSuggestions(
@@ -283,36 +274,42 @@ export class SearchRankingService {
 
     for (const { c } of rankedChannels) {
       const handleLabel = c.handle.startsWith('@') ? c.handle : `@${c.handle}`;
-      pushUnique({
-        type: 'CHANNEL',
-        entityId: c.channelId,
-        text: c.name,
-        subtitle: `Kênh • ${handleLabel}`,
-        thumbnailUrl: c.avatarUrl ?? '',
-        targetHref: `/channel/${encodeURIComponent(c.handle || c.ownerId)}`,
-      });
+      pushUnique(
+        SearchSuggestionItemResDto.of({
+          type: 'CHANNEL',
+          entityId: c.channelId,
+          text: c.name,
+          subtitle: `Kênh • ${handleLabel}`,
+          thumbnailUrl: c.avatarUrl ?? '',
+          targetHref: `/channel/${encodeURIComponent(c.handle || c.ownerId)}`,
+        }),
+      );
     }
 
     for (const { v } of rankedVideos) {
-      pushUnique({
-        type: 'VIDEO',
-        entityId: v.videoId,
-        text: v.title,
-        subtitle: 'Video',
-        thumbnailUrl: v.thumbnailUrl ?? '',
-        targetHref: `/watch/${encodeURIComponent(v.videoId)}`,
-      });
+      pushUnique(
+        SearchSuggestionItemResDto.of({
+          type: 'VIDEO',
+          entityId: v.videoId,
+          text: v.title,
+          subtitle: 'Video',
+          thumbnailUrl: v.thumbnailUrl ?? '',
+          targetHref: `/watch/${encodeURIComponent(v.videoId)}`,
+        }),
+      );
     }
 
     for (const { p } of rankedPlaylists) {
-      pushUnique({
-        type: 'PLAYLIST',
-        entityId: p.playlistId,
-        text: p.title,
-        subtitle: `Danh sách phát • ${p.videoCount} video`,
-        thumbnailUrl: p.thumbnailUrl ?? '',
-        targetHref: `/playlists/${encodeURIComponent(p.playlistId)}`,
-      });
+      pushUnique(
+        SearchSuggestionItemResDto.of({
+          type: 'PLAYLIST',
+          entityId: p.playlistId,
+          text: p.title,
+          subtitle: `Danh sách phát • ${p.videoCount} video`,
+          thumbnailUrl: p.thumbnailUrl ?? '',
+          targetHref: `/playlists/${encodeURIComponent(p.playlistId)}`,
+        }),
+      );
     }
 
     return suggestions.slice(0, Math.max(0, limit));

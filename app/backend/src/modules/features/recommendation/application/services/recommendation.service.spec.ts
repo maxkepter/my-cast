@@ -4,15 +4,13 @@ import {
   CacheService,
   MockCacheService,
 } from '../../../../core/cache/application/interface/cache-service.interface';
+import { ChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
+import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
 import {
-  ChannelQueryContract,
-  MockChannelQueryContract,
-} from '../../../channel/contracts/channel-query.contract';
-import {
-  MockVideoQueryContract,
   RecommendedVideoCandidate,
   VideoQueryContract,
 } from '../../../video/contracts/video-query.contract';
+import { MockVideoQueryContract } from '../../../video/contracts/mock/video-query.contract.mock';
 import {
   RECOMMENDATION_GLOBAL_TRENDING_CACHE_KEY,
   TRENDING_CACHE_TTL_SECONDS,
@@ -103,7 +101,9 @@ describe('RecommendationService', () => {
       const result = await service.getHomeRecommendations('user-uuid-1');
 
       expect(result.isAuthenticated).toBe(true);
-      expect(result.feedMode).toBe(HomeFeedMode.SUBSCRIPTIONS_MIXED_TRENDING_7D);
+      expect(result.feedMode).toBe(
+        HomeFeedMode.SUBSCRIPTIONS_MIXED_TRENDING_7D,
+      );
       expect(result.feed).toHaveLength(30);
 
       const uniqueIds = new Set(result.feed.map((item) => item.videoId));
@@ -123,7 +123,9 @@ describe('RecommendationService', () => {
       const result = await service.getHomeRecommendations('no-sub-user');
 
       expect(latestSpy).not.toHaveBeenCalled();
-      expect(result.feedMode).toBe(HomeFeedMode.SUBSCRIPTIONS_MIXED_TRENDING_7D);
+      expect(result.feedMode).toBe(
+        HomeFeedMode.SUBSCRIPTIONS_MIXED_TRENDING_7D,
+      );
       expect(result.feed).toHaveLength(30);
       expect(result.recentHistory).toEqual([]);
     });
