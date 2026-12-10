@@ -1,26 +1,28 @@
 classDiagram-v2
 
-  namespace Account {
+  namespace UserAccount {
     class User {
       userId: string
       username: string
       profile: UserProfile
       role: Role
       email: string
+      googleId?: string
       isActive: boolean
+      +updateGoogleId(googleId: string): void
       +updateRole(newRole: Role): void
       +updateEmail(newEmail: string): void
     }
 
-    class UserProfile{
+    class UserProfile {
       <<ValueObject>>
       displayName: string
-      avatar?: storageKey
+      avatar?: string
       +updateDisplayName(newDisplayName: string): void
-      +updateAvatar(newAvatar: storageKey): void
+      +updateAvatar(newAvatar: string): void
     }
 
-    class Role{
+    class Role {
       <<Enum>>
       USER
       MODERATOR
@@ -29,16 +31,16 @@ classDiagram-v2
   }
 
   User --> Role : has
-  User "1" *-- "1" UserProfile : has
+  User "1" *-- "1" UserProfile : embeds
 
   namespace Auth {
     class RefreshToken {
       token: string
       userId: string
       isRevoked: boolean
-      revokedAt?: DateTime
-      expiresAt: DateTime
-      createdAt: DateTime
+      revokedAt?: Date
+      expiresAt: Date
+      createdAt: Date
       +revoke(): void
       +isExpired(): boolean
     }
@@ -46,38 +48,100 @@ classDiagram-v2
 
   RefreshToken "0..*" --> "1" User : belongs to
 
+  namespace ChannelDomain {
+    class Channel {
+      channelId: string
+      ownerId: string
+      name: string
+      handle: string
+      bio: string
+      avatarUrl: string
+      bannerUrl: string
+      status: ChannelStatus
+      followersCount: number
+      totalVideos: number
+      totalViews: number
+      socialLinks?: SocialLinks
+      +updateProfile(...): void
+    }
+
+    class ChannelFollower {
+      id: string
+      channelId: string
+      followerId: string
+      createdAt: Date
+    }
+
+    class ChannelStats {
+      <<ValueObject>>
+      followersCount: number
+      totalVideos: number
+      totalViews: number
+    }
+
+    class SocialLinks {
+      <<ValueObject>>
+      youtube?: string
+      website?: string
+      twitter?: string
+    }
+  }
+
+  User "1" --> "0..1" Channel : owns
+  Channel "1" *-- "1" ChannelStats : hydrates
+  Channel "1" *-- "0..1" SocialLinks : embeds
+  Channel "1" --> "0..*" ChannelFollower : has followers
+  User "1" --> "0..*" ChannelFollower : subscribes
+
   namespace VideoContent {
     class Video {
       videoId: string
-      userId: string
+      authorId: string
       title: string
       description: string
-      thumbnail: storageKey
-      videoFile: storageKey
-      viewCount: number
-      videoConfig: VideoConfig
-      +updateTitle(newTitle: string): void
-      +updateDescription(newDescription: string): void
-      +updateThumbnail(newThumbnail: storageKey): void
-      +getVideoCount(): number
+      thumbnail: string
+      videoFile: string
+      views: number
+      likesCount: number
+      sharesCount: number
+      config: VideoConfig
+      videoStatus: VideoStatus
+      failureReason?: string
+      processingMetadata?: VideoProcessingMetadata
+      +markUploaded(): void
+      +markProcessed(metadata): void
+      +markFailed(reason?: string): void
     }
 
     class Playlist {
       playlistId: string
-      userId: string
-      playlistName: string
-      playlistDescription: string
+      authorId: string
+      title: string
+      description?: string
+      visibility: PlaylistVisibility
       videoIds: string[]
+      +addVideo(videoId: string): void
+      +removeVideo(videoId: string): void
+      +reorderVideos(orderedVideoIds: string[]): void
     }
 
     class VideoConfig {
       <<ValueObject>>
       visibility: VideoVisibility
       allowComments: boolean
-      scheduledPublishTime?: DateTime
+      scheduledAt?: Date
     }
 
-    class VideoVisibility{
+    class VideoStatus {
+      <<Enum>>
+      UPLOADING
+      UPLOADED
+      PROCESSING
+      PROCESSED
+      FAILED
+    }
+
+    class VideoVisibility {
       <<Enum>>
       PUBLIC
       PRIVATE
@@ -85,174 +149,146 @@ classDiagram-v2
       SCHEDULED
     }
 
+    class VideoReaction {
+      id: string
+      videoId: string
+      userId: string
+      type: VideoReactionType
+      createdAt: Date
+    }
+
+    class VideoReactionType {
+      <<Enum>>
+      LIKE
+      DISLIKE
+    }
+
     class WatchHistory {
       historyId: string
       userId: string
       videoId: string
       watchedSeconds: number
-      watchedAt: DateTime
+      watchedAt: Date
     }
-
   }
 
-  User "1" --> "0..*" Video : owns
+  User "1" --> "0..*" Video : authors
   User "1" --> "0..*" Playlist : creates
-  Playlist "0..*" o-- "0..*" Video : contains
-  Video "1" *-- "1" VideoConfig : has
-  User "1" *-- "0..*" WatchHistory : maintains
+  Playlist "0..*" o-- "0..*" Video : references
+  Video "1" *-- "1" VideoConfig : embeds
+  Video --> VideoStatus : has
+  VideoConfig --> VideoVisibility : uses
+  Video "1" *-- "0..*" VideoReaction : receives
+  VideoReaction --> VideoReactionType : has
+  User "1" --> "0..*" WatchHistory : maintains
   WatchHistory "0..*" --> "1" Video : references
 
-
-  namespace Social {
-    class UserFollow {
-      followerId: string
-      followingId: string
-      createdAt: DateTime
+  namespace Interaction {
+    class Comment {
+      commentId: string
+      videoId: string
+      authorId: string
+      parentId?: string
+      content: CommentContent
+      status: CommentStatus
+      repliesCount: number
+      +editContent(newContent: string): void
+      +deleteByAuthor(): void
+      +deleteByCreator(): void
     }
 
     class UserBlock {
+      id: string
       blockerId: string
       blockedId: string
-      createdAt: DateTime
+      createdAt: Date
     }
 
-    class VideoLike {
-      videoLikeId: string
-      videoId: string
-      userId: string
-      createdAt: DateTime
-    }
-
-    class Comment {
-      commentId: string
-      userId: string
-      videoId: string
-      parentCommentId?: string
-      content: string
-      likeCount: number
-      createdAt: DateTime
-      updatedAt?: DateTime
-    }
-
-    class CommentLike {
-      commentLikeId: string
-      commentId: string
-      userId: string
-      createdAt: DateTime
+    class ContentReport {
+      reportId: string
+      reporterId: string
+      targetType: ReportTargetType
+      targetId: string
+      reason: ReportReason
+      status: ReportStatus
     }
   }
-
-  User "1" --> "0..*" UserFollow : following
-  User "1" --> "0..*" UserFollow : follower
-  User "1" --> "0..*" UserBlock : blocker
-  User "1" --> "0..*" UserBlock : blocked
-
-  User "1" --> "0..*" VideoLike : reacts
-  Video "1" *-- "0..*" VideoLike : receives
 
   User "1" --> "0..*" Comment : authors
   Video "1" *-- "0..*" Comment : contains
-  User "1" --> "0..*" CommentLike : reacts
-  Comment "1" *-- "0..*" CommentLike : receives
-
-  namespace Moderation {
-    class Report {
-      <<abstract>>
-      reportId: string
-      reporterId: string
-      reason: ReportReason
-      notes?: string
-      status: ReportStatus
-      createdAt: DateTime
-      resolvedAt?: DateTime
-    }
-
-    class VideoReport {
-      videoId: string
-    }
-
-    class CommentReport {
-      commentId: string
-    }
-
-    class ReportReason {
-      <<Enum>>
-      SPAM
-      HARASSMENT
-      HATE_SPEECH
-      VIOLENCE
-      COPYRIGHT
-      OTHER
-    }
-
-    class ReportStatus {
-      <<Enum>>
-      PENDING
-      RESOLVED
-      REJECTED
-    }
-
-    class Appeal {
-      appealId: string
-      reportId: string
-      userId: string
-      reason: string
-      status: AppealStatus
-      createdAt: DateTime
-      resolvedAt?: DateTime
-    }
-
-    class AppealStatus {
-      <<Enum>>
-      PENDING
-      APPROVED
-      REJECTED
-    }
-  }
-
-  Report <|-- VideoReport : extends
-  Report <|-- CommentReport : extends
-
-  User "1" --> "0..*" Report : submits
-  VideoReport "0..*" --> "1" Video : targets
-  CommentReport "0..*" --> "1" Comment : targets
-
-  Report "1" *-- "0..*" Appeal : has
-  User "1" --> "0..*" Appeal : submits
-
-  namespace Event {
-    class Outbox {
-      eventId: string
-      eventType: string
-      payload: string
-      status: EventStatus
-      attempts: number
-      createdAt: DateTime
-      processedAt?: DateTime
-      scheduledAt?: DateTime
-    }
-
-    class EventStatus {
-      <<Enum>>
-      PENDING
-      PROCESSED
-      SCHEDULED
-      PROCESSING
-      FAILED
-    }
-  }
+  Comment "0..1" --> "0..*" Comment : parentId replies
+  User "1" --> "0..*" UserBlock : blocks
+  User "1" --> "0..*" ContentReport : submits
 
   namespace Storage {
+    class StorageNode {
+      nodeId: string
+      name: string
+      endpoint: string
+      region: string
+      bucket: string
+      publicUrl?: string
+      quotaBytes: string
+      usedBytes: string
+      isActive: boolean
+      isHealthy: boolean
+    }
+
     class StorageObject {
       storageKey: string
       originName: string
-      size?: number
       bucket: string
       contentType: string
+      size?: string
       etag?: string
-      createdAt: DateTime
+      storageNodeId?: string
+      status: StorageObjectStatus
+    }
+
+    class StorageObjectStatus {
+      <<Enum>>
+      PENDING
+      READY
+      FAILED
+      DELETED
     }
   }
 
-  User "1" --> "0..1" StorageObject : avatar
-  Video "1" --> "1..*" StorageObject : media files
+  StorageNode "1" --> "0..*" StorageObject : hosts
+  StorageObject --> StorageObjectStatus : has
+  Video "1" --> "1..*" StorageObject : media assets
+
+  namespace Messaging {
+    class InboxEntity {
+      id: string
+      eventId: string
+      consumer: string
+      eventType: string
+      payload: string
+      transport: TransportType
+      source: string
+      status: InboxStatus
+      retryCount: number
+      attemptId?: string
+      lockedUntil?: Date
+      lastError?: string
+      processedAt?: Date
+      +markProcessed(): void
+      +markFailed(error?: string): void
+    }
+
+    class OutboxEntity {
+      id: string
+      eventId: string
+      eventType: string
+      payload: string
+      status: OutboxStatus
+      transport: TransportType
+      destination: string
+      retryCount: number
+      lastError?: string
+      processedAt?: Date
+      +markProcessed(): void
+      +markFailed(error?: string): void
+    }
+  }

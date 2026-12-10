@@ -1,0 +1,84 @@
+sequenceDiagram
+    autonumber
+    actor Client as Frontend (EventSource)
+
+    box rgb(40, 75, 55) "Redis Streams"
+        participant Stream as Stream: video.process.completed / failed
+        participant DlqStream as Stream: <stream>:dlq
+    end
+
+    box rgb(33, 66, 99) "Backend - Messaging & Video Feature"
+        participant Runner as RedisStreamRunner
+        participant Consumer as VideoProcessCompletedConsumer / FailedConsumer
+        participant Inbox as InboxService (executeOnce)
+        participant SseService as VideoStatusStreamService
+        participant Controller as VideoController (@Sse(':videoId/status/events'))
+    end
+
+    Note over Client,Controller: 1. Client opens SSE subscription
+    Client->>+Controller: GET /videos/:videoId/status/events
+    Controller->>+SseService: createStream(videoId, initialSnapshot)
+    alt initialSnapshot.status is Terminal (READY / FAILED)
+        SseService-->>Controller: of(initialEvent) (closes immediately)
+    else In-progress (UPLOADED / PROCESSING)
+        SseService-->>Controller: concat(of(initialEvent), merge(live$, heartbeat$ 20s))
+    end
+    Controller-->>Client: event: status (initial snapshot)
+    loop Every 20,000 ms while stream open
+        SseService-->>Client: event: heartbeat ("keepalive")
+    end
+
+    Note over Stream,Runner: 2. RedisStreamRunner startup & group initialization
+    Runner->>Stream: XGROUP CREATE <stream> <group> $ MKSTREAM (ignore BUSYGROUP)
+
+    par Main Consumer Loop (runLoop)
+        loop while isRunning
+            Runner->>+Stream: XREADGROUP GROUP <group> <consumer> COUNT batchSize BLOCK blockMs STREAMS <stream> >
+            Stream-->>-Runner: [[id, fields], ...]
+            loop For each [id, fields]
+                Runner->>Runner: dispatch(id, fields)
+                alt No registered @RedisStreamHandle handler
+                    Runner-)Stream: XACK (return 'ack')
+                else Handler registered
+                    Runner->>+Consumer: handler(payload)
+                    Consumer->>+Inbox: executeOnce(req, event, handler)
+                    alt Success or Duplicate (PROCESSED) or EXHAUSTED (non-RabbitMQ)
+                        Inbox-->>Consumer: true | false
+                        Consumer-->>-Runner: resolved
+                        Runner-)Stream: XACK (return 'ack')
+                        opt Video status transitioned
+                            Consumer->>SseService: emitStatus(VideoStatusEventDto)
+                            SseService-->>Client: event: completed / failed / status
+                            opt isTerminalStatus(status)
+                                SseService->>SseService: subject.complete() & streams.delete(videoId)
+                                Controller-->>-Client: Close SSE stream
+                            end
+                        end
+                    else Throws INBOX_BUSY or INBOX_OWNERSHIP_LOST
+                        Inbox-->>Consumer: throw InboxBusyException | InboxOwnershipLostException
+                        Consumer-->>Runner: rejected
+                        Runner->>Runner: return 'retain' (leave in PEL for XAUTOCLAIM)
+                    else Throws other error
+                        Inbox-->>-Consumer: rejected
+                        Consumer-->>Runner: rejected
+                        Runner->>Runner: return 'failed'
+                    end
+                end
+            end
+        end
+    and Recovery Loop (runClaimLoop)
+        loop Every claimIntervalMs
+            Runner->>+Stream: XAUTOCLAIM <stream> <group> <consumer> minIdleTimeMs startId COUNT batchSize
+            Stream-->>-Runner: [nextStartId, claimedMessages]
+            loop For each [id, fields]
+                Runner->>+Stream: XPENDING <stream> <group> id id 1
+                Stream-->>-Runner: deliveryCount (retryCount)
+                Runner->>Runner: dispatch(id, fields)
+                alt outcome === 'failed' && retryCount > maxRetries
+                    Runner->>+DlqStream: XADD <stream>:dlq * ...fields dlqReason originalId
+                    DlqStream-->>-Runner: dlqEntryId
+                    Runner-)Stream: XACK original id
+                end
+            end
+        end
+    end

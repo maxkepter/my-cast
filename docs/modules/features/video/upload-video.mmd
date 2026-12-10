@@ -1,44 +1,75 @@
-sequenceDiagram 
-    actor creator as Creator
+sequenceDiagram
+    autonumber
+    actor Creator as Creator
     participant Frontend as Frontend
-    participant VideoModule as Video Module
-    participant StorageModule as Storage Module
-    participant MessagingModule as Messaging Module
-     box rgb(33, 66, 99) "Infrastructure Layer"
-    participant S3Storage as S3 Storage
-    participant Queue as RabbitMQ
-    %% participant Database as Database
+    participant Controller as VideoController
+    participant Webhook as VideoWebhookController
+    participant UploadSvc as VideoUploadService
+    participant StreamSvc as VideoStatusStreamService (SSE)
+    participant Storage as StorageModule (StorageContract)
+    participant Messaging as MessagingModule (QueueServiceContract)
+    box rgb(33, 66, 99) "Infrastructure Layer"
+        participant S3 as S3 / MinIO (StorageNode)
+        participant Postgres as PostgreSQL (videos / outbox_messages)
+        participant RabbitMQ as RabbitMQ (video.events)
     end
-    
 
-    creator->>Frontend: Upload video
-    Frontend->>+VideoModule: Post /videos/upload 
-    
-    alt File size > 100mb
-        VideoModule-->>-Frontend: 413 Payload Too Large
-        Frontend-->>creator: Video file too large 
-    else File type not supported
-        activate VideoModule
-        VideoModule-->>-Frontend: 415 Unsupported Media Type
-        Frontend-->>creator: Unsupported video format
-    else File size <= 100mb and file type supported
-        activate VideoModule
-        VideoModule->>VideoModule: Create folder named by storageKey ({storageKey}/)
-        VideoModule->>+StorageModule: getSignedUrl({storageKey}/video)
-        StorageModule->>+S3Storage: Generate presigned PUT URL in {storageKey}/
-        S3Storage-->>-StorageModule: Return signed URL
-        StorageModule-->>-VideoModule: Return signed URL
-        VideoModule-->>-Frontend: Return signed URL
-        Frontend->>+S3Storage: Upload video to signed URL ({storageKey}/video)
-        S3Storage-->>-Frontend: 200 OK
-        Frontend->>+VideoModule: Post /videos/completeUpload
-        VideoModule->>+StorageModule: updateVideoStatus(storageKey, status='READY')
-        StorageModule-->>-VideoModule: storageUploadedRes
-        VideoModule->>+MessagingModule: QUEUE_SERVICE.publish(VideoUploadedEvent)
-        MessagingModule-->>-VideoModule: OutboxRes[] (PENDING)
-        MessagingModule-)Queue: OutboxProcessor -> publish('video.events', 'video.upload', data)
-        VideoModule->>-Frontend: 200 OK
-        Frontend->>+VideoModule: SSE /videos/:videoId/status/events
-        VideoModule-->>-Frontend: Subscribe to video status events
-        Frontend-->>creator: Upload successful, video processing started
+    Creator->>Frontend: Select video (+ optional thumbnail) & metadata
+    Frontend->>+Controller: POST /videos/upload (JwtGuard)
+    Controller->>+UploadSvc: initiateUpload(userId, InitiateVideoUploadReq)
+    UploadSvc->>UploadSvc: VideoUploadPolicy.validateInitiateRequest(req)
+    UploadSvc->>UploadSvc: VideoStorageKeys.for(videoId)
+
+    UploadSvc->>+Storage: getPresignedUploadUrl(videoKey, { folderKey, contentLength })
+    Note over Storage,S3: StoragePoolManager selects healthy StorageNode (nodeId)
+    Storage->>S3: Sign presigned PUT URL on StorageNode
+    Storage-->>-UploadSvc: { url, nodeId }
+
+    opt Has custom thumbnail
+        UploadSvc->>+Storage: getPresignedUploadUrl(thumbnailKey, { folderKey, nodeId })
+        Storage-->>-UploadSvc: { url: thumbnailUploadUrl, nodeId }
     end
+
+    UploadSvc->>Postgres: videoRepo.save(Video: status=UPLOADING)
+    Postgres-->>UploadSvc: saved Video
+    UploadSvc-->>-Controller: InitiateVideoUploadRes
+    Controller-->>-Frontend: 201 Created (videoId, uploadUrl, thumbnailUploadUrl, expiresInSeconds)
+
+    Frontend->>+S3: PUT uploadUrl (raw video binary)
+    S3-->>-Frontend: 200 OK (ETag)
+    opt Has custom thumbnail
+        Frontend->>+S3: PUT thumbnailUploadUrl
+        S3-->>-Frontend: 200 OK
+    end
+
+    Frontend->>+Controller: GET /videos/:videoId/status/events (SSE, JwtGuard)
+    Controller->>UploadSvc: getUploadStatusSnapshot(userId, videoId)
+    Controller->>StreamSvc: createStream(videoId, snapshot)
+    StreamSvc-->>-Frontend: SSE initial snapshot + 20s heartbeat
+
+    par Client completion call
+        Frontend->>+Controller: POST /videos/completeUpload ({ videoId })
+        Controller->>+UploadSvc: completeUpload(userId, req)
+        UploadSvc->>Storage: confirmFolderUpload({ folderKey, requiredKeys })
+        Storage-->>UploadSvc: { nodeId, etag }
+
+        UploadSvc->>+Postgres: dataSource.transaction(em)
+        Postgres->>Postgres: UPDATE videos SET videoStatus=UPLOADED WHERE videoStatus=UPLOADING
+        UploadSvc->>Messaging: queueService.publish(VideoUploadedEvent(..., nodeId), undefined, em)
+        Messaging->>Postgres: INSERT outbox_messages (PENDING, video.upload)
+        Postgres-->>-UploadSvc: transitioned = true
+
+        UploadSvc->>StreamSvc: emitStatus({ videoId, status: UPLOADED, event: 'status' })
+        StreamSvc-->>Frontend: SSE event: status (UPLOADED)
+        UploadSvc-->>-Controller: CompleteVideoUploadRes
+        Controller-->>-Frontend: 200 OK
+    and S3 / MinIO Event Notification Webhook (fallback / parallel)
+        S3-)Webhook: POST /videos/webhooks/s3?nodeId=... (s3:ObjectCreated:*)
+        Webhook->>Webhook: isRawUserVideo(key) & match Video (status=UPLOADING)
+        Webhook->>Storage: confirmFolderUpload({ folderKey, requiredKeys })
+        Webhook->>Postgres: dataSource.transaction: UPDATE videos -> UPLOADED + INSERT VideoUploadedEvent (nodeId)
+        Webhook-->>S3: 200 OK ({ processed, ignored })
+    end
+
+    Note over Postgres,RabbitMQ: OutboxProcessor polls outbox_messages
+    Postgres-)RabbitMQ: OutboxProcessor -> publish('video.events', 'video.upload', VideoUploadedEvent)

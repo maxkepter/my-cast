@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+    actor Caller as Transcoder Service (e.g. HttpCloudStorageService)
+
+    box rgb(40, 75, 55) "Outbound - core/internal-com (Symmetric)"
+        participant HttpClient as InternalHttpClientService (axios: maxRedirects=0, proxy=false)
+        participant OutToken as InternalTokenService
+    end
+
+    box rgb(33, 66, 99) "Inbound - core/internal-com (Backend)"
+        participant Guard as InternalTokenGuard (@InternalEndpoint)
+        participant InToken as InternalTokenService
+        participant Controller as Internal Controller (e.g. StorageInternalController)
+    end
+
+    Caller->>+HttpClient: post('/api/v1/storage/batch-presign-upload', body, { signal, headers })
+    HttpClient->>HttpClient: Resolve target = new URL(pathOrUrl, BACKEND_URL)
+
+    alt target.origin !== base.origin (Origin-Pinning check)
+        HttpClient-->>Caller: throw InternalOriginMismatchException (prevent SSRF / secret leak)
+    else Origin matches BACKEND_URL
+        HttpClient->>HttpClient: Strip any caller-supplied 'x-internal-service-key' header
+        HttpClient->>+OutToken: getSigningKey()
+        OutToken->>OutToken: Validate INTERNAL_SERVICE_KEY (/^[\\x21-\\x7e]+$/)
+        alt Missing or invalid INTERNAL_SERVICE_KEY
+            OutToken-->>HttpClient: throw InternalComConfigurationException
+            HttpClient-->>Caller: Reject
+        else Valid secret
+            OutToken-->>-HttpClient: secret
+            HttpClient->>HttpClient: Set header 'x-internal-service-key': secret
+            HttpClient->>+Guard: HTTP POST (maxRedirects: 0, proxy: false, timeout, signal)
+        end
+    end
+
+    Guard->>+InToken: verifyKey(request.headers['x-internal-service-key'])
+    InToken->>InToken: Validate expected INTERNAL_SERVICE_KEY & supplied type
+    InToken->>InToken: expectedDigest = SHA-256(expected)<br/>suppliedDigest = SHA-256(suppliedKey)
+    InToken->>InToken: timingSafeEqual(expectedDigest, suppliedDigest)
+    InToken-->>-Guard: boolean
+
+    alt verifyKey == false
+        Guard-->>HttpClient: 401 Unauthorized (UnauthorizedException)
+        HttpClient-->>Caller: throw InternalHttpException(401)
+    else verifyKey == true
+        Guard->>+Controller: Allow request -> execute controller handler
+        Controller-->>-Guard: 200 OK (JSON response)
+        Guard-->>-HttpClient: 200 OK
+        HttpClient-->>-Caller: response.data
+    end

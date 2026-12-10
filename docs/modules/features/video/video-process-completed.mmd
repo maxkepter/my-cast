@@ -1,0 +1,54 @@
+sequenceDiagram
+    autonumber
+    actor Creator as Creator
+    participant Frontend as Frontend
+    participant StreamSvc as VideoStatusStreamService (SSE)
+    participant Runner as RedisStreamRunner
+    participant Consumer as VideoProcessCompletedConsumer
+    participant Inbox as InboxService (INBOX_SERVICE)
+    participant Handler as VideoProcessCompletedHandler
+    box rgb(33, 66, 99) "Infrastructure Layer"
+        participant RedisStream as Redis Stream (video.process.completed)
+        participant Postgres as PostgreSQL (inbox_messages / videos)
+    end
+
+    RedisStream-)Runner: XREADGROUP (group='video-service-group', VideoProcessCompletedEvent)
+    Runner->>+Consumer: handleVideoProcessCompleted(rawPayload)
+    Consumer->>Consumer: plainToInstance(VideoProcessCompletedMessageDto) + validate()
+
+    Consumer->>+Inbox: executeOnce(inboxReq, event, videoProcessCompletedHandler)
+    Inbox->>+Postgres: claimForExecution(eventId, consumer='VideoProcessCompletedConsumer')
+    Postgres-->>-Inbox: claim status
+
+    alt Duplicate or already PROCESSED
+        Inbox-->>Consumer: false (skip)
+        Consumer-->>Runner: resolved
+        Runner-)RedisStream: XACK
+    else Claimed for execution
+        Inbox->>+Handler: handle(VideoProcessCompletedEvent)
+        Handler->>Postgres: videoRepo.findOne({ videoId })
+        Postgres-->>Handler: Video entity
+
+        alt Video missing, owner/key mismatch, or terminal (PROCESSED / FAILED)
+            Handler-->>Inbox: log warning & return safely
+        else Video in UPLOADED or PROCESSING
+            Handler->>+Postgres: createQueryBuilder().update(Video).set({ videoStatus: PROCESSED, processingMetadata, thumbnail })
+            Note over Postgres: Conditional update WHERE videoStatus IN (UPLOADED, PROCESSING)
+            Postgres-->>-Handler: result.affected = 1
+
+            Handler->>StreamSvc: emitStatus({ videoId, status: PROCESSED, event: 'completed' })
+            StreamSvc-->>Frontend: SSE event: completed (JSON payload) + subject.complete()
+            Frontend-->>Creator: Render Ready Player + HLS Playback
+            Handler-->>-Inbox: void
+        end
+
+        Inbox->>Postgres: markAsProcessed(inboxId)
+        Inbox-->>-Consumer: true
+        Consumer-->>-Runner: resolved
+        Runner-)RedisStream: XACK
+    end
+
+    opt Handler throws transient error
+        Inbox->>Postgres: markAsFailed(inboxId, error)
+        Runner->>Runner: Skip XACK -> xautoclaim retry (<= maxRetries) -> video.process.completed:dlq
+    end

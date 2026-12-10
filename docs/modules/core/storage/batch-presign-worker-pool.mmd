@@ -1,0 +1,108 @@
+sequenceDiagram
+    autonumber
+    actor Job as VideoProcessService (Attempt)
+
+    box rgb(40, 75, 55) "Video Transcoder - Storage & InternalCom"
+        participant CloudStorage as HttpCloudStorageService (Pool <= 32, default 10)
+        participant InternalClient as InternalHttpClientService (x-internal-service-key)
+        participant ExternalFetch as Node fetch (Pure HTTP, no internal key)
+    end
+
+    box rgb(33, 66, 99) "Backend - Storage Module"
+        participant InternalCtrl as StorageInternalController (@InternalEndpoint)
+        participant S3Service as S3StorageService & StoragePoolManager
+    end
+
+    box rgb(70, 50, 85) "Persistence & Object Storage"
+        participant PostgresDB as PostgreSQL (storages, storage_nodes)
+        participant S3 as S3 / R2 / MinIO (Pinned Node)
+    end
+
+    opt isRetry == true (Cleanup stale artifacts before transcode)
+        Job->>+CloudStorage: deleteFolderSubPrefixes({ folderKey, nodeId, subPrefixes })
+        CloudStorage->>+InternalClient: POST /api/v1/storage/delete-subprefixes
+        InternalClient->>+InternalCtrl: POST /api/v1/storage/delete-subprefixes
+        InternalCtrl->>+S3Service: deleteFolderSubPrefixes(input)
+        S3Service->>PostgresDB: Verify folderKey pin & nodeId
+        loop ListObjectsV2 + DeleteObjects (<= 1000 keys/batch)
+            S3Service->>S3: Delete objects under <folderKey><subPrefix>
+        end
+        Note over S3Service,S3: Root files (video.*, thumbnail.*) in folderKey are preserved
+        S3Service->>PostgresDB: syncUsedBytes(nodeId)
+        S3Service-->>-InternalCtrl: { deletedCount, remainingFolderBytes }
+        InternalCtrl-->>-InternalClient: 200 OK
+        InternalClient-->>-CloudStorage: DeleteFolderSubPrefixesResult
+        CloudStorage-->>-Job: Cleaned
+    end
+
+    Note over Job,CloudStorage: After FFmpeg transcode -> VideoArtifactUploadPlanner splits parallelItems vs finalSequentialItems
+    Job->>+CloudStorage: uploadFolderBatch({ folderKey, nodeId, items, finalSequentialItems, hooks })
+
+    Note over CloudStorage,S3: Phase 1 - Chunked Presign (<= 1000 items/chunk) & Bounded Worker Pool (.ts, sprites, thumb, preview)
+    loop For each chunk of orderedPlan (<= 1000 items)
+        CloudStorage->>CloudStorage: hooks.beforeControlPlaneCall('batchPresignUpload') -> verifyAttempt()
+        CloudStorage->>+InternalClient: POST /api/v1/storage/batch-presign-upload
+        InternalClient->>+InternalCtrl: POST /api/v1/storage/batch-presign-upload
+        InternalCtrl->>+S3Service: batchPresignUpload(input)
+        S3Service->>S3Service: StorageKeyValidationPolicy.assertKeyInFolder()<br/>Validate item.size <= 100MB, check pin & quota
+        S3Service->>S3Service: Sign PutObjectCommand URLs via node.client
+        S3Service-->>-InternalCtrl: { folderKey, nodeId, expiresAt, urls }
+        InternalCtrl-->>-InternalClient: 200 OK
+        InternalClient-->>-CloudStorage: BatchPresignUploadResult
+
+        Note over CloudStorage: Hold finalSequentialItems URLs aside in heldFinalUrls
+        CloudStorage->>CloudStorage: runBoundedUploadPool(chunkParallel, concurrency = min(poolSize, 32))
+        loop Bounded Workers (shared cursor, Stream Factory per PUT, maxPutAttempts retry)
+            CloudStorage->>+ExternalFetch: PUT presignedUrl (Stream, Content-Type, Content-Length, Cache-Control, AbortSignal)
+            ExternalFetch->>+S3: PUT object bytes (no x-internal-service-key)
+            alt Transient error (5xx / 429 / network)
+                S3-->>ExternalFetch: 5xx / timeout
+                ExternalFetch-->>CloudStorage: StorageConnectionException -> backoff + jitter (pauseStall if all sleeping)
+            else 4xx client error
+                S3-->>ExternalFetch: 4xx
+                ExternalFetch-->>CloudStorage: StorageClientException -> poolController.abort() (fail-fast)
+            else 200 OK
+                S3-->>-ExternalFetch: 200 OK (ETag)
+                ExternalFetch-->>-CloudStorage: Done -> hooks.onProgress(bytes)
+            end
+        end
+    end
+
+    Note over CloudStorage,S3: Phase 2 - Ordering Barrier: variants (.m3u8) then master.m3u8 strictly after 100% parallelItems
+    loop For each finalItem in finalSequentialItems (variants -> master.m3u8)
+        opt Presigned URL missing or expiring soon
+            CloudStorage->>InternalClient: POST /api/v1/storage/batch-presign-upload (single item)
+            InternalClient-->>CloudStorage: Fresh presigned URL
+        end
+        CloudStorage->>+ExternalFetch: PUT finalItem.localPath -> presignedUrl
+        ExternalFetch->>+S3: PUT playlist / master.m3u8
+        S3-->>-ExternalFetch: 200 OK
+        ExternalFetch-->>-CloudStorage: Done
+    end
+
+    Note over CloudStorage,PostgresDB: Phase 3 - Batch Confirm (<= 5000 keys/chunk) & missingKeys recovery
+    loop round = 0 .. maxConfirmRounds
+        CloudStorage->>CloudStorage: hooks.beforeControlPlaneCall('batchConfirmUpload') -> verifyAttempt()
+        CloudStorage->>+InternalClient: POST /api/v1/storage/batch-confirm
+        InternalClient->>+InternalCtrl: POST /api/v1/storage/batch-confirm
+        InternalCtrl->>+S3Service: batchConfirmUpload(input)
+        loop ListObjectsV2 (Prefix = folderKey)
+            S3Service->>S3: ListObjectsV2Command
+            S3-->>S3Service: Page Contents (verify existence & Size <= 100MB)
+        end
+        alt missingKeys.length == 0
+            S3Service->>PostgresDB: Upsert single StorageObject row (storageKey = folderKey, status = READY, size = totalFolderBytes)
+            S3Service->>PostgresDB: syncUsedBytes(nodeId) + pool.updateCachedUsedBytes()
+        end
+        S3Service-->>-InternalCtrl: { confirmed, confirmedCount, totalFolderBytes, missingKeys }
+        InternalCtrl-->>-InternalClient: 200 OK
+        InternalClient-->>-CloudStorage: BatchConfirmUploadResult
+
+        alt missingKeys.length == 0
+            CloudStorage-->>Job: { folderKey, nodeId, uploadedCount, totalFolderBytes }
+        else missingKeys.length > 0 && round < maxConfirmRounds
+            CloudStorage->>CloudStorage: Re-presign & re-upload only missingKeys
+        else missingKeys.length > 0 && round == maxConfirmRounds
+            CloudStorage-->>-Job: throw StorageConnectionException
+        end
+    end
