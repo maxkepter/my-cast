@@ -1,28 +1,25 @@
 # MyCast
 
-> Nền tảng chia sẻ video, podcast và nội dung đa phương tiện — **Dự án cá nhân (Solo Project)** tập trung vào kiến trúc hệ thống phân tán, xử lý bất đồng bộ tin cậy và khả năng chịu lỗi.
-
 **MyCast** là nền tảng chia sẻ video, podcast và nội dung đa phương tiện. Trọng tâm kỹ thuật của dự án là **xử lý bất đồng bộ trong hệ thống phân tán**: tiếp nhận video nhanh, chuyển công việc nặng sang dịch vụ riêng và trao đổi kết quả qua các kênh thông điệp.
 
 Hệ thống được thiết kế để đối mặt với các lỗi như mất kết nối mạng, broker tạm thời không khả dụng hoặc tiến trình/pod dừng đột ngột. Các cơ chế phục hồi trong mã nguồn giảm rủi ro mất công việc, nhưng **không đảm bảo exactly-once hay tự phục hồi mọi trường hợp**. Những giới hạn hiện tại được nêu bên dưới.
 
 ---
 
-## Tổng quan nhanh (Dành cho Nhà tuyển dụng)
+## Tổng quan hệ thống
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| **Vai trò & Quy mô** | Solo Full-stack & System Engineer (Thiết kế kiến trúc, Backend, Transcoder Worker, Frontend, Docker & CI) |
 | **Kiến trúc cốt lõi** | Modular Monolith (DDD) + Decoupled Producer–Consumer Workers, Transactional Outbox & Lease-Fenced Inbox, Hierarchical `JobWatcher` |
 | **Stack chính** | TypeScript, NestJS 11, Next.js 16 (React 19, Tailwind CSS, HLS.js), PostgreSQL 16 (TypeORM), RabbitMQ 3, Redis 7 (Streams / BullMQ), FFmpeg/FFprobe, S3 / MinIO / Cloudflare R2 |
 | **Chất lượng & CI/CD** | Vitest, `oxlint`, `next build` / `nest build`, path-filtered GitHub Actions CI & Docker Compose |
-| **Danh mục Tài liệu** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) |
+| **Tài liệu kỹ thuật** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) |
 
 ---
 
-## Hướng dẫn Nhà tuyển dụng Tự kiểm chứng theo từng mục trong CV (CV Verification Matrix)
+## Kiến trúc & Điểm nhấn kỹ thuật
 
-Mỗi mục trong CV cho dự án **MyCast (Solo)** đều được ánh xạ trực tiếp tới tài liệu kiến trúc, mã nguồn thực thi, unit/integration test và lệnh `vitest` chạy độc lập tại máy cục bộ.
+Mỗi thành phần cốt lõi trong hệ thống được tổ chức tách biệt qua hợp đồng (DI contracts / message schemas), đi kèm sơ đồ luồng, mã nguồn và bộ test độc lập:
 
 ### 1. Modular Monolith (DDD), Decoupled Producer–Consumer Workers & Broker–SSE
 - **Giải thích kỹ thuật:** Backend ([`app/backend/`](app/backend/)) tổ chức theo Domain-Driven Design (`core/`, `features/`, `infra/`), tách biệt ranh giới giữa các module bằng DI contracts thay vì import nội bộ chéo. Khi client hoàn tất upload, API Producer chỉ ghi trạng thái vào PostgreSQL và trả về ngay; công việc FFmpeg nặng được đẩy qua **RabbitMQ** (4 tầng retry TTL `2m → 5m → 10m → 30m` và DLQ `video.transcode.dlq`) sang microservice consumer độc lập ([`app/video-transcoder/`](app/video-transcoder/)). Kết quả xử lý quay lại backend qua **Redis Streams** (`XREADGROUP`, `XAUTOCLAIM`, `XACK`) để phát trạng thái real-time qua **SSE** (`@Sse(':videoId/status/events')` kèm snapshot ban đầu và heartbeat 20s).
@@ -36,7 +33,7 @@ Mỗi mục trong CV cho dự án **MyCast (Solo)** đều được ánh xạ tr
 - **Kiểm thử (`.spec.ts`):**
   - [`video-upload.service.spec.ts`](app/backend/src/modules/features/video/application/services/video-upload.service.spec.ts), [`video-process-completed.consumer.spec.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts), [`video-process-failed.consumer.spec.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts)
   - [`video-process.topology.spec.ts`](app/video-transcoder/src/modules/core/video-process/infra/messaging/video-process.topology.spec.ts), [`video-process.service.spec.ts`](app/video-transcoder/src/modules/core/video-process/application/services/video-process.service.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/features/video/application/services/video-upload.service.spec.ts src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts
 cd app/video-transcoder && npx vitest run src/modules/core/video-process/infra/messaging/video-process.topology.spec.ts src/modules/core/video-process/application/services/video-process.service.spec.ts
@@ -52,7 +49,7 @@ cd app/video-transcoder && npx vitest run src/modules/core/video-process/infra/m
 - **Kiểm thử (`.spec.ts`):**
   - [`outbox-processor.service.spec.ts`](app/backend/src/modules/core/messaging/application/services/outbox-processor.service.spec.ts)
   - [`inbox.service.spec.ts`](app/video-transcoder/src/modules/core/messaging/contracts/inbox/inbox.service.spec.ts), [`video-upload.consumer.spec.ts`](app/video-transcoder/src/modules/core/video-process/infra/consumers/video-upload.consumer.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/core/messaging/application/services/outbox-processor.service.spec.ts
 cd app/video-transcoder && npx vitest run src/modules/core/messaging/contracts/inbox/inbox.service.spec.ts src/modules/core/video-process/infra/consumers/video-upload.consumer.spec.ts
@@ -67,7 +64,7 @@ cd app/video-transcoder && npx vitest run src/modules/core/messaging/contracts/i
   - [`root-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/root-job-watcher.session.ts), [`child-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/child-job-watcher.session.ts)
 - **Kiểm thử (`.spec.ts`):**
   - [`job-watcher.service.spec.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/job-watcher.service.spec.ts), [`job-watcher.module.spec.ts`](app/video-transcoder/src/modules/core/job-watcher/job-watcher.module.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+- **Chạy test thành phần:**
 ```bash
 cd app/video-transcoder && npx vitest run src/modules/core/job-watcher/application/services/job-watcher.service.spec.ts src/modules/core/job-watcher/job-watcher.module.spec.ts
 ```
@@ -84,7 +81,7 @@ cd app/video-transcoder && npx vitest run src/modules/core/job-watcher/applicati
   - [`storage-pool-manager.spec.ts`](app/backend/src/modules/core/storage/application/services/storage-pool-manager.spec.ts), [`s3-storage.service.spec.ts`](app/backend/src/modules/core/storage/infrastructure/s3-storage.service.spec.ts)
   - [`video-playback.service.spec.ts`](app/backend/src/modules/features/video/application/services/video-playback.service.spec.ts), [`hls-manifest-rewriter.spec.ts`](app/backend/src/modules/features/video/domain/services/hls-manifest-rewriter.spec.ts)
   - [`http-cloud-storage.service.spec.ts`](app/video-transcoder/src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/core/storage/application/services/storage-pool-manager.spec.ts src/modules/core/storage/infrastructure/s3-storage.service.spec.ts src/modules/features/video/application/services/video-playback.service.spec.ts src/modules/features/video/domain/services/hls-manifest-rewriter.spec.ts
 cd app/video-transcoder && npx vitest run src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.spec.ts
@@ -99,7 +96,7 @@ cd app/video-transcoder && npx vitest run src/modules/core/storage/cloud-storage
   - [`.github/workflows/backend.yml`](.github/workflows/backend.yml), [`.github/workflows/video-transcoder.yml`](.github/workflows/video-transcoder.yml), [`.github/workflows/frontend.yml`](.github/workflows/frontend.yml)
 - **Kiểm thử (`.spec.ts`):**
   - [`auth.service.spec.ts`](app/backend/src/modules/features/auth/application/services/auth.service.spec.ts), [`role.guard.spec.ts`](app/backend/src/modules/features/auth/infra/guards/role.guard.spec.ts), [`auth.controller.spec.ts`](app/backend/src/modules/features/auth/infra/controllers/auth.controller.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/features/auth/application/services/auth.service.spec.ts src/modules/features/auth/infra/guards/role.guard.spec.ts src/modules/features/auth/infra/controllers/auth.controller.spec.ts
 ```
