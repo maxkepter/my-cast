@@ -7,15 +7,15 @@ import type {
   OutboxRes,
   QueueServiceContract,
 } from '../../../../core/messaging';
-import {
-  MockStorageContract,
-  type StorageContract,
-} from '../../../../core/storage';
+import type { StorageContract } from '../../../../core/storage';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
 
 describe('VideoWebhookController', () => {
   let controller: VideoWebhookController;
   let mockVideoRepo: any;
-  let mockQueuePublish: ReturnType<typeof vi.fn>;
+  let mockQueuePublish: ReturnType<
+    typeof vi.fn<QueueServiceContract['publish']>
+  >;
   let mockQueueService: QueueServiceContract;
   let mockStorageContract: StorageContract;
   let mockTxExecute: ReturnType<typeof vi.fn>;
@@ -27,13 +27,15 @@ describe('VideoWebhookController', () => {
       findOne: vi.fn(),
       save: vi.fn().mockImplementation((v) => Promise.resolve(v)),
     };
-    mockQueuePublish = vi.fn().mockResolvedValue([
-      {
-        id: 'outbox-1',
-        eventId: 'evt-1',
-        eventType: 'video.upload',
-      } as OutboxRes,
-    ]);
+    mockQueuePublish = vi
+      .fn<QueueServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'video.upload',
+        } as OutboxRes,
+      ]);
     mockQueueService = {
       publish: mockQueuePublish,
       publishMany: vi.fn().mockResolvedValue([]),

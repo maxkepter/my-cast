@@ -13,5 +13,5 @@ export interface DeleteVideoUseCase {
    * @throws ForbiddenException if the user is not the owner of the video
    * @throws BadRequestException if the request data is invalid
    */
-  execute(authorId: string, videoId: string): Promise<void> | void;
+  deleteVideo(authorId: string, videoId: string): Promise<void> | void;
 }

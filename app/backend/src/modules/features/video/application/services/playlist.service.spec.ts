@@ -10,7 +10,7 @@ import type {
   EventStreamServiceContract,
   OutboxRes,
 } from '../../../../core/messaging';
-import { MockStorageContract } from '../../../../core/storage';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
 import { Playlist } from '../../domain/entities/playlist.entity';
 import { Video } from '../../domain/entities/video.entity';
 import { PlaylistVisibility } from '../../domain/enums/playlist-visibility.enum';
@@ -34,7 +34,9 @@ describe('PlaylistService', () => {
   let service: PlaylistService;
   let playlistRepo: any;
   let videoRepo: any;
-  let publishMock: ReturnType<typeof vi.fn>;
+  let publishMock: ReturnType<
+    typeof vi.fn<EventStreamServiceContract['publish']>
+  >;
   let eventStreamService: EventStreamServiceContract;
   let storage: any;
 
@@ -102,13 +104,15 @@ describe('PlaylistService', () => {
       find: vi.fn(),
     };
 
-    publishMock = vi.fn().mockResolvedValue([
-      {
-        id: 'outbox-1',
-        eventId: 'evt-1',
-        eventType: 'playlist.created',
-      } as OutboxRes,
-    ]);
+    publishMock = vi
+      .fn<EventStreamServiceContract['publish']>()
+      .mockResolvedValue([
+        {
+          id: 'outbox-1',
+          eventId: 'evt-1',
+          eventType: 'playlist.created',
+        } as OutboxRes,
+      ]);
     eventStreamService = {
       publish: publishMock,
       publishMany: vi.fn().mockResolvedValue([]),
@@ -387,7 +391,12 @@ describe('PlaylistService', () => {
       );
       playlistRepo.findOne.mockResolvedValue(pl);
       videoRepo.find.mockResolvedValue([
-        mockVideo('v-1', VideoVisibility.PUBLIC, authorId, VideoStatus.PROCESSED),
+        mockVideo(
+          'v-1',
+          VideoVisibility.PUBLIC,
+          authorId,
+          VideoStatus.PROCESSED,
+        ),
         mockVideo(
           'v-2',
           VideoVisibility.PRIVATE,
@@ -432,9 +441,9 @@ describe('PlaylistService', () => {
     });
 
     it('throws UnauthorizedException when guest passes "me"', async () => {
-      await expect(
-        service.getPlayListByAuthorId('me', null),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.getPlayListByAuthorId('me', null)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('throws BadRequestException when authorId is not a valid UUID', async () => {

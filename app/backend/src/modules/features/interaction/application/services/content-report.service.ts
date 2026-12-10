@@ -40,14 +40,6 @@ export class ContentReportService implements CreateReportUseCase {
     private readonly cacheService: CacheService,
   ) {}
 
-  async execute(
-    reporterId: string | null,
-    dto: CreateReportReqDto,
-    reporterIp?: string | null,
-  ): Promise<ReportSubmissionResDto> {
-    return this.createReport(reporterId, dto, reporterIp);
-  }
-
   async createReport(
     reporterId: string | null,
     dto: CreateReportReqDto,

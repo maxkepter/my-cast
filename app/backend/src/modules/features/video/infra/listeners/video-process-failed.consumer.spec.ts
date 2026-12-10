@@ -28,6 +28,13 @@ describe('VideoProcessFailedConsumer', () => {
         await h.handle(data);
         return true;
       }),
+      claimWithLease: vi.fn(),
+      renewLease: vi.fn().mockResolvedValue(true),
+      verifyAttempt: vi.fn().mockResolvedValue(true),
+      markFailedReleaseLease: vi.fn().mockResolvedValue(true),
+      markExhausted: vi.fn().mockResolvedValue(true),
+      completeWithOutbox: vi.fn().mockResolvedValue(true),
+      failTerminalWithOutbox: vi.fn().mockResolvedValue(true),
     };
 
     consumer = new VideoProcessFailedConsumer(

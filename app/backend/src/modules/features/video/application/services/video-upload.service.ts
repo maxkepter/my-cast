@@ -53,24 +53,6 @@ export class VideoUploadService
     private readonly videoStatusStreamService: VideoStatusStreamService,
   ) {}
 
-  execute(
-    authorId: string,
-    req: InitiateVideoUploadReq,
-  ): Promise<InitiateVideoUploadRes>;
-  execute(
-    authorId: string,
-    req: CompleteVideoUploadReq,
-  ): Promise<CompleteVideoUploadRes>;
-  async execute(
-    authorId: string,
-    req: InitiateVideoUploadReq | CompleteVideoUploadReq,
-  ): Promise<InitiateVideoUploadRes | CompleteVideoUploadRes> {
-    if ('fileName' in req) {
-      return this.initiateUpload(authorId, req);
-    }
-    return this.completeUpload(authorId, req);
-  }
-
   async initiateUpload(
     authorId: string,
     req: InitiateVideoUploadReq,

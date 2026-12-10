@@ -10,10 +10,8 @@ import { UserCreatedEvent } from '../../../../features/user/domain/events/user-c
 import { SendVerificationEmailHandler } from '../../application/handlers/send-verification-email.handler';
 import { SendWelcomeEmailHandler } from '../../application/handlers/send-welcome-email.handler';
 import { MAIL_MESSAGING_TOPOLOGY } from '../messaging/mail-messaging.topology';
+import { UUID_REGEX } from '../../../../../common/utils/uuid.util';
 import { MailListener } from './mail.listener';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 describe('MailListener', () => {
   let executeOnceMock: ReturnType<typeof vi.fn>;

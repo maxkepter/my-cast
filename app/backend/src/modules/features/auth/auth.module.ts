@@ -11,6 +11,7 @@ import { RefreshTokenService } from './application/services/refresh-token.servic
 import { AuthController } from './infra/controllers/auth.controller';
 import { JwtStrategy } from './infra/strategies/jwt.strategy';
 import { JwtGuard } from './infra/guards/jwt.guard';
+import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
 import { RoleGuard } from './infra/guards/role.guard';
 import { UserModule } from '../user/user.module';
 import { MessagingModule } from '../../core/messaging';
@@ -40,12 +41,14 @@ import { AUTH_MESSAGING_TOPOLOGY } from './infra/messaging/auth-messaging.topolo
     RefreshTokenService,
     JwtStrategy,
     JwtGuard,
+    OptionalJwtGuard,
     RoleGuard,
   ],
   exports: [
     AuthService,
     RefreshTokenService,
     JwtGuard,
+    OptionalJwtGuard,
     RoleGuard,
     JwtModule,
     PassportModule,

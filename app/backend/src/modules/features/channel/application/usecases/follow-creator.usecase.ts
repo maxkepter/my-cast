@@ -8,7 +8,7 @@ export interface FollowCreatorUseCase {
    * @param followerId - ID của user theo dõi.
    * @returns Trạng thái follow và số lượng follower mới.
    */
-  execute(
+  followCreator(
     channelId: string,
     followerId: string,
   ): Promise<FollowStatusResDto> | FollowStatusResDto;

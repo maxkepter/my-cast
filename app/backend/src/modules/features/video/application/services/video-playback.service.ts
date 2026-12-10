@@ -62,13 +62,6 @@ export class VideoPlaybackService implements WatchVideoUseCase {
         : DEFAULT_PRESIGN_TTL_SECONDS;
   }
 
-  async execute(
-    videoId: string,
-    userId?: string | null,
-  ): Promise<WatchVideoRes> {
-    return this.watchVideo(videoId, userId);
-  }
-
   async watchVideo(
     videoId: string,
     viewerId?: string | null,
@@ -132,7 +125,7 @@ export class VideoPlaybackService implements WatchVideoUseCase {
           viewerId,
         );
         if (ch) {
-          channel = {
+          channel = WatchVideoChannelRes.of({
             channelId: ch.channelId,
             ownerId: ch.ownerId,
             name: ch.name,
@@ -140,7 +133,7 @@ export class VideoPlaybackService implements WatchVideoUseCase {
             avatarUrl: ch.avatarUrl,
             followersCount: ch.followersCount,
             isFollowedByViewer: ch.isFollowedByViewer,
-          };
+          });
         }
       } catch (error) {
         this.logger.warn(
@@ -196,9 +189,7 @@ export class VideoPlaybackService implements WatchVideoUseCase {
       (viewerId
         ? this.playbackTokenService.issueToken(videoId, viewerId)
         : null);
-    const ptQuery = effectivePt
-      ? `?pt=${encodeURIComponent(effectivePt)}`
-      : '';
+    const ptQuery = effectivePt ? `?pt=${encodeURIComponent(effectivePt)}` : '';
 
     return this.hlsRewriter.rewriteMasterPlaylist(
       rawM3u8,
@@ -296,9 +287,7 @@ export class VideoPlaybackService implements WatchVideoUseCase {
     }
   }
 
-  private async presignPublicAsset(
-    keyOrUrl?: string | null,
-  ): Promise<string> {
+  private async presignPublicAsset(keyOrUrl?: string | null): Promise<string> {
     if (!keyOrUrl) {
       return '';
     }

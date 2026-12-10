@@ -58,55 +58,6 @@ export class CommentService
     private readonly channelQuery?: ChannelQueryContract,
   ) {}
 
-  execute(
-    videoId: string,
-    parentId?: string | null,
-    page?: number,
-    limit?: number,
-  ): Promise<CommentItemResDto[]>;
-  execute(
-    authorId: string,
-    dto: CreateCommentReqDto,
-  ): Promise<CommentItemResDto>;
-  execute(
-    commentId: string,
-    authorId: string,
-    dto: UpdateCommentReqDto,
-  ): Promise<CommentItemResDto>;
-  execute(
-    commentId: string,
-    currentUserId: string,
-    currentUserRole?: string,
-  ): Promise<boolean>;
-  async execute(...args: any[]): Promise<any> {
-    if (
-      args.length === 2 &&
-      typeof args[1] === 'object' &&
-      args[1] !== null &&
-      'content' in args[1] &&
-      'videoId' in args[1]
-    ) {
-      return this.createComment(args[0], args[1]);
-    }
-    if (
-      args.length === 3 &&
-      typeof args[2] === 'object' &&
-      args[2] !== null &&
-      'content' in args[2]
-    ) {
-      return this.updateComment(args[0], args[1], args[2]);
-    }
-    if (
-      (args.length === 2 ||
-        (args.length === 3 && typeof args[2] === 'string')) &&
-      typeof args[0] === 'string' &&
-      typeof args[1] === 'string'
-    ) {
-      return this.deleteComment(args[0], args[1], args[2]);
-    }
-    return this.viewComments(args[0], args[1], args[2], args[3]);
-  }
-
   async viewComments(
     videoId: string,
     parentId?: string | null,

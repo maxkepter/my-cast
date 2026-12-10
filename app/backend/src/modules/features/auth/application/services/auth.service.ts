@@ -154,12 +154,9 @@ export class AuthService
   }
 
   private async generateAuthRes(user: User): Promise<AuthRes> {
-    const payload: JwtRes = {
-      sub: user.userId,
-      role: user.role,
-    };
+    const payload = JwtRes.of(user.userId, user.role);
 
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessToken = await this.jwtService.signAsync({ ...payload });
 
     const refreshTokenDays = Number(
       this.configService.get<number>('REFRESH_TOKEN_DAYS', 7),
@@ -170,10 +167,6 @@ export class AuthService
       refreshTokenDays,
     );
 
-    return {
-      accessToken,
-      refreshToken: refreshToken.token,
-      user: UserRes.of(user),
-    };
+    return AuthRes.of(accessToken, refreshToken.token, UserRes.of(user));
   }
 }

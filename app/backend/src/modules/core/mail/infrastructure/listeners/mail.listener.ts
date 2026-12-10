@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
 import { DomainEvent } from '../../../../../common/domain/domain-event';
+import { toDeterministicUuid } from '../../../../../common/utils/uuid.util';
 import {
   INBOX_SERVICE,
   InboxServiceContract,
@@ -13,17 +13,6 @@ import { SendVerificationEmailHandler } from '../../application/handlers/send-ve
 import { SendWelcomeEmailHandler } from '../../application/handlers/send-welcome-email.handler';
 
 const USER_EVENTS_EXCHANGE = 'user.events';
-
-function toDeterministicUuid(seed: string): string {
-  const hex = createHash('sha256').update(seed).digest('hex');
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `4${hex.slice(13, 16)}`,
-    `8${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join('-');
-}
 
 @Injectable()
 export class MailListener {

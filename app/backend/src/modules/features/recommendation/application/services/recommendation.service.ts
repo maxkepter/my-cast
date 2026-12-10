@@ -9,9 +9,10 @@ import {
 } from '../../../channel/contracts/channel-query.contract';
 import {
   RecommendedVideoCandidate,
+  VIDEO_QUERY_CONTRACT,
   VideoQueryContract,
 } from '../../../video/contracts/video-query.contract';
-import { VIDEO_QUERY_CONTRACT } from '../../../video/video.module';
+import { RecommendationContract } from '../../contracts/recommendation.contract';
 import {
   buildChannelTrendingCacheKey,
   CHANNEL_TRENDING_FETCH_LIMIT,
@@ -33,7 +34,9 @@ import {
 import { RecommendationUseCase } from '../usecases/get-recommendations.usecase';
 
 @Injectable()
-export class RecommendationService implements RecommendationUseCase {
+export class RecommendationService
+  implements RecommendationUseCase, RecommendationContract
+{
   private readonly logger = new Logger(RecommendationService.name);
 
   constructor(

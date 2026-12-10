@@ -17,10 +17,8 @@ import { Comment } from './domain/entities/comment.entity';
 import { ContentReport } from './domain/entities/content-report.entity';
 import { UserBlock } from './domain/entities/user-block.entity';
 import { CommentAuthorizationPolicy } from './domain/services/comment-authorization.policy';
-import {
-  MockVideoQueryContract,
-  VideoQueryContract,
-} from '../video/contracts/video-query.contract';
+import { VideoQueryContract } from '../video/contracts/video-query.contract';
+import { MockVideoQueryContract } from '../video/contracts/mock/video-query.contract.mock';
 
 describe('Interaction Module Domain Layer', () => {
   describe('Value Objects', () => {

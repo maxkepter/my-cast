@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ChannelService } from './channel.service';
-import { MockChannelSearchContract } from '../../contracts/channel-search.contract';
+import { MockChannelSearchContract } from '../../contracts/mock/channel-search.contract.mock';
 import { Channel } from '../../domain/entities/channel.entity';
 import { ChannelFollower } from '../../domain/entities/channel-follower.entity';
 import { ChannelStatus } from '../../domain/enums/channel-status.enum';
@@ -41,8 +41,8 @@ describe('ChannelService', () => {
   let dataSource: {
     transaction: ReturnType<typeof vi.fn>;
   };
-  let eventEmitter: {
-    emit: ReturnType<typeof vi.fn>;
+  let eventStreamService: {
+    publish: ReturnType<typeof vi.fn>;
   };
 
   const channelId = '11111111-1111-4111-8111-111111111111';
@@ -94,15 +94,15 @@ describe('ChannelService', () => {
       transaction: vi.fn(async (cb) => cb(txManager)),
     };
 
-    eventEmitter = {
-      emit: vi.fn(),
+    eventStreamService = {
+      publish: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new ChannelService(
       channelRepo as any,
       followerRepo as any,
       dataSource as any,
-      eventEmitter as any,
+      eventStreamService as any,
     );
   });
 
@@ -183,7 +183,7 @@ describe('ChannelService', () => {
       await expect(service.followCreator(channelId, ownerId)).rejects.toThrow(
         BadRequestException,
       );
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
 
     it('follows creator transactionally, increments counter atomically, and emits event', async () => {
@@ -195,8 +195,7 @@ describe('ChannelService', () => {
 
       expect(txManager.save).toHaveBeenCalled();
       expect(txQueryBuilder.update).toHaveBeenCalledWith(Channel);
-      expect(eventEmitter.emit).toHaveBeenCalledWith(
-        CreatorFollowedEvent.EVENT_NAME,
+      expect(eventStreamService.publish).toHaveBeenCalledWith(
         expect.any(CreatorFollowedEvent),
       );
       expect(res.isFollowing).toBe(true);
@@ -213,7 +212,7 @@ describe('ChannelService', () => {
       const res = await service.followCreator(channelId, viewerId);
 
       expect(txManager.save).not.toHaveBeenCalled();
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventStreamService.publish).not.toHaveBeenCalled();
       expect(res.isFollowing).toBe(true);
       expect(res.followersCount).toBe(10);
     });
@@ -230,8 +229,7 @@ describe('ChannelService', () => {
       const res = await service.unfollowCreator(channelId, viewerId);
 
       expect(txManager.remove).toHaveBeenCalledWith(ChannelFollower, existing);
-      expect(eventEmitter.emit).toHaveBeenCalledWith(
-        CreatorUnfollowedEvent.EVENT_NAME,
+      expect(eventStreamService.publish).toHaveBeenCalledWith(
         expect.any(CreatorUnfollowedEvent),
       );
       expect(res.isFollowing).toBe(false);
@@ -284,8 +282,7 @@ describe('ChannelService', () => {
 
       expect(created.ownerId).toBe(ownerId);
       expect(created.handle).toBe('@newcreator');
-      expect(eventEmitter.emit).toHaveBeenCalledWith(
-        ChannelCreatedEvent.EVENT_NAME,
+      expect(eventStreamService.publish).toHaveBeenCalledWith(
         expect.any(ChannelCreatedEvent),
       );
     });
@@ -386,7 +383,11 @@ describe('ChannelService', () => {
         }),
       ]);
 
-      const result = await service.getChannelsByOwnerIds([ownerId, ownerId, ownerId2]);
+      const result = await service.getChannelsByOwnerIds([
+        ownerId,
+        ownerId,
+        ownerId2,
+      ]);
 
       expect(channelRepo.find).toHaveBeenCalledWith({
         where: {

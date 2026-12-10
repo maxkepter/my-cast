@@ -8,7 +8,7 @@ export interface UnfollowCreatorUseCase {
    * @param followerId - ID của user hủy theo dõi.
    * @returns Trạng thái follow và số lượng follower mới.
    */
-  execute(
+  unfollowCreator(
     channelId: string,
     followerId: string,
   ): Promise<FollowStatusResDto> | FollowStatusResDto;

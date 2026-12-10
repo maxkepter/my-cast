@@ -32,15 +32,15 @@ export class VideoStatusStreamService implements OnModuleDestroy {
   private readonly streams = new Map<string, Subject<VideoStatusEventDto>>();
 
   emitStatus(payload: VideoStatusEventDto): void {
-    const normalized = new VideoStatusEventDto();
-    normalized.videoId = payload.videoId;
-    normalized.status = payload.status;
-    normalized.event =
-      payload.event ?? this.mapStatusToEventType(payload.status);
-    normalized.message = payload.message;
-    normalized.reason = payload.reason;
-    normalized.errorCode = payload.errorCode;
-    normalized.updatedAt = payload.updatedAt ?? new Date().toISOString();
+    const normalized = VideoStatusEventDto.of({
+      videoId: payload.videoId,
+      status: payload.status,
+      event: payload.event ?? this.mapStatusToEventType(payload.status),
+      message: payload.message,
+      reason: payload.reason,
+      errorCode: payload.errorCode,
+      updatedAt: payload.updatedAt ?? new Date().toISOString(),
+    });
 
     const subject = this.streams.get(payload.videoId);
     if (!subject) {
@@ -59,7 +59,7 @@ export class VideoStatusStreamService implements OnModuleDestroy {
     videoId: string,
     initialSnapshot: VideoStatusSnapshot,
   ): Observable<MessageEvent> {
-    const initialEvent: VideoStatusEventDto = {
+    const initialEvent = VideoStatusEventDto.of({
       videoId,
       status: initialSnapshot.status,
       event: this.mapStatusToEventType(initialSnapshot.status),
@@ -72,7 +72,7 @@ export class VideoStatusStreamService implements OnModuleDestroy {
         ),
       errorCode: initialSnapshot.errorCode ?? null,
       updatedAt: initialSnapshot.updatedAt ?? new Date().toISOString(),
-    };
+    });
 
     if (this.isTerminalStatus(initialSnapshot.status)) {
       return of(this.toMessageEvent(initialEvent));

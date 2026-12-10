@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { In } from 'typeorm';
-import { UserEventsHandler } from './application/handlers/user-events.handler';
+import { SyncUserAvatarHandler } from './application/handlers/sync-user-avatar.handler';
 import { UserService } from './application/services/user.service';
-import { MockUserQueryContract } from './contracts/user-query.contract';
+import { MockUserQueryContract } from './contracts/mock/user-query.contract.mock';
 import { User } from './domain/entities/user.entity';
 import { Role } from './domain/enums/role.enum';
 import { UserUpdatedEvent } from './domain/events/user-updated.event';
@@ -21,7 +21,7 @@ function makeUser(overrides: Partial<User> = {}): User {
   return user;
 }
 
-describe('UserService & UserEventsHandler', () => {
+describe('UserService & SyncUserAvatarHandler', () => {
   let userRepo: {
     findOne: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
@@ -34,11 +34,11 @@ describe('UserService & UserEventsHandler', () => {
   let dataSource: {
     transaction: ReturnType<typeof vi.fn>;
   };
-  let eventEmitter: {
-    emit: ReturnType<typeof vi.fn>;
+  let eventStreamService: {
+    publish: ReturnType<typeof vi.fn>;
   };
   let service: UserService;
-  let handler: UserEventsHandler;
+  let handler: SyncUserAvatarHandler;
 
   beforeEach(() => {
     userRepo = {
@@ -57,16 +57,16 @@ describe('UserService & UserEventsHandler', () => {
         }),
       ),
     };
-    eventEmitter = {
-      emit: vi.fn(),
+    eventStreamService = {
+      publish: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new UserService(
       userRepo as never,
       dataSource as never,
-      eventEmitter as never,
+      eventStreamService as never,
     );
-    handler = new UserEventsHandler(service);
+    handler = new SyncUserAvatarHandler(service);
   });
 
   describe('UserQueryContract', () => {
@@ -116,7 +116,11 @@ describe('UserService & UserEventsHandler', () => {
         avatar: 'https://cdn.example.com/avatar.png',
       });
 
-      const batch = await MockUserQueryContract.getUsersByIds(['u-1', 'u-1', '']);
+      const batch = await MockUserQueryContract.getUsersByIds([
+        'u-1',
+        'u-1',
+        '',
+      ]);
       expect(batch).toEqual([
         {
           userId: 'u-1',
@@ -139,9 +143,8 @@ describe('UserService & UserEventsHandler', () => {
         avatar: 'https://cdn.example.com/new.png',
       });
 
-      expect(eventEmitter.emit).toHaveBeenCalledTimes(1);
-      const [eventName, payload] = eventEmitter.emit.mock.calls[0];
-      expect(eventName).toBe(UserUpdatedEvent.EVENT_NAME);
+      expect(eventStreamService.publish).toHaveBeenCalledTimes(1);
+      const [payload] = eventStreamService.publish.mock.calls[0];
       expect(payload).toBeInstanceOf(UserUpdatedEvent);
       expect(payload.userId).toBe('u-1');
       expect(payload.displayName).toBe('Alice New');
@@ -150,14 +153,12 @@ describe('UserService & UserEventsHandler', () => {
 
     it('does not emit UserUpdatedEvent when only email is modified', async () => {
       const user = makeUser({ userId: 'u-1', email: 'old@example.com' });
-      txRepo.findOne
-        .mockResolvedValueOnce(user)
-        .mockResolvedValueOnce(null);
+      txRepo.findOne.mockResolvedValueOnce(user).mockResolvedValueOnce(null);
       txRepo.save.mockImplementationOnce(async (u: User) => u);
 
       await service.updateUser('u-1', { email: 'new@example.com' });
 
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
   });
 
@@ -167,17 +168,17 @@ describe('UserService & UserEventsHandler', () => {
       userRepo.findOne.mockResolvedValueOnce(user);
       userRepo.save.mockImplementationOnce(async (u: User) => u);
 
-      await handler.handleChannelAvatarUpdated({
+      await handler.handle({
         ownerId: 'u-1',
         channelId: 'ch-1',
         avatarUrl: 'https://cdn.example.com/channel-avatar.png',
-      });
+      } as never);
 
       expect(user.profile.avatar).toBe(
         'https://cdn.example.com/channel-avatar.png',
       );
       expect(userRepo.save).toHaveBeenCalledWith(user);
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
 
     it('skips save when avatar is unchanged or user is missing', async () => {
@@ -198,22 +199,22 @@ describe('UserService & UserEventsHandler', () => {
       expect(userRepo.save).not.toHaveBeenCalled();
     });
 
-    it('UserEventsHandler ignores invalid payloads and catches errors', async () => {
-      await handler.handleChannelAvatarUpdated({
+    it('SyncUserAvatarHandler ignores invalid payloads and rethrows DB errors', async () => {
+      await handler.handle({
         ownerId: '',
         channelId: 'ch-1',
         avatarUrl: 'https://cdn.example.com/a.png',
-      });
+      } as never);
       expect(userRepo.findOne).not.toHaveBeenCalled();
 
       userRepo.findOne.mockRejectedValueOnce(new Error('DB failure'));
       await expect(
-        handler.handleChannelAvatarUpdated({
+        handler.handle({
           ownerId: 'u-1',
           channelId: 'ch-1',
           avatarUrl: 'https://cdn.example.com/a.png',
-        }),
-      ).resolves.toBeUndefined();
+        } as never),
+      ).rejects.toThrow('DB failure');
     });
   });
 });

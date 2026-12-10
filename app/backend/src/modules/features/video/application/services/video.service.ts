@@ -67,23 +67,6 @@ export class VideoService
     this.playbackPolicy = playbackPolicy ?? new VideoPlaybackPolicy();
   }
 
-  execute(
-    authorId: string,
-    videoId: string,
-    req: UpdateVideoReq,
-  ): Promise<VideoRes>;
-  execute(authorId: string, videoId: string): Promise<void>;
-  async execute(
-    authorId: string,
-    videoId: string,
-    req?: UpdateVideoReq,
-  ): Promise<VideoRes | void> {
-    if (req) {
-      return this.updateVideo(authorId, videoId, req);
-    }
-    return this.deleteVideo(authorId, videoId);
-  }
-
   async updateVideo(
     authorId: string,
     videoId: string,

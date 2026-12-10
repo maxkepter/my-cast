@@ -244,7 +244,7 @@ describe('ContentReportService', () => {
       expect(result.reportId).toBe(reportId);
     });
 
-    it('delegates execute() to createReport()', async () => {
+    it('creates report via createReport()', async () => {
       videoService.getVideoBasicInfo.mockResolvedValue({
         videoId,
         authorId: 'creator-uuid',
@@ -259,7 +259,7 @@ describe('ContentReportService', () => {
         description: 'Other reason',
       };
 
-      const result = await service.execute(reporterId, dto);
+      const result = await service.createReport(reporterId, dto);
 
       expect(result.reportId).toBe(reportId);
       expect(reportRepo.save).toHaveBeenCalled();

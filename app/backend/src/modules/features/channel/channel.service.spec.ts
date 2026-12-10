@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockUserQueryContract } from '../user/contracts/user-query.contract';
+import { MockUserQueryContract } from '../user/contracts/mock/user-query.contract.mock';
 import { UserUpdatedEvent } from '../user/domain/events/user-updated.event';
-import { ChannelEventsHandler } from './application/handlers/channel-events.handler';
+import { SyncChannelAvatarHandler } from './application/handlers/sync-channel-avatar.handler';
 import { ChannelService } from './application/services/channel.service';
 import { Channel } from './domain/entities/channel.entity';
 import { ChannelFollower } from './domain/entities/channel-follower.entity';
@@ -10,7 +10,7 @@ import { ChannelAvatarUpdatedEvent } from './domain/events/channel-avatar-update
 
 describe('ChannelService (Owner Lookup & Avatar Sync)', () => {
   let service: ChannelService;
-  let handler: ChannelEventsHandler;
+  let handler: SyncChannelAvatarHandler;
   let channelRepo: {
     findOne: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
@@ -25,8 +25,8 @@ describe('ChannelService (Owner Lookup & Avatar Sync)', () => {
   let dataSource: {
     transaction: ReturnType<typeof vi.fn>;
   };
-  let eventEmitter: {
-    emit: ReturnType<typeof vi.fn>;
+  let eventStreamService: {
+    publish: ReturnType<typeof vi.fn>;
   };
 
   const channelId = '11111111-1111-4111-8111-111111111111';
@@ -64,19 +64,19 @@ describe('ChannelService (Owner Lookup & Avatar Sync)', () => {
       transaction: vi.fn(),
     };
 
-    eventEmitter = {
-      emit: vi.fn(),
+    eventStreamService = {
+      publish: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new ChannelService(
       channelRepo as any,
       followerRepo as any,
       dataSource as any,
-      eventEmitter as any,
+      eventStreamService as any,
       MockUserQueryContract,
     );
 
-    handler = new ChannelEventsHandler(service);
+    handler = new SyncChannelAvatarHandler(service);
   });
 
   describe('viewChannel ownerId fallback', () => {
@@ -155,8 +155,7 @@ describe('ChannelService (Owner Lookup & Avatar Sync)', () => {
         avatarUrl: 'https://cdn.example.com/new-avatar.png',
       });
 
-      expect(eventEmitter.emit).toHaveBeenCalledWith(
-        ChannelAvatarUpdatedEvent.EVENT_NAME,
+      expect(eventStreamService.publish).toHaveBeenCalledWith(
         expect.objectContaining({
           ownerId,
           channelId,
@@ -172,13 +171,13 @@ describe('ChannelService (Owner Lookup & Avatar Sync)', () => {
         'https://cdn.example.com/synced.png',
       );
 
-      await handler.handleUserUpdated(event);
+      await handler.handle(event);
 
       expect(channelRepo.update).toHaveBeenCalledWith(
         { ownerId },
         { avatarUrl: 'https://cdn.example.com/synced.png' },
       );
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventStreamService.publish).not.toHaveBeenCalled();
     });
   });
 });

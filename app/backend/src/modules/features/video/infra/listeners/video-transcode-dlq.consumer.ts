@@ -1,6 +1,10 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Nack, RabbitSubscribe } from '@golevelup/nestjs-rabbitmq';
+import {
+  extractEventId,
+  parseObjectPayload,
+} from '../../../../../common/utils/event-payload.util';
+import { isUuid } from '../../../../../common/utils/uuid.util';
 import {
   INBOX_SERVICE,
   InboxServiceContract,
@@ -13,9 +17,6 @@ import {
   VIDEO_TRANSCODE_DLQ,
   VIDEO_TRANSCODE_DLX,
 } from '../messaging/video-messaging.topology';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface AmqpDlqMessage {
   properties?: {
@@ -46,7 +47,7 @@ export class VideoTranscodeDlqConsumer {
   ): Promise<void | Nack> {
     let raw: Record<string, unknown>;
     try {
-      raw = this.parsePayload(rawMessage);
+      raw = parseObjectPayload(rawMessage, VIDEO_TRANSCODE_DLQ);
     } catch (err: unknown) {
       this.logger.error(
         `Acknowledging malformed poison message on ${VIDEO_TRANSCODE_DLQ}: ${err instanceof Error ? err.message : String(err)}`,
@@ -55,7 +56,7 @@ export class VideoTranscodeDlqConsumer {
     }
 
     const videoId = typeof raw.videoId === 'string' ? raw.videoId.trim() : '';
-    if (!UUID_REGEX.test(videoId)) {
+    if (!isUuid(videoId)) {
       this.logger.error(
         `Acknowledging unrecoverable non-UUID videoId poison message on ${VIDEO_TRANSCODE_DLQ}: videoId="${videoId}"`,
       );
@@ -64,7 +65,10 @@ export class VideoTranscodeDlqConsumer {
 
     const serializedPayload =
       typeof rawMessage === 'string' ? rawMessage : JSON.stringify(raw);
-    const eventId = this.extractEventId(raw, serializedPayload, amqpMsg);
+    const eventId = extractEventId(raw, serializedPayload, {
+      fallbackIds: [amqpMsg?.properties?.messageId],
+      seedPrefix: VIDEO_TRANSCODE_DLQ,
+    });
     const headers = amqpMsg?.properties?.headers ?? {};
     const reason = this.extractFailureReason(raw, headers);
     const authorId =
@@ -126,26 +130,6 @@ export class VideoTranscodeDlqConsumer {
     }
   }
 
-  private parsePayload(
-    rawMessage: Record<string, unknown> | string,
-  ): Record<string, unknown> {
-    if (typeof rawMessage === 'string') {
-      const parsed: unknown = JSON.parse(rawMessage);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Invalid JSON object payload');
-      }
-      return parsed as Record<string, unknown>;
-    }
-    if (
-      !rawMessage ||
-      typeof rawMessage !== 'object' ||
-      Array.isArray(rawMessage)
-    ) {
-      throw new Error('Invalid object payload');
-    }
-    return rawMessage;
-  }
-
   private extractFailureReason(
     raw: Record<string, unknown>,
     headers: Record<string, unknown>,
@@ -190,23 +174,5 @@ export class VideoTranscodeDlqConsumer {
       return trimmed.length > 0 ? trimmed : undefined;
     }
     return undefined;
-  }
-
-  private extractEventId(
-    raw: Record<string, unknown>,
-    serializedPayload: string,
-    amqpMsg?: AmqpDlqMessage,
-  ): string {
-    if (typeof raw.id === 'string' && UUID_REGEX.test(raw.id.trim())) {
-      return raw.id.trim();
-    }
-    const msgId = amqpMsg?.properties?.messageId;
-    if (typeof msgId === 'string' && UUID_REGEX.test(msgId.trim())) {
-      return msgId.trim();
-    }
-    const hex = createHash('sha256')
-      .update(`${VIDEO_TRANSCODE_DLQ}:${serializedPayload}`)
-      .digest('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
   }
 }

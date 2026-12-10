@@ -1,8 +1,8 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockCacheService } from '../../../../core/cache/application/interface/cache-service.interface';
-import { MockStorageContract } from '../../../../core/storage';
-import { MockChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
+import { MockStorageContract } from '../../../../core/storage/contracts/mock/storage.contract.mock';
+import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
 import { Video } from '../../domain/entities/video.entity';
 import { VideoStatus } from '../../domain/enums/video-status.enum';
 import { VideoVisibility } from '../../domain/enums/video-visibility.enum';
@@ -118,11 +118,7 @@ describe('VideoPlaybackService', () => {
 
       const res = await service.watchVideo(videoId, viewerId, '127.0.0.1');
 
-      expect(videoRepo.increment).toHaveBeenCalledWith(
-        { videoId },
-        'views',
-        1,
-      );
+      expect(videoRepo.increment).toHaveBeenCalledWith({ videoId }, 'views', 1);
       expect(cache.set).toHaveBeenCalledWith(
         `video:view:cooldown:${videoId}:${viewerId}`,
         '1',

@@ -12,6 +12,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Page, PageReq } from '../../../../../common/dtos/page.dto';
+import { isRfcUuid } from '../../../../../common/utils/uuid.util';
 import {
   EVENT_STREAM_SERVICE,
   EventStreamServiceContract,
@@ -38,9 +39,6 @@ import { CreatePlaylistUseCase } from '../usecases/create-playlist.usecase';
 import { ManagePlaylistUseCase } from '../usecases/manage-playlist.usecase';
 import { WatchPlaylistUseCase } from '../usecases/watch-playlist.usecase';
 
-const RFC_UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 @Injectable()
 export class PlaylistService
   implements
@@ -66,42 +64,6 @@ export class PlaylistService
     playbackPolicy?: VideoPlaybackPolicy,
   ) {
     this.policy = playbackPolicy ?? new VideoPlaybackPolicy();
-  }
-
-  execute(authorId: string, req: CreatePlaylistReq): Promise<PlaylistRes>;
-  execute(authorId: string, req: AddVideoToPlaylistReq): Promise<PlaylistRes>;
-  execute(playlistId: string, userId?: string | null): Promise<PlaylistRes>;
-  execute(
-    playlistId: string,
-    userId: string | null | undefined,
-    pageReq: PageReq,
-  ): Promise<Page<PlaylistRes>>;
-  async execute(
-    arg1: string,
-    arg2?: CreatePlaylistReq | AddVideoToPlaylistReq | string | null | PageReq,
-    arg3?: PageReq,
-  ): Promise<PlaylistRes | Page<PlaylistRes>> {
-    if (arg2 && typeof arg2 === 'object') {
-      if ('playlistName' in arg2) {
-        return this.createPlaylist(arg1, arg2 as CreatePlaylistReq);
-      }
-      if ('playlistId' in arg2 && 'videoId' in arg2) {
-        return this.addVideoToPlaylist(arg1, arg2 as AddVideoToPlaylistReq);
-      }
-    }
-
-    const userId = typeof arg2 === 'string' || arg2 === null ? arg2 : undefined;
-    const pageReq =
-      arg3 ??
-      (arg2 instanceof PageReq ||
-      (typeof arg2 === 'object' &&
-        arg2 !== null &&
-        'page' in arg2 &&
-        'size' in arg2)
-        ? (arg2 as PageReq)
-        : undefined);
-
-    return this.watchPlaylist(arg1, userId, pageReq);
   }
 
   async createPlaylist(
@@ -291,6 +253,15 @@ export class PlaylistService
     return this.toPlaylistRes(saved, videos);
   }
 
+  watchPlaylist(
+    playlistId: string,
+    userId?: string | null,
+  ): Promise<PlaylistRes>;
+  watchPlaylist(
+    playlistId: string,
+    userId: string | null | undefined,
+    pageReq: PageReq,
+  ): Promise<Page<PlaylistRes>>;
   async watchPlaylist(
     playlistId: string,
     userId?: string | null,
@@ -342,10 +313,8 @@ export class PlaylistService
         );
       }
       targetAuthorId = userId;
-    } else if (!RFC_UUID_REGEX.test(authorId)) {
-      throw new BadRequestException(
-        'Invalid authorId: expected a valid UUID',
-      );
+    } else if (!isRfcUuid(authorId)) {
+      throw new BadRequestException('Invalid authorId: expected a valid UUID');
     }
 
     const isOwner = userId === targetAuthorId;
@@ -467,9 +436,8 @@ export class PlaylistService
       return keyOrUrl;
     }
     try {
-      const presigned = await this.storage.getPublicPresignedDownloadUrl(
-        keyOrUrl,
-      );
+      const presigned =
+        await this.storage.getPublicPresignedDownloadUrl(keyOrUrl);
       return presigned.url;
     } catch (error) {
       this.logger.warn(

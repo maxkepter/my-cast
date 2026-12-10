@@ -38,15 +38,23 @@ describe('VideoProcessCompletedConsumer', () => {
   beforeEach(() => {
     handler = { handle: vi.fn().mockResolvedValue(undefined) };
     inbox = {
+      claimForExecution: vi.fn(),
       tryInsert: vi.fn().mockResolvedValue(true),
       findByEventAndConsumer: vi.fn().mockResolvedValue(null),
-      markAsProcessed: vi.fn().mockResolvedValue(undefined),
-      markAsFailed: vi.fn().mockResolvedValue(undefined),
+      markAsProcessed: vi.fn().mockResolvedValue(true),
+      markAsFailed: vi.fn().mockResolvedValue(true),
       deleteProcessedBefore: vi.fn().mockResolvedValue(0),
       executeOnce: vi.fn(async (_req, data, h) => {
         await h.handle(data);
         return true;
       }),
+      claimWithLease: vi.fn(),
+      renewLease: vi.fn().mockResolvedValue(true),
+      verifyAttempt: vi.fn().mockResolvedValue(true),
+      markFailedReleaseLease: vi.fn().mockResolvedValue(true),
+      markExhausted: vi.fn().mockResolvedValue(true),
+      completeWithOutbox: vi.fn().mockResolvedValue(true),
+      failTerminalWithOutbox: vi.fn().mockResolvedValue(true),
     };
     consumer = new VideoProcessCompletedConsumer(
       handler as unknown as VideoProcessCompletedHandler,

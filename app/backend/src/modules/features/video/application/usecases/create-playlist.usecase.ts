@@ -18,7 +18,7 @@ export interface CreatePlaylistUseCase {
    * @throws BadRequestException khi dữ liệu đầu vào không hợp lệ.
    * @throws ConflictException khi tên danh sách phát đã tồn tại cho cùng tác giả.
    */
-  execute(
+  createPlaylist(
     authorId: string,
     req: CreatePlaylistReq,
   ): Promise<PlaylistRes> | PlaylistRes;

@@ -35,9 +35,6 @@ import {
   UserBlockController,
 } from './infra/controllers';
 
-// Guards
-import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
-
 @Module({
   imports: [
     TypeOrmModule.forFeature([Comment, ContentReport, UserBlock]),
@@ -62,7 +59,6 @@ import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
       provide: USER_BLOCK_QUERY_CONTRACT,
       useExisting: UserBlockService,
     },
-    OptionalJwtGuard,
   ],
   exports: [
     TypeOrmModule,

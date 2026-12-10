@@ -137,6 +137,36 @@ export class VideoStatusEventDto {
   reason?: string | null;
   errorCode?: string | null;
   updatedAt?: string;
+
+  static of(params: {
+    videoId: string;
+    status: VideoStatus;
+    event?: VideoStatusSseEventType;
+    message?: string;
+    reason?: string | null;
+    errorCode?: string | null;
+    updatedAt?: string;
+  }): VideoStatusEventDto {
+    const res = new VideoStatusEventDto();
+    res.videoId = params.videoId;
+    res.status = params.status;
+    if (params.event !== undefined) {
+      res.event = params.event;
+    }
+    if (params.message !== undefined) {
+      res.message = params.message;
+    }
+    if (params.reason !== undefined) {
+      res.reason = params.reason;
+    }
+    if (params.errorCode !== undefined) {
+      res.errorCode = params.errorCode;
+    }
+    if (params.updatedAt !== undefined) {
+      res.updatedAt = params.updatedAt;
+    }
+    return res;
+  }
 }
 
 export class WatchVideoChannelRes {
@@ -147,9 +177,29 @@ export class WatchVideoChannelRes {
   avatarUrl!: string;
   followersCount!: number;
   isFollowedByViewer!: boolean;
+
+  static of(channel: {
+    channelId: string;
+    ownerId: string;
+    name: string;
+    handle: string;
+    avatarUrl: string;
+    followersCount: number;
+    isFollowedByViewer: boolean;
+  }): WatchVideoChannelRes {
+    const res = new WatchVideoChannelRes();
+    res.channelId = channel.channelId;
+    res.ownerId = channel.ownerId;
+    res.name = channel.name;
+    res.handle = channel.handle;
+    res.avatarUrl = channel.avatarUrl;
+    res.followersCount = channel.followersCount;
+    res.isFollowedByViewer = channel.isFollowedByViewer;
+    return res;
+  }
 }
 
-export interface WatchVideoResExtras {
+export type WatchVideoResExtras = {
   storyboardVttUrl?: string | null;
   previewUrl?: string | null;
   renditions?: string[];
@@ -161,7 +211,7 @@ export interface WatchVideoResExtras {
   scheduledAt?: Date | null;
   createdAt?: Date;
   channel?: WatchVideoChannelRes;
-}
+};
 
 export class WatchVideoRes {
   videoId!: string;
@@ -246,13 +296,13 @@ export class WatchVideoRes {
   }
 }
 
-export interface PlaylistResMeta {
+export type PlaylistResMeta = {
   authorId?: string;
   visibility?: PlaylistVisibility;
   videoCount?: number;
   createdAt?: Date;
   updatedAt?: Date;
-}
+};
 
 export class PlaylistRes {
   playlistId!: string;
@@ -343,6 +393,22 @@ export class LikedVideoChannelRes {
   name!: string;
   handle!: string;
   avatarUrl!: string;
+
+  static of(channel: {
+    channelId: string;
+    ownerId: string;
+    name: string;
+    handle: string;
+    avatarUrl: string;
+  }): LikedVideoChannelRes {
+    const res = new LikedVideoChannelRes();
+    res.channelId = channel.channelId;
+    res.ownerId = channel.ownerId;
+    res.name = channel.name;
+    res.handle = channel.handle;
+    res.avatarUrl = channel.avatarUrl;
+    return res;
+  }
 }
 
 export class LikedVideoItemRes {
@@ -358,6 +424,42 @@ export class LikedVideoItemRes {
   createdAt?: Date;
   likedAt!: Date;
   channel?: LikedVideoChannelRes;
+
+  static of(params: {
+    videoId: string;
+    authorId: string;
+    title: string;
+    description: string;
+    thumbnail: string;
+    views: number;
+    likesCount: number;
+    sharesCount: number;
+    duration?: number | null;
+    createdAt?: Date;
+    likedAt: Date;
+    channel?: LikedVideoChannelRes;
+  }): LikedVideoItemRes {
+    const res = new LikedVideoItemRes();
+    res.videoId = params.videoId;
+    res.authorId = params.authorId;
+    res.title = params.title;
+    res.description = params.description;
+    res.thumbnail = params.thumbnail;
+    res.views = params.views;
+    res.likesCount = params.likesCount;
+    res.sharesCount = params.sharesCount;
+    if (params.duration !== undefined) {
+      res.duration = params.duration;
+    }
+    if (params.createdAt !== undefined) {
+      res.createdAt = params.createdAt;
+    }
+    res.likedAt = params.likedAt;
+    if (params.channel !== undefined) {
+      res.channel = params.channel;
+    }
+    return res;
+  }
 }
 
 export class PaginatedLikedVideosRes {

@@ -1,8 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ValueObject } from '../../../../../common/domain/value-object';
-
-const RFC_UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isRfcUuid } from '../../../../../common/utils/uuid.util';
 
 const FILE_EXTENSION_REGEX = /^\.[a-z0-9]+$/i;
 const RENDITION_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
@@ -19,7 +17,7 @@ export class VideoStorageKeys implements ValueObject<VideoStorageKeys> {
 
   static for(videoId: string): VideoStorageKeys {
     const trimmed = typeof videoId === 'string' ? videoId.trim() : '';
-    if (!RFC_UUID_REGEX.test(trimmed)) {
+    if (!isRfcUuid(trimmed)) {
       throw new BadRequestException(
         'Invalid videoId: expected a valid RFC UUID',
       );

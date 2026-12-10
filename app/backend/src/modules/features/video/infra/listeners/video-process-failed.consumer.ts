@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { extractEventId } from '../../../../../common/utils/event-payload.util';
 import {
   INBOX_SERVICE,
   InboxServiceContract,
@@ -10,9 +10,6 @@ import {
 import { VideoProcessFailedHandler } from '../../application/handlers/video-process-failed.handler';
 import { VideoProcessFailureStage } from '../../domain/enums/video-process-failure-stage.enum';
 import { VideoProcessFailedEvent } from '../../domain/events/video-process-failed.event';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 @RedisStreamConsume({
@@ -54,7 +51,7 @@ export class VideoProcessFailedConsumer {
     }
 
     const serializedPayload = JSON.stringify(rawPayload);
-    const eventId = this.extractEventId(rawPayload, serializedPayload);
+    const eventId = extractEventId(rawPayload, serializedPayload);
     const reason =
       typeof rawPayload.reason === 'string' &&
       rawPayload.reason.trim().length > 0
@@ -106,16 +103,5 @@ export class VideoProcessFailedConsumer {
       return rawStage;
     }
     return undefined;
-  }
-
-  private extractEventId(
-    raw: Record<string, unknown>,
-    serializedPayload: string,
-  ): string {
-    if (typeof raw.id === 'string' && UUID_REGEX.test(raw.id.trim())) {
-      return raw.id.trim();
-    }
-    const hex = createHash('sha256').update(serializedPayload).digest('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
   }
 }

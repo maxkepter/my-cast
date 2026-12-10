@@ -20,7 +20,7 @@ export interface WatchVideoUseCase {
    * @throws NotFoundException khi không tìm thấy video hoặc video đã bị xoá.
    * @throws ForbiddenException khi video ở chế độ riêng tư hoặc chưa phát hành.
    */
-  execute(
+  watchVideo(
     videoId: string,
     userId?: string | null,
   ): Promise<WatchVideoRes> | WatchVideoRes;

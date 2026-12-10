@@ -10,7 +10,7 @@ export interface ManageChannelUseCase {
    * @param dto - Dữ liệu cập nhật.
    * @returns Chi tiết channel sau khi cập nhật.
    */
-  execute(
+  updateChannel(
     channelId: string,
     ownerId: string,
     dto: UpdateChannelReqDto,

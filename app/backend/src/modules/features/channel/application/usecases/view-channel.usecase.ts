@@ -8,7 +8,7 @@ export interface ViewChannelUseCase {
    * @param viewerId - ID của người đang xem (optional, dùng để xác định isFollowedByViewer).
    * @returns Chi tiết channel metadata, stats và trạng thái follow.
    */
-  execute(
+  viewChannel(
     identifier: string,
     viewerId?: string | null,
   ): Promise<ChannelDetailResDto> | ChannelDetailResDto;
