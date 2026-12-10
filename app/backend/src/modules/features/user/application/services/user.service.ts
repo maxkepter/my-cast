@@ -1,13 +1,17 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, In, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Page } from '../../../../../common/dtos/page.dto';
+import {
+  EVENT_STREAM_SERVICE,
+  EventStreamServiceContract,
+} from '../../../../core/messaging';
 import {
   UserQueryContract,
   UserSummary,
@@ -39,7 +43,8 @@ export class UserService
     private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     @Optional()
-    private readonly eventEmitter?: EventEmitter2,
+    @Inject(EVENT_STREAM_SERVICE)
+    private readonly eventStream?: EventStreamServiceContract,
   ) {}
 
   async createUser(req: UserCreateReq): Promise<UserRes> {
@@ -132,8 +137,7 @@ export class UserService
     });
 
     if (displayNameChanged || avatarChanged) {
-      this.eventEmitter?.emit(
-        UserUpdatedEvent.EVENT_NAME,
+      await this.eventStream?.publish(
         new UserUpdatedEvent(
           result.userId,
           displayNameChanged ? req.displayName : undefined,

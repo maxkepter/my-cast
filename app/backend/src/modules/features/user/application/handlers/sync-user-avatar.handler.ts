@@ -1,23 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
+import { ChannelAvatarUpdatedEvent } from '../../../channel/contracts/channel-events.contract';
 import { UserService } from '../services/user.service';
 
-interface ChannelAvatarUpdatedPayload {
-  ownerId: string;
-  channelId: string;
-  avatarUrl: string;
-}
-
 @Injectable()
-export class UserEventsHandler {
-  private readonly logger = new Logger(UserEventsHandler.name);
+export class SyncUserAvatarHandler implements EventHandler<ChannelAvatarUpdatedEvent> {
+  private readonly logger = new Logger(SyncUserAvatarHandler.name);
 
   constructor(private readonly userService: UserService) {}
 
-  @OnEvent('channel.avatar.updated')
-  async handleChannelAvatarUpdated(
-    event: ChannelAvatarUpdatedPayload,
-  ): Promise<void> {
+  async handle(event: ChannelAvatarUpdatedEvent): Promise<void> {
     if (!event?.ownerId || event.avatarUrl === undefined) {
       return;
     }
@@ -32,6 +24,7 @@ export class UserEventsHandler {
         `Failed to sync avatar for userId=${event.ownerId}`,
         error instanceof Error ? error.stack : String(error),
       );
+      throw error;
     }
   }
 }
