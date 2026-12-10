@@ -9,6 +9,8 @@ import {
   SkipForward,
   Trash2,
 } from "lucide-react";
+import { MediaImage } from "@/components/ui/media-image";
+import { formatDurationSeconds } from "@/lib/format";
 import { videoService } from "@/services/video.service";
 import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
 
@@ -28,20 +30,6 @@ export interface PlaylistPlayerSidebarProps {
 
 const FALLBACK_THUMBNAIL =
   "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400";
-
-function formatDuration(seconds?: number | null): string {
-  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
-    return "--:--";
-  }
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  }
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
 
 export function PlaylistPlayerSidebar({
   playlist,
@@ -163,14 +151,14 @@ export function PlaylistPlayerSidebar({
 
               {/* Thumbnail */}
               <div className="relative w-24 aspect-video rounded-lg overflow-hidden bg-black shrink-0 border border-[#3d3d3d]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <MediaImage
                   src={thumbUrl}
                   alt={video.title}
                   className="w-full h-full object-cover"
+                  fallbackClassName="w-full h-full flex items-center justify-center bg-[#141414] text-[#8a8a8a]"
                 />
                 <span className="absolute bottom-1 right-1 px-1 py-0.2 bg-black/80 text-[9px] font-mono rounded-sm text-[#ececec]">
-                  {formatDuration(durationValue)}
+                  {formatDurationSeconds(durationValue, "--:--")}
                 </span>
               </div>
 

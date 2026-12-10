@@ -1,14 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { ChevronRight, Clock, Film, History } from "lucide-react";
+import { ChevronRight, Clock, History } from "lucide-react";
+import { MediaImage } from "@/components/ui/media-image";
+import { formatDurationSeconds, formatRelativeTimeVi } from "@/lib/format";
 import { videoService } from "@/services/video.service";
 import { RecommendedVideoItemRes } from "@/types/recommendation";
-import {
-  formatDurationSeconds,
-  formatRelativeTimeVi,
-} from "@/components/youtube/yt-video-card";
 
 interface RecentHistoryShelfProps {
   items: RecommendedVideoItemRes[];
@@ -19,7 +17,6 @@ interface RecentHistoryCardProps {
 }
 
 function RecentHistoryCard({ item }: RecentHistoryCardProps) {
-  const [thumbError, setThumbError] = useState(false);
   const thumbnailUrl = videoService.resolveMediaUrl(item.thumbnail);
   const durationLabel = formatDurationSeconds(item.durationSeconds);
   const watchedTimeLabel = formatRelativeTimeVi(
@@ -33,20 +30,12 @@ function RecentHistoryCard({ item }: RecentHistoryCardProps) {
       className="group w-56 sm:w-60 shrink-0 rounded-xl bg-[#2d2d2d] border border-[#525252] hover:bg-[#3d3d3d] hover:border-[#9bf73c]/60 transition-colors overflow-hidden flex flex-col"
     >
       <div className="relative aspect-video w-full bg-[#141414] overflow-hidden">
-        {thumbnailUrl && !thumbError ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbnailUrl}
-            alt={item.title}
-            onError={() => setThumbError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#141414] text-[#8a8a8a]">
-            <Film className="w-6 h-6" />
-          </div>
-        )}
+        <MediaImage
+          src={thumbnailUrl}
+          alt={item.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          fallbackClassName="w-full h-full flex items-center justify-center bg-[#141414] text-[#8a8a8a]"
+        />
 
         {durationLabel && (
           <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#141414]/90 text-[#ececec] text-[10px] font-semibold font-mono">

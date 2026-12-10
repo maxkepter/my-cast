@@ -1,7 +1,8 @@
-import axios from "axios";
 import { apiClient } from "@/lib/api-client";
+import { extractApiErrorMessage } from "../lib/http-error";
 import { tokenService } from "@/lib/token";
 import {
+  PaginatedAuthorVideosRes,
   PaginatedLikedVideosRes,
   SharePlatform,
   ShareVideoRes,
@@ -19,30 +20,10 @@ import {
 } from "@/types/playlist";
 import { WatchHistoryRes } from "@/types/history";
 
+export type { AuthorVideoItem, PaginatedAuthorVideosRes } from "@/types/video";
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
-export interface AuthorVideoItem {
-  videoId: string;
-  authorId: string;
-  title: string;
-  description: string;
-  thumbnailUrl: string;
-  views: number;
-  likesCount: number;
-  sharesCount: number;
-  durationSeconds: number | null;
-  createdAt: string;
-}
-
-export interface PaginatedAuthorVideosRes {
-  data: AuthorVideoItem[];
-  total: number;
-  req: {
-    page: number;
-    size: number;
-  };
-}
 
 function normalizePaginatedPlaylists(
   payload: PaginatedPlaylistRes | PlaylistRes[],
@@ -83,36 +64,17 @@ export function extractVideoErrorMessage(
   error: unknown,
   fallback: string,
 ): string {
-  if (axios.isAxiosError(error)) {
-    const data = error.response?.data as
-      | { message?: string | string[]; error?: string }
-      | undefined;
-    if (Array.isArray(data?.message) && data.message.length > 0) {
-      return data.message[0];
-    }
-    if (typeof data?.message === "string" && data.message.trim()) {
-      return data.message;
-    }
-    if (typeof data?.error === "string" && data.error.trim()) {
-      return data.error;
-    }
-    if (error.response?.status === 401) {
-      return "Vui lòng đăng nhập để thực hiện thao tác này.";
-    }
-    if (error.response?.status === 403) {
-      return "Bạn không có quyền truy cập nội dung này.";
-    }
-    if (error.response?.status === 404) {
-      return "Không tìm thấy nội dung yêu cầu.";
-    }
-    if (error.response?.status === 409) {
-      return "Dữ liệu bị trùng lặp hoặc video chưa sẵn sàng.";
-    }
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return fallback;
+  return extractApiErrorMessage(error, {
+    fallback,
+    arrayMode: "first",
+    includeDataError: true,
+    statusMessages: {
+      401: "Vui lòng đăng nhập để thực hiện thao tác này.",
+      403: "Bạn không có quyền truy cập nội dung này.",
+      404: "Không tìm thấy nội dung yêu cầu.",
+      409: "Dữ liệu bị trùng lặp hoặc video chưa sẵn sàng.",
+    },
+  });
 }
 
 export interface VideoServiceContract {

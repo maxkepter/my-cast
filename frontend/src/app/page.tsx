@@ -1,16 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  AlertCircle,
-  Film,
-  Flame,
-  RefreshCw,
-  Sparkles,
-} from "lucide-react";
+import { Film, Flame, RefreshCw, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { EmptyState, ErrorState } from "@/components/ui/state-cards";
 import { YtVideoCard } from "@/components/youtube/yt-video-card";
 import { RecentHistoryShelf } from "@/components/recommendation/recent-history-shelf";
 import {
@@ -49,7 +43,6 @@ function getFeedSectionMeta(feedMode: HomeFeedMode): {
 
 export default function HomePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [recommendationData, setRecommendationData] =
     useState<HomeRecommendationRes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,118 +103,95 @@ export default function HomePage() {
   const isInitialLoading = authLoading || loading;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-      />
-
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-          <div className="p-4 sm:p-6 max-w-[2000px] mx-auto w-full">
-            {isInitialLoading ? (
-              <div className="space-y-6" aria-busy="true">
-                <div className="flex items-center justify-between">
-                  <div className="h-6 w-56 rounded-lg bg-[#2d2d2d] animate-pulse" />
-                  <div className="h-4 w-32 rounded-lg bg-[#2d2d2d] animate-pulse" />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-                  {Array.from({ length: 12 }).map((_, idx) => (
-                    <div key={idx} className="space-y-3 animate-pulse">
-                      <div className="aspect-video w-full rounded-xl bg-[#2d2d2d] border border-[#525252]/40" />
-                      <div className="flex gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#2d2d2d] shrink-0" />
-                        <div className="flex-1 space-y-2">
-                          <div className="h-3.5 bg-[#2d2d2d] rounded w-11/12" />
-                          <div className="h-3 bg-[#2d2d2d] rounded w-2/3" />
-                          <div className="h-2.5 bg-[#2d2d2d] rounded w-1/2" />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : errorMessage ? (
-              <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] p-8 sm:p-12 text-center space-y-4 max-w-xl mx-auto my-10">
-                <div className="w-14 h-14 mx-auto rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center">
-                  <AlertCircle className="w-7 h-7 text-[#ff5c5c]" />
-                </div>
-                <div className="space-y-1.5">
-                  <h2 className="text-lg font-bold text-[#ececec]">
-                    Không thể tải danh sách đề xuất
-                  </h2>
-                  <p className="text-sm text-[#8a8a8a]">{errorMessage}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setReloadNonce((n) => n + 1)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  <span>Thử lại</span>
-                </button>
-              </div>
-            ) : (
-              <>
-                {isAuthenticated && recentHistory.length > 0 && (
-                  <RecentHistoryShelf items={recentHistory} />
-                )}
-
-                <section aria-label={feedMeta.title}>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2d2d2d] border border-[#525252] text-[#9bf73c]">
-                        {feedMeta.isTrending ? (
-                          <Flame className="w-4 h-4" />
-                        ) : (
-                          <Sparkles className="w-4 h-4" />
-                        )}
-                      </div>
-                      <div>
-                        <h1 className="text-base sm:text-lg font-bold text-[#ececec] tracking-tight">
-                          {feedMeta.title}
-                        </h1>
-                        <p className="text-xs text-[#8a8a8a]">
-                          {feedMeta.subtitle}
-                        </p>
-                      </div>
+    <AppShell
+      canvasVariant="dark"
+      mainClassName="flex-1 flex flex-col min-w-0 overflow-y-auto"
+    >
+      <div className="p-4 sm:p-6 max-w-[2000px] mx-auto w-full">
+        {isInitialLoading ? (
+          <div className="space-y-6" aria-busy="true">
+            <div className="flex items-center justify-between">
+              <div className="h-6 w-56 rounded-lg bg-[#2d2d2d] animate-pulse" />
+              <div className="h-4 w-32 rounded-lg bg-[#2d2d2d] animate-pulse" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+              {Array.from({ length: 12 }).map((_, idx) => (
+                <div key={idx} className="space-y-3 animate-pulse">
+                  <div className="aspect-video w-full rounded-xl bg-[#2d2d2d] border border-[#525252]/40" />
+                  <div className="flex gap-3">
+                    <div className="w-9 h-9 rounded-full bg-[#2d2d2d] shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3.5 bg-[#2d2d2d] rounded w-11/12" />
+                      <div className="h-3 bg-[#2d2d2d] rounded w-2/3" />
+                      <div className="h-2.5 bg-[#2d2d2d] rounded w-1/2" />
                     </div>
                   </div>
-
-                  {feedItems.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-                      {feedItems.map((video) => (
-                        <YtVideoCard key={video.videoId} video={video} />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl bg-[#2d2d2d] border border-[#525252] text-center py-16 px-6 space-y-3">
-                      <div className="w-14 h-14 mx-auto rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center text-[#8a8a8a]">
-                        <Film className="w-6 h-6" />
-                      </div>
-                      <h3 className="text-base font-semibold text-[#ececec]">
-                        Chưa có video đề xuất
-                      </h3>
-                      <p className="text-xs text-[#8a8a8a]">
-                        Hãy khám phá thêm hoặc tải lại trang để cập nhật đề xuất mới.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setReloadNonce((n) => n + 1)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Tải lại</span>
-                      </button>
-                    </div>
-                  )}
-                </section>
-              </>
-            )}
+                </div>
+              ))}
+            </div>
           </div>
-        </main>
+        ) : errorMessage ? (
+          <ErrorState
+            title="Không thể tải danh sách đề xuất"
+            message={errorMessage}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+            className="max-w-xl my-10"
+          />
+        ) : (
+          <>
+            {isAuthenticated && recentHistory.length > 0 && (
+              <RecentHistoryShelf items={recentHistory} />
+            )}
+
+            <section aria-label={feedMeta.title}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2d2d2d] border border-[#525252] text-[#9bf73c]">
+                    {feedMeta.isTrending ? (
+                      <Flame className="w-4 h-4" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div>
+                    <h1 className="text-base sm:text-lg font-bold text-[#ececec] tracking-tight">
+                      {feedMeta.title}
+                    </h1>
+                    <p className="text-xs text-[#8a8a8a]">
+                      {feedMeta.subtitle}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {feedItems.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+                  {feedItems.map((video) => (
+                    <YtVideoCard key={video.videoId} video={video} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Film className="w-6 h-6" aria-hidden="true" />}
+                  title="Chưa có video đề xuất"
+                  description="Hãy khám phá thêm hoặc tải lại trang để cập nhật đề xuất mới."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setReloadNonce((n) => n + 1)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9bf73c] hover:bg-[#7ad81f] text-[#1c1c1c] text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Tải lại</span>
+                    </button>
+                  }
+                  className="max-w-none py-16"
+                />
+              )}
+            </section>
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }

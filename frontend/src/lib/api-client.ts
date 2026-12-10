@@ -4,6 +4,15 @@ import { AuthRes } from "@/types/auth";
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
+export const AUTH_EXPIRED_EVENT = "mycast:auth-expired";
+
+function notifyAuthExpired(): void {
+  tokenService.clearTokens();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+  }
+}
+
 export const apiClient = axios.create({
   baseURL,
   headers: {
@@ -53,10 +62,7 @@ apiClient.interceptors.response.use(
 
     if (error.response?.status === 401 && !isAuthRoute) {
       if (originalRequest._retry) {
-        tokenService.clearTokens();
-        if (typeof window !== "undefined") {
-          window.location.href = "/login?expired=1";
-        }
+        notifyAuthExpired();
         return Promise.reject(error);
       }
 
@@ -77,10 +83,7 @@ apiClient.interceptors.response.use(
       const refreshToken = tokenService.getRefreshToken();
       if (!refreshToken) {
         isRefreshing = false;
-        tokenService.clearTokens();
-        if (typeof window !== "undefined") {
-          window.location.href = "/login?expired=1";
-        }
+        notifyAuthExpired();
         return Promise.reject(error);
       }
 
@@ -104,10 +107,7 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
-        tokenService.clearTokens();
-        if (typeof window !== "undefined") {
-          window.location.href = "/login?expired=1";
-        }
+        notifyAuthExpired();
         return Promise.reject(refreshErr);
       } finally {
         isRefreshing = false;

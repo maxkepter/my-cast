@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client";
+import { extractApiErrorMessage, getHttpStatusCode } from "../lib/http-error";
 import {
   CreateStorageNodeInput,
   StorageAdminServiceContract,
@@ -10,19 +11,7 @@ import {
   UpdateStorageNodeInput,
 } from "@/types/storage-admin";
 
-export function formatBytes(bytes: number, decimals = 2): string {
-  if (bytes <= 0 || isNaN(bytes)) return "0 B";
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const i = Math.min(
-    Math.floor(Math.log(bytes) / Math.log(k)),
-    sizes.length - 1,
-  );
-  if (i === 0) return `${bytes} B`;
-  const val = bytes / Math.pow(k, i);
-  return `${parseFloat(val.toFixed(dm))} ${sizes[i]}`;
-}
+export { formatBytes } from "../lib/format";
 
 export function toQuotaBytes(value: number, unit: StorageQuotaUnit): number {
   if (value <= 0 || isNaN(value)) return 0;
@@ -38,61 +27,33 @@ export function getStorageNodeWebhookUrl(nodeId: string): string {
   return `${baseUrl}/videos/webhooks/s3?nodeId=${encodeURIComponent(nodeId)}`;
 }
 
+const STORAGE_HAS_DATA_MESSAGE =
+  "Không thể xóa Node đang có dữ liệu hoặc object chưa dọn dẹp. Vui lòng di chuyển dữ liệu trước khi xóa.";
+
 export function getStorageErrorMessage(error: unknown): string {
-  if (!error) return "Đã xảy ra lỗi không xác định";
-
-  const axiosError = error as {
-    response?: {
-      status?: number;
-      data?: {
-        code?: string;
-        message?: string | string[];
-      };
-    };
-    message?: string;
-  };
-
-  const code = axiosError.response?.data?.code;
-  const message = axiosError.response?.data?.message;
-
-  if (
-    code === "STORAGE_NODE_HAS_DATA" ||
-    (axiosError.response?.status === 409 && code?.includes("DATA"))
-  ) {
-    return "Không thể xóa Node đang có dữ liệu hoặc object chưa dọn dẹp. Vui lòng di chuyển dữ liệu trước khi xóa.";
+  const code = (error as { response?: { data?: { code?: string } } } | null)
+    ?.response?.data?.code;
+  if (getHttpStatusCode(error) === 409 && code?.includes("DATA")) {
+    return STORAGE_HAS_DATA_MESSAGE;
   }
 
-  if (code === "STORAGE_NODE_ID_EXISTS") {
-    return "Mã Node lưu trữ (ID) đã tồn tại trong hệ thống.";
-  }
-
-  if (
-    code === "STORAGE_NODE_UNREACHABLE" ||
-    axiosError.response?.status === 502
-  ) {
-    return "Không thể kết nối đến S3 endpoint hoặc bucket không hợp lệ. Vui lòng kiểm tra lại thông số.";
-  }
-
-  if (
-    code === "STORAGE_NODE_NOT_FOUND" ||
-    axiosError.response?.status === 404
-  ) {
-    return "Không tìm thấy Node lưu trữ được chỉ định.";
-  }
-
-  if (Array.isArray(message)) {
-    return message.join(", ");
-  }
-
-  if (typeof message === "string") {
-    return message;
-  }
-
-  if (axiosError.message) {
-    return axiosError.message;
-  }
-
-  return "Đã xảy ra lỗi khi thao tác với hệ thống lưu trữ.";
+  return extractApiErrorMessage(error, {
+    nullishFallback: "Đã xảy ra lỗi không xác định",
+    fallback: "Đã xảy ra lỗi khi thao tác với hệ thống lưu trữ.",
+    codeMessages: {
+      STORAGE_NODE_HAS_DATA: STORAGE_HAS_DATA_MESSAGE,
+      STORAGE_NODE_ID_EXISTS:
+        "Mã Node lưu trữ (ID) đã tồn tại trong hệ thống.",
+      STORAGE_NODE_UNREACHABLE:
+        "Không thể kết nối đến S3 endpoint hoặc bucket không hợp lệ. Vui lòng kiểm tra lại thông số.",
+      STORAGE_NODE_NOT_FOUND: "Không tìm thấy Node lưu trữ được chỉ định.",
+    },
+    statusMessages: {
+      502: "Không thể kết nối đến S3 endpoint hoặc bucket không hợp lệ. Vui lòng kiểm tra lại thông số.",
+      404: "Không tìm thấy Node lưu trữ được chỉ định.",
+    },
+    preferStatusForCodes: [502, 404],
+  });
 }
 
 export class StorageAdminService implements StorageAdminServiceContract {

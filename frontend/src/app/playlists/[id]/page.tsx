@@ -14,8 +14,8 @@ import {
   VideoOff,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { ChannelAvatar } from "@/components/ui/channel-avatar";
 import { HlsVideoPlayer } from "@/components/video/hls-video-player";
 import { PlaylistPlayerSidebar } from "@/components/playlist/playlist-player-sidebar";
 import { WatchRecommendationsSidebar } from "@/components/recommendation/watch-recommendations-sidebar";
@@ -28,21 +28,14 @@ import { VideoShareModal } from "@/components/video/video-share-modal";
 import { AddToPlaylistModal } from "@/components/video/add-to-playlist-modal";
 import { EditVideoModal } from "@/components/video/edit-video-modal";
 import { DeleteVideoDialog } from "@/components/video/delete-video-dialog";
+import { resolveWatchChannel } from "@/lib/channel-utils";
 import {
   extractVideoErrorMessage,
   videoService,
 } from "@/services/video.service";
-import { channelService } from "@/services/channel.service";
 import { PlaylistRes, PlaylistVideoItem } from "@/types/playlist";
 import { VideoRes, WatchVideoRes } from "@/types/video";
 import { ChannelDetailRes, FollowStatusRes } from "@/types/channel";
-
-function getChannelInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "MC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -54,7 +47,6 @@ export default function WatchPlaylistPage({ params }: PageProps) {
   const router = useRouter();
   const { user } = useAuth();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [playlist, setPlaylist] = useState<PlaylistRes | null>(null);
   const [loading, setLoading] = useState(true);
   const [playlistError, setPlaylistError] = useState<string | null>(null);
@@ -126,34 +118,10 @@ export default function WatchPlaylistPage({ params }: PageProps) {
         if (!isMounted) return;
         setWatchedVideo(res);
 
-        if (res.channel) {
-          setChannel({
-            channelId: res.channel.channelId,
-            ownerId: res.channel.ownerId,
-            name: res.channel.name,
-            handle: res.channel.handle,
-            bio: "",
-            avatarUrl: res.channel.avatarUrl,
-            bannerUrl: "",
-            stats: {
-              followersCount: res.channel.followersCount,
-              videosCount: 0,
-            },
-            isFollowedByViewer: res.channel.isFollowedByViewer,
-          });
-          setFollowersCount(res.channel.followersCount);
-        } else {
-          try {
-            const channelInfo = await channelService.getChannel(res.authorId);
-            if (!isMounted) return;
-            setChannel(channelInfo);
-            setFollowersCount(channelInfo.stats.followersCount);
-          } catch {
-            if (!isMounted) return;
-            setChannel(null);
-            setFollowersCount(0);
-          }
-        }
+        const resolvedChannel = await resolveWatchChannel(res);
+        if (!isMounted) return;
+        setChannel(resolvedChannel);
+        setFollowersCount(resolvedChannel?.stats.followersCount ?? 0);
       } catch (err: unknown) {
         if (!isMounted) return;
         setWatchedVideo(null);
@@ -301,16 +269,12 @@ export default function WatchPlaylistPage({ params }: PageProps) {
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#141414] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
-
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 overflow-y-auto py-6 px-4 sm:px-6 lg:px-8">
-          {loading ? (
+    <AppShell
+      canvasVariant="deep"
+      defaultSidebarCollapsed
+      mainClassName="flex-1 overflow-y-auto py-6 px-4 sm:px-6 lg:px-8"
+    >
+      {loading ? (
             <div className="min-h-[60vh] flex items-center justify-center p-4">
               <div className="flex flex-col items-center gap-3">
                 <Loader2 className="w-8 h-8 text-[#9bf73c] animate-spin" />
@@ -435,20 +399,13 @@ export default function WatchPlaylistPage({ params }: PageProps) {
                         {/* Channel Owner Bar & Actions */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#3d3d3d]">
                           <div className="flex items-center gap-3">
-                            <Link
-                              href={authorHandleHref}
-                              className="w-10 h-10 rounded-full bg-[#1c1c1c] border border-[#525252] flex items-center justify-center font-bold text-xs text-[#9bf73c] shrink-0 overflow-hidden"
-                            >
-                              {channel?.avatarUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={channel.avatarUrl}
-                                  alt={authorDisplayName}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                getChannelInitials(authorDisplayName)
-                              )}
+                            <Link href={authorHandleHref} className="shrink-0">
+                              <ChannelAvatar
+                                src={channel?.avatarUrl}
+                                name={authorDisplayName}
+                                size="lg"
+                                fallbackClassName="bg-[#1c1c1c]"
+                              />
                             </Link>
                             <div>
                               <Link
@@ -621,8 +578,6 @@ export default function WatchPlaylistPage({ params }: PageProps) {
               </div>
             </div>
           )}
-        </main>
-      </div>
 
       {/* Playlist Management Dialogs */}
       {playlist && (
@@ -704,6 +659,6 @@ export default function WatchPlaylistPage({ params }: PageProps) {
           )}
         </>
       )}
-    </div>
+    </AppShell>
   );
 }

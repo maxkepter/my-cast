@@ -17,6 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { formatDurationSeconds } from "@/lib/format";
 import { tokenService } from "@/lib/token";
 import { videoService } from "@/services/video.service";
 import { StoryboardCue } from "@/types/video";
@@ -38,18 +39,6 @@ interface QualityOption {
 }
 
 const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  }
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -622,7 +611,7 @@ function HlsVideoPlayerInner({
                   />
                 )}
                 <span className="px-2 py-0.5 rounded-full bg-[#141414]/95 border border-[#525252] text-[11px] font-mono text-[#9bf73c]">
-                  {formatTime(hoverInfo.time)}
+                  {formatDurationSeconds(hoverInfo.time, "0:00")}
                 </span>
               </div>
             )}
@@ -701,7 +690,8 @@ function HlsVideoPlayerInner({
               </div>
 
               <span className="text-[11px] sm:text-xs font-mono text-[#ececec] tabular-nums">
-                {formatTime(currentTime)} / {formatTime(duration)}
+                {formatDurationSeconds(currentTime, "0:00")} /{" "}
+                {formatDurationSeconds(duration, "0:00")}
               </span>
             </div>
 

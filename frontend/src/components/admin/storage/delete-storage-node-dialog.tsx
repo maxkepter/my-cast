@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { AlertCircle, AlertTriangle, Loader2 } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
 import { StorageNode } from "@/types/storage-admin";
 import {
   getStorageErrorMessage,
@@ -53,82 +55,36 @@ export function DeleteStorageNodeDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div
-        className="relative w-full max-w-lg bg-[#2d2d2d] border border-[#ff5c5c]/40 rounded-2xl shadow-2xl overflow-hidden transition-all text-[#ececec]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header with Danger Accent */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#525252]/60 bg-[#1c1c1c]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#ff5c5c]/10 text-[#ff5c5c] flex items-center justify-center">
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-[#ececec]">
-                Xác Nhận Xóa Storage Node
-              </h3>
-              <p className="text-xs text-[#8a8a8a]">
-                Thao tác nguy hiểm không thể hoàn tác
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={isDeleting}
-            className="text-[#8a8a8a] hover:text-[#ececec] p-1.5 rounded-lg hover:bg-[#3d3d3d] transition-colors"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Xác Nhận Xóa Storage Node"
+      subtitle="Thao tác nguy hiểm không thể hoàn tác"
+      size="lg"
+      tone="danger"
+      role="alertdialog"
+      closeDisabled={isDeleting}
+      headerIcon={
+        <div className="w-9 h-9 rounded-xl bg-[#ff5c5c]/10 text-[#ff5c5c] flex items-center justify-center">
+          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
         </div>
-
-        {/* Error Notification */}
+      }
+    >
+      <div className="space-y-4">
         {error && (
-          <div className="mx-6 mt-4 p-3 bg-[#ff5c5c]/10 border border-[#ff5c5c]/40 rounded-xl text-xs text-[#ff5c5c] flex items-start gap-2.5">
-            <svg
+          <div
+            role="alert"
+            className="p-3 bg-[#ff5c5c]/10 border border-[#ff5c5c]/40 rounded-xl text-xs text-[#ff5c5c] flex items-start gap-2.5"
+          >
+            <AlertCircle
               className="w-4 h-4 shrink-0 mt-0.5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
+              aria-hidden="true"
+            />
             <span className="flex-1 font-medium leading-relaxed">{error}</span>
           </div>
         )}
 
-        {/* Content */}
-        <form onSubmit={handleDelete} className="p-6 space-y-4">
+        <form onSubmit={handleDelete} className="space-y-4">
           <div className="bg-[#1c1c1c] p-4 rounded-xl border border-[#525252]/40 text-xs space-y-2">
             <div className="flex justify-between">
               <span className="text-[#8a8a8a]">Tên cụm lưu trữ:</span>
@@ -197,16 +153,16 @@ export function DeleteStorageNodeDialog({
             <button
               type="submit"
               disabled={!isConfirmed || isDeleting}
-              className="inline-flex items-center gap-2 px-5 py-2 bg-[#ff5c5c] hover:bg-[#ff7070] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-5 py-2 bg-[#ff5c5c] hover:bg-[#ff5c5c]/85 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isDeleting && (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               )}
               <span>{isDeleting ? "Đang xóa..." : "Xóa Vĩnh Viễn"}</span>
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

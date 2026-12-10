@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, Check, Info, X } from "lucide-react";
 import { StorageNode } from "@/types/storage-admin";
 import {
   getStorageErrorMessage,
@@ -267,69 +268,23 @@ export default function StorageNodesPage() {
             }`}
           >
             {toast.type === "success" && (
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2.5"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
+              <Check className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
             )}
             {toast.type === "error" && (
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2.5"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
+              <X className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
             )}
             {toast.type === "info" && (
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
+              <Info className="w-4 h-4" aria-hidden="true" />
             )}
           </div>
           <p className="flex-1 font-medium">{toast.message}</p>
           <button
+            type="button"
             onClick={() => setToast(null)}
+            aria-label="Đóng thông báo"
             className="text-[#8a8a8a] hover:text-[#ececec]"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -359,25 +314,13 @@ export default function StorageNodesPage() {
       {loadError && (
         <div className="p-4 bg-[#ff5c5c]/10 border border-[#ff5c5c]/40 rounded-xl flex items-center justify-between gap-3 text-sm text-[#ff5c5c]">
           <div className="flex items-center gap-2.5">
-            <svg
-              className="w-5 h-5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
+            <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>{loadError}</span>
           </div>
           <button
             type="button"
             onClick={refreshNodes}
-            className="px-3 py-1 bg-[#ff5c5c] hover:bg-[#ff7070] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+            className="px-3 py-1 bg-[#ff5c5c] hover:bg-[#ff5c5c]/85 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
           >
             Thử lại
           </button>

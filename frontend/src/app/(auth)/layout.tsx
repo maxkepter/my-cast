@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 export default function AuthLayout({
   children,
@@ -34,19 +35,7 @@ export default function AuthLayout({
           href="/"
           className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] hover:text-[#9bf73c] transition-colors py-1.5 px-3 rounded-full hover:bg-[#2d2d2d] border border-transparent hover:border-[#3d3d3d]"
         >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-            />
-          </svg>
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Quay lại MyCast</span>
         </Link>
       </header>

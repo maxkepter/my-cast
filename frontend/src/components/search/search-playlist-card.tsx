@@ -3,7 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, ListVideo } from "lucide-react";
-import { formatRelativeTimeVi } from "@/components/youtube/yt-video-card";
+import { MediaImage } from "@/components/ui/media-image";
+import { formatRelativeTimeVi } from "@/lib/format";
 import { SearchPlaylistItem } from "@/types/search";
 
 export interface SearchPlaylistCardProps {
@@ -28,17 +29,16 @@ export function SearchPlaylistCard({ playlist }: SearchPlaylistCardProps) {
         <div className="mx-4 h-1.5 rounded-t-lg bg-[#525252]/60" />
         <div className="mx-2 h-1.5 rounded-t-lg bg-[#3d3d3d]" />
         <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[#2d2d2d]">
-          {playlist.thumbnailUrl ? (
-            <img
-              src={playlist.thumbnailUrl}
-              alt={playlist.title}
-              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-[#2d2d2d] text-[#8a8a8a]">
-              <ListVideo className="h-10 w-10" />
-            </div>
-          )}
+          <MediaImage
+            src={playlist.thumbnailUrl}
+            alt={playlist.title}
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-[#2d2d2d] text-[#8a8a8a]">
+                <ListVideo className="h-10 w-10" aria-hidden="true" />
+              </div>
+            }
+          />
           <div className="absolute inset-y-0 right-0 flex w-28 flex-col items-center justify-center gap-1.5 bg-[#141414]/85 px-2 text-[#ececec]">
             <ListVideo className="h-5 w-5 text-[#9bf73c]" />
             <span className="text-xs font-semibold">

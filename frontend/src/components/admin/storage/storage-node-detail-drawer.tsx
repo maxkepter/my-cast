@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Check, Copy, ExternalLink, X, Zap } from "lucide-react";
 import { StorageNode } from "@/types/storage-admin";
 import {
   formatBytes,
@@ -70,7 +71,10 @@ export function StorageNodeDetailDrawer({
     : "Không xác định";
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end">
+    <div
+      className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end"
+      onClick={onClose}
+    >
       <div
         className="w-full max-w-md md:max-w-lg bg-[#2d2d2d] border-l border-[#525252] h-full shadow-2xl flex flex-col text-[#ececec] overflow-y-auto animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -89,21 +93,10 @@ export function StorageNodeDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] p-2 rounded-lg hover:bg-[#3d3d3d] transition-colors"
+            aria-label="Đóng"
+            className="text-[#8a8a8a] hover:text-[#ececec] p-2 rounded-lg hover:bg-[#3d3d3d] transition-colors cursor-pointer"
           >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -140,21 +133,12 @@ export function StorageNodeDetailDrawer({
               type="button"
               onClick={() => onProbe(node.nodeId)}
               disabled={isProbing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] text-xs font-medium rounded-lg border border-[#525252] transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3d3d3d] hover:bg-[#525252] text-[#ececec] hover:text-[#9bf73c] text-xs font-medium rounded-lg border border-[#525252] transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <svg
+              <Zap
                 className={`w-3.5 h-3.5 ${isProbing ? "animate-spin text-[#9bf73c]" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
-              </svg>
+                aria-hidden="true"
+              />
               <span>{isProbing ? "Đang probe..." : "Kiểm tra kết nối"}</span>
             </button>
           </div>
@@ -259,19 +243,7 @@ export function StorageNodeDetailDrawer({
                   className="text-xs text-[#9bf73c] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>Xem hướng dẫn tích hợp</span>
-                  <svg
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                    />
-                  </svg>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -299,36 +271,16 @@ export function StorageNodeDetailDrawer({
                   >
                     {isCopiedWebhook ? (
                       <>
-                        <svg
+                        <Check
                           className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2.5"
-                            d="M5 13l4 4L19 7"
-                          />
-                        </svg>
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
                         <span>Đã chép</span>
                       </>
                     ) : (
                       <>
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                          />
-                        </svg>
+                        <Copy className="w-4 h-4" aria-hidden="true" />
                         <span>Sao chép</span>
                       </>
                     )}

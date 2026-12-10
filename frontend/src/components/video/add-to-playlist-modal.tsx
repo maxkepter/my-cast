@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, Loader2, Plus, X } from "lucide-react";
+import { Check, Loader2, Plus } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
 import {
   extractVideoErrorMessage,
   videoService,
@@ -149,34 +150,25 @@ function AddToPlaylistModalContent({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
-      <div
-        className="w-full max-w-sm bg-[#2d2d2d] border border-[#525252] rounded-2xl p-6 shadow-2xl relative text-[#ececec]"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Lưu vào danh sách phát"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[#525252]">
-          <h3 className="text-lg font-bold text-[#ececec]">
-            Lưu vào danh sách phát
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[#8a8a8a] hover:text-[#ececec] transition-colors p-1 rounded-lg hover:bg-[#3d3d3d] cursor-pointer"
-            aria-label="Đóng"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title="Lưu vào danh sách phát"
+      ariaLabel="Lưu vào danh sách phát"
+      size="sm"
+      closeDisabled={Boolean(workingId) || creating}
+    >
+      <div className="space-y-4">
         {error && (
-          <div className="mt-3 p-2.5 bg-[#ff5c5c]/10 border border-[#ff5c5c]/30 rounded-xl text-xs text-[#ff5c5c]">
+          <div
+            role="alert"
+            className="p-2.5 bg-[#ff5c5c]/10 border border-[#ff5c5c]/30 rounded-xl text-xs text-[#ff5c5c]"
+          >
             {error}
           </div>
         )}
 
-        <div className="mt-4 max-h-60 overflow-y-auto space-y-2 pr-1">
+        <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
           {loading ? (
             <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#8a8a8a]">
               <Loader2 className="w-4 h-4 animate-spin text-[#9bf73c]" />
@@ -235,7 +227,7 @@ function AddToPlaylistModalContent({
           )}
         </div>
 
-        <div className="mt-4 pt-4 border-t border-[#525252]">
+        <div className="pt-4 border-t border-[#525252]">
           {showCreateForm ? (
             <form onSubmit={handleCreateAndAdd} className="space-y-3">
               <input
@@ -287,6 +279,6 @@ function AddToPlaylistModalContent({
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

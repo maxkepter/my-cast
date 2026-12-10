@@ -1,5 +1,5 @@
-import axios from "axios";
 import { apiClient } from "@/lib/api-client";
+import { extractApiErrorMessage } from "../lib/http-error";
 import {
   HomeRecommendationRes,
   WatchRecommendationRes,
@@ -16,24 +16,11 @@ export function extractRecommendationErrorMessage(
   error: unknown,
   fallback = "Không thể tải danh sách video đề xuất.",
 ): string {
-  if (axios.isAxiosError(error)) {
-    const data = error.response?.data as
-      | { message?: string | string[]; error?: string }
-      | undefined;
-    if (Array.isArray(data?.message) && data.message.length > 0) {
-      return data.message[0];
-    }
-    if (typeof data?.message === "string" && data.message.trim()) {
-      return data.message;
-    }
-    if (typeof data?.error === "string" && data.error.trim()) {
-      return data.error;
-    }
-  }
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  return fallback;
+  return extractApiErrorMessage(error, {
+    fallback,
+    arrayMode: "first",
+    includeDataError: true,
+  });
 }
 
 export class RecommendationService implements RecommendationServiceContract {

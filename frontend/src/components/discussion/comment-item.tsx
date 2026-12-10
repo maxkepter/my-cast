@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { formatShortDateTimeVi } from "@/lib/format";
 import {
   getInteractionErrorMessage,
   interactionService,
@@ -41,20 +42,6 @@ function formatAuthorLabel(authorId: string): string {
   return authorId.length > 8
     ? `User ${authorId.slice(0, 8)}`
     : `User ${authorId}`;
-}
-
-function formatTimestamp(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function getTombstoneText(status: CommentStatus): string {
@@ -289,8 +276,8 @@ export function CommentItem({
 
   return (
     <article
-      className={`rounded-xl border border-[#3d3d3d] bg-[#2d2d2d] p-4 transition-colors ${
-        isNested ? "bg-[#222222]" : ""
+      className={`rounded-xl border border-[#3d3d3d] p-4 transition-colors ${
+        isNested ? "bg-[#1c1c1c]" : "bg-[#2d2d2d]"
       }`}
     >
       <div className="flex items-start gap-3">
@@ -331,7 +318,7 @@ export function CommentItem({
                 </span>
               )}
               <span className="text-[11px] text-[#8a8a8a]">
-                {formatTimestamp(comment.createdAt)}
+                {formatShortDateTimeVi(comment.createdAt)}
               </span>
               {isEdited && isVisible && (
                 <span className="text-[11px] text-[#8a8a8a]">(edited)</span>
@@ -358,7 +345,7 @@ export function CommentItem({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={3}
                 aria-label="Edit comment"
-                className="w-full resize-none rounded-lg border border-[#525252] bg-[#1a1a1a] p-2.5 text-sm text-[#ececec] placeholder-[#8a8a8a] focus:border-[#9bf73c] focus:outline-none"
+                className="w-full resize-none rounded-lg border border-[#525252] bg-[#1c1c1c] p-2.5 text-sm text-[#ececec] placeholder-[#8a8a8a] focus:border-[#9bf73c] focus:outline-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] text-[#8a8a8a]">
@@ -524,7 +511,7 @@ export function CommentItem({
                 maxLength={MAX_COMMENT_LENGTH}
                 rows={2}
                 aria-label="Write a reply"
-                className="w-full resize-none rounded-lg border border-[#525252] bg-[#1a1a1a] p-2.5 text-sm text-[#ececec] placeholder-[#8a8a8a] focus:border-[#9bf73c] focus:outline-none"
+                className="w-full resize-none rounded-lg border border-[#525252] bg-[#1c1c1c] p-2.5 text-sm text-[#ececec] placeholder-[#8a8a8a] focus:border-[#9bf73c] focus:outline-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] text-[#8a8a8a]">

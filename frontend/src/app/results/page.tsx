@@ -2,15 +2,9 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
-  Search,
-} from "lucide-react";
-import { YtNavbar } from "@/components/youtube/yt-navbar";
-import { YtSidebar } from "@/components/youtube/yt-sidebar";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { AppShell } from "@/components/layout/app-shell";
+import { EmptyState, ErrorState } from "@/components/ui/state-cards";
 import { SearchFilterBar } from "@/components/search/search-filter-bar";
 import { SearchChannelCard } from "@/components/search/search-channel-card";
 import { SearchVideoCard } from "@/components/search/search-video-card";
@@ -90,7 +84,6 @@ function SearchResultsContent() {
   const sortBy = parseSortBy(searchParams.get("sort"));
   const page = parsePage(searchParams.get("page"));
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [data, setData] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -171,174 +164,137 @@ function SearchResultsContent() {
   const hasFiltersApplied = activeType !== "ALL" || sortBy !== "RELEVANCE";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#1c1c1c] text-[#ececec] selection:bg-[#9bf73c] selection:text-[#1c1c1c]">
-      <YtNavbar
-        initialQuery={query}
-        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-        onSearch={(nextQ) =>
+    <AppShell
+      canvasVariant="dark"
+      mainClassName="flex-1 overflow-y-auto p-4 sm:p-6"
+      navbarProps={{
+        initialQuery: query,
+        onSearch: (nextQ) =>
           updateSearchUrl({
             q: nextQ,
             type: activeType,
             sort: sortBy,
             page: 1,
-          })
-        }
-      />
+          }),
+      }}
+    >
+      <div className="mx-auto w-full max-w-5xl space-y-6">
+        {!query ? (
+          <EmptyState
+            icon={<Search className="h-6 w-6 text-[#9bf73c]" aria-hidden="true" />}
+            title="Tìm kiếm trên MyCast"
+            description="Nhập tên video, danh sách phát hoặc kênh vào thanh tìm kiếm phía trên để bắt đầu."
+            className="my-12 max-w-none"
+          />
+        ) : (
+          <>
+            <SearchFilterBar
+              activeType={activeType}
+              sortBy={sortBy}
+              counts={data?.counts}
+              onTypeChange={(nextType) =>
+                updateSearchUrl({ type: nextType, page: 1 })
+              }
+              onSortChange={(nextSort) =>
+                updateSearchUrl({ sort: nextSort, page: 1 })
+              }
+            />
 
-      <div className="flex-1 flex overflow-hidden">
-        <YtSidebar collapsed={sidebarCollapsed} />
-
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto w-full max-w-5xl space-y-6">
-            {!query ? (
-              <div className="my-12 rounded-2xl border border-[#3d3d3d] bg-[#2d2d2d]/60 p-10 text-center space-y-3">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#525252] bg-[#141414] text-[#9bf73c]">
-                  <Search className="h-6 w-6" />
-                </div>
-                <h1 className="text-lg font-semibold text-[#ececec]">
-                  Tìm kiếm trên MyCast
-                </h1>
-                <p className="text-xs text-[#8a8a8a]">
-                  Nhập tên video, danh sách phát hoặc kênh vào thanh tìm kiếm
-                  phía trên để bắt đầu.
-                </p>
-              </div>
+            {loading ? (
+              <ResultsSkeleton />
+            ) : errorMessage ? (
+              <ErrorState
+                title="Lỗi tải kết quả tìm kiếm"
+                message={errorMessage}
+                onRetry={() => setReloadNonce((n) => n + 1)}
+                className="max-w-none"
+              />
+            ) : !data || data.items.length === 0 ? (
+              <EmptyState
+                icon={<Search className="h-6 w-6" aria-hidden="true" />}
+                title={`Không tìm thấy kết quả cho "${query}"`}
+                description='Thử từ khóa ngắn hơn hoặc chuyển sang tab "Tất cả" để mở rộng phạm vi.'
+                actionLabel={hasFiltersApplied ? "Xóa bộ lọc" : undefined}
+                onAction={
+                  hasFiltersApplied
+                    ? () =>
+                        updateSearchUrl({
+                          type: "ALL",
+                          sort: "RELEVANCE",
+                          page: 1,
+                        })
+                    : undefined
+                }
+                className="max-w-none"
+              />
             ) : (
               <>
-                <SearchFilterBar
-                  activeType={activeType}
-                  sortBy={sortBy}
-                  counts={data?.counts}
-                  onTypeChange={(nextType) =>
-                    updateSearchUrl({ type: nextType, page: 1 })
-                  }
-                  onSortChange={(nextSort) =>
-                    updateSearchUrl({ sort: nextSort, page: 1 })
-                  }
-                />
+                <div className="space-y-3">
+                  {data.items.map((item, idx) => {
+                    if (item.itemType === "CHANNEL" && item.channel) {
+                      return (
+                        <SearchChannelCard
+                          key={`channel-${item.channel.channelId}-${idx}`}
+                          channel={item.channel}
+                        />
+                      );
+                    }
+                    if (item.itemType === "VIDEO" && item.video) {
+                      return (
+                        <SearchVideoCard
+                          key={`video-${item.video.videoId}-${idx}`}
+                          video={item.video}
+                        />
+                      );
+                    }
+                    if (item.itemType === "PLAYLIST" && item.playlist) {
+                      return (
+                        <SearchPlaylistCard
+                          key={`playlist-${item.playlist.playlistId}-${idx}`}
+                          playlist={item.playlist}
+                        />
+                      );
+                    }
+                    return null;
+                  })}
+                </div>
 
-                {loading ? (
-                  <ResultsSkeleton />
-                ) : errorMessage ? (
-                  <div className="rounded-2xl border border-[#ff5c5c]/40 bg-[#2d2d2d] p-8 text-center space-y-4">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#ff5c5c]/40 bg-[#1c1c1c] text-[#ff5c5c]">
-                      <AlertCircle className="h-6 w-6" />
-                    </div>
-                    <div className="space-y-1">
-                      <h2 className="text-base font-semibold text-[#ececec]">
-                        Lỗi tải kết quả tìm kiếm
-                      </h2>
-                      <p className="text-xs text-[#8a8a8a]">{errorMessage}</p>
-                    </div>
+                {totalPages > 1 && (
+                  <nav
+                    aria-label="Phân trang kết quả tìm kiếm"
+                    className="flex items-center justify-center gap-4 border-t border-[#3d3d3d] pt-6"
+                  >
                     <button
                       type="button"
-                      onClick={() => setReloadNonce((n) => n + 1)}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#9bf73c] px-5 py-2 text-xs font-semibold text-[#1c1c1c] transition-colors hover:bg-[#7ad81f] cursor-pointer"
+                      disabled={page <= 1}
+                      onClick={() => updateSearchUrl({ page: page - 1 })}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#3d3d3d] bg-[#2d2d2d] px-4 py-2 text-xs font-medium text-[#ececec] transition-colors hover:bg-[#3d3d3d] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Thử lại</span>
+                      <ChevronLeft className="h-4 w-4" />
+                      <span>Trang trước</span>
                     </button>
-                  </div>
-                ) : !data || data.items.length === 0 ? (
-                  <div className="rounded-2xl border border-[#3d3d3d] bg-[#2d2d2d]/60 p-10 text-center space-y-4">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#525252] bg-[#141414] text-[#8a8a8a]">
-                      <Search className="h-6 w-6" />
-                    </div>
-                    <div className="space-y-1">
-                      <h2 className="text-base font-semibold text-[#ececec]">
-                        Không tìm thấy kết quả cho &ldquo;{query}&rdquo;
-                      </h2>
-                      <p className="text-xs text-[#8a8a8a]">
-                        Thử từ khóa ngắn hơn hoặc chuyển sang tab &ldquo;Tất
-                        cả&rdquo; để mở rộng phạm vi.
-                      </p>
-                    </div>
-                    {hasFiltersApplied && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSearchUrl({
-                            type: "ALL",
-                            sort: "RELEVANCE",
-                            page: 1,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#9bf73c] px-4 py-2 text-xs font-semibold text-[#1c1c1c] transition-colors hover:bg-[#7ad81f] cursor-pointer"
-                      >
-                        Xóa bộ lọc
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <div className="space-y-3">
-                      {data.items.map((item, idx) => {
-                        if (item.itemType === "CHANNEL" && item.channel) {
-                          return (
-                            <SearchChannelCard
-                              key={`channel-${item.channel.channelId}-${idx}`}
-                              channel={item.channel}
-                            />
-                          );
-                        }
-                        if (item.itemType === "VIDEO" && item.video) {
-                          return (
-                            <SearchVideoCard
-                              key={`video-${item.video.videoId}-${idx}`}
-                              video={item.video}
-                            />
-                          );
-                        }
-                        if (item.itemType === "PLAYLIST" && item.playlist) {
-                          return (
-                            <SearchPlaylistCard
-                              key={`playlist-${item.playlist.playlistId}-${idx}`}
-                              playlist={item.playlist}
-                            />
-                          );
-                        }
-                        return null;
-                      })}
-                    </div>
 
-                    {totalPages > 1 && (
-                      <nav
-                        aria-label="Phân trang kết quả tìm kiếm"
-                        className="flex items-center justify-center gap-4 border-t border-[#3d3d3d] pt-6"
-                      >
-                        <button
-                          type="button"
-                          disabled={page <= 1}
-                          onClick={() => updateSearchUrl({ page: page - 1 })}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#3d3d3d] bg-[#2d2d2d] px-4 py-2 text-xs font-medium text-[#ececec] transition-colors hover:bg-[#3d3d3d] disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                          <span>Trang trước</span>
-                        </button>
+                    <span className="text-xs font-medium text-[#8a8a8a]">
+                      Trang {page} / {totalPages}
+                    </span>
 
-                        <span className="text-xs font-medium text-[#8a8a8a]">
-                          Trang {page} / {totalPages}
-                        </span>
-
-                        <button
-                          type="button"
-                          disabled={!data.hasMore && page >= totalPages}
-                          onClick={() => updateSearchUrl({ page: page + 1 })}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#3d3d3d] bg-[#2d2d2d] px-4 py-2 text-xs font-medium text-[#ececec] transition-colors hover:bg-[#3d3d3d] disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <span>Trang sau</span>
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
-                      </nav>
-                    )}
-                  </>
+                    <button
+                      type="button"
+                      disabled={!data.hasMore && page >= totalPages}
+                      onClick={() => updateSearchUrl({ page: page + 1 })}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#3d3d3d] bg-[#2d2d2d] px-4 py-2 text-xs font-medium text-[#ececec] transition-colors hover:bg-[#3d3d3d] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <span>Trang sau</span>
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </nav>
                 )}
               </>
             )}
-          </div>
-        </main>
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }
 
