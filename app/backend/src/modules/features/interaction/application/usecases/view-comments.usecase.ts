@@ -10,7 +10,7 @@ export interface ViewCommentsUseCase {
    * @param limit - Số lượng item mỗi trang.
    * @returns Danh sách CommentItemResDto.
    */
-  execute(
+  viewComments(
     videoId: string,
     parentId?: string | null,
     page?: number,

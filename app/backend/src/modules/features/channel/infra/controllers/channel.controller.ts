@@ -10,7 +10,11 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, JwtGuard } from '../../../auth/contracts/auth.contract';
+import {
+  CurrentUser,
+  JwtGuard,
+  OptionalJwtGuard,
+} from '../../../auth/contracts/auth.contract';
 import { ChannelService } from '../../application/services/channel.service';
 import { UpdateChannelReqDto } from '../../dtos/req.dto';
 import {
@@ -18,7 +22,6 @@ import {
   FollowStatusResDto,
   SubscribedChannelResDto,
 } from '../../dtos/res.dto';
-import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
 
 @Controller(['channels', 'api/channels'])
 export class ChannelController {

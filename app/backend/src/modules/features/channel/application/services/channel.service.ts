@@ -6,9 +6,13 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, Repository } from 'typeorm';
+import { isUuid } from '../../../../../common/utils/uuid.util';
+import {
+  EVENT_STREAM_SERVICE,
+  EventStreamServiceContract,
+} from '../../../../core/messaging';
 import {
   USER_QUERY_CONTRACT,
   UserQueryContract,
@@ -45,9 +49,6 @@ import { ManageChannelUseCase } from '../usecases/manage-channel.usecase';
 import { UnfollowCreatorUseCase } from '../usecases/unfollow-creator.usecase';
 import { ViewChannelUseCase } from '../usecases/view-channel.usecase';
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 @Injectable()
 export class ChannelService
   implements
@@ -64,32 +65,12 @@ export class ChannelService
     @InjectRepository(ChannelFollower)
     private readonly followerRepo: Repository<ChannelFollower>,
     private readonly dataSource: DataSource,
-    private readonly eventEmitter: EventEmitter2,
+    @Inject(EVENT_STREAM_SERVICE)
+    private readonly eventStream: EventStreamServiceContract,
     @Optional()
     @Inject(USER_QUERY_CONTRACT)
     private readonly userQuery?: UserQueryContract,
   ) {}
-
-  execute(
-    channelId: string,
-    ownerId: string,
-    dto: UpdateChannelReqDto,
-  ): Promise<ChannelDetailResDto>;
-  execute(
-    identifier: string,
-    viewerId?: string | null,
-  ): Promise<ChannelDetailResDto>;
-  execute(channelId: string, followerId: string): Promise<FollowStatusResDto>;
-  async execute(
-    arg1: string,
-    arg2?: string | null,
-    arg3?: UpdateChannelReqDto,
-  ): Promise<ChannelDetailResDto | FollowStatusResDto> {
-    if (arg3 !== undefined) {
-      return this.updateChannel(arg1, arg2 ?? '', arg3);
-    }
-    return this.viewChannel(arg1, arg2);
-  }
 
   async getMyChannel(ownerId: string): Promise<ChannelDetailResDto> {
     const channel = await this.channelRepo.findOne({ where: { ownerId } });
@@ -107,10 +88,10 @@ export class ChannelService
     viewerId?: string | null,
   ): Promise<ChannelDetailResDto> {
     const trimmed = identifier.trim();
-    const isUuid = UUID_REGEX.test(trimmed);
+    const isIdentifierUuid = isUuid(trimmed);
 
     let channel: Channel | null = null;
-    if (isUuid) {
+    if (isIdentifierUuid) {
       channel = await this.channelRepo.findOne({
         where: { channelId: trimmed },
       });
@@ -176,8 +157,7 @@ export class ChannelService
 
     const saved = await this.channelRepo.save(channel);
     if (dto.avatarUrl !== undefined) {
-      this.eventEmitter.emit(
-        ChannelAvatarUpdatedEvent.EVENT_NAME,
+      await this.eventStream.publish(
         new ChannelAvatarUpdatedEvent(
           saved.ownerId,
           saved.channelId,
@@ -233,8 +213,7 @@ export class ChannelService
     });
 
     if (!result.alreadyFollowing) {
-      this.eventEmitter.emit(
-        CreatorFollowedEvent.EVENT_NAME,
+      await this.eventStream.publish(
         new CreatorFollowedEvent(channelId, followerId),
       );
     }
@@ -280,8 +259,7 @@ export class ChannelService
     });
 
     if (result.wasFollowing) {
-      this.eventEmitter.emit(
-        CreatorUnfollowedEvent.EVENT_NAME,
+      await this.eventStream.publish(
         new CreatorUnfollowedEvent(channelId, followerId),
       );
     }
@@ -372,8 +350,7 @@ export class ChannelService
 
     const saved = await this.channelRepo.save(channel);
 
-    this.eventEmitter.emit(
-      ChannelCreatedEvent.EVENT_NAME,
+    await this.eventStream.publish(
       new ChannelCreatedEvent(saved.channelId, saved.ownerId, saved.name),
     );
 

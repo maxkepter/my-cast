@@ -27,18 +27,6 @@ export class UserBlockService
     private readonly userService: UserService,
   ) {}
 
-  execute(blockerId: string, dto: BlockUserReqDto): Promise<BlockStatusResDto>;
-  execute(blockerId: string, targetUserId: string): Promise<BlockStatusResDto>;
-  async execute(
-    blockerId: string,
-    dtoOrTargetId: BlockUserReqDto | string,
-  ): Promise<BlockStatusResDto> {
-    if (typeof dtoOrTargetId === 'string') {
-      return this.unblockUser(blockerId, dtoOrTargetId);
-    }
-    return this.blockUser(blockerId, dtoOrTargetId);
-  }
-
   async blockUser(
     blockerId: string,
     dto: BlockUserReqDto,

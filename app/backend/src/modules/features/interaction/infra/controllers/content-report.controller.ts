@@ -8,8 +8,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { OptionalJwtGuard } from '../guards/optional-jwt.guard';
-import { CurrentUser } from '../../../auth/contracts/auth.contract';
+import {
+  CurrentUser,
+  OptionalJwtGuard,
+} from '../../../auth/contracts/auth.contract';
 import { ContentReportService } from '../../application/services/content-report.service';
 import { CreateReportReqDto } from '../../dtos/req.dto';
 import { ReportSubmissionResDto } from '../../dtos/res.dto';

@@ -8,7 +8,7 @@ export interface UnblockUserUseCase {
    * @param targetUserId - ID người dùng được bỏ chặn.
    * @returns BlockStatusResDto.
    */
-  execute(
+  unblockUser(
     blockerId: string,
     targetUserId: string,
   ): Promise<BlockStatusResDto> | BlockStatusResDto;

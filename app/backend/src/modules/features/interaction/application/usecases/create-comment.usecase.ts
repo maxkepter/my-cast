@@ -9,7 +9,7 @@ export interface CreateCommentUseCase {
    * @param dto - Thông tin tạo bình luận.
    * @returns CommentItemResDto vừa được tạo.
    */
-  execute(
+  createComment(
     authorId: string,
     dto: CreateCommentReqDto,
   ): Promise<CommentItemResDto> | CommentItemResDto;

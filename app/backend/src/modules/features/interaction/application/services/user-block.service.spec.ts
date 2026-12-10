@@ -191,15 +191,15 @@ describe('UserBlockService', () => {
     expect(await service.isUserBlocked(blockerId, targetUserId)).toBe(false);
   });
 
-  it('delegates execute() to blockUser() and unblockUser()', async () => {
+  it('blocks and unblocks via blockUser() and unblockUser()', async () => {
     const dto: BlockUserReqDto = { targetUserId };
     blockRepo.findOne.mockResolvedValue(null);
 
-    const blockRes = await service.execute(blockerId, dto);
+    const blockRes = await service.blockUser(blockerId, dto);
     expect(blockRes.isBlocked).toBe(true);
     expect(blockRepo.save).toHaveBeenCalled();
 
-    const unblockRes = await service.execute(blockerId, targetUserId);
+    const unblockRes = await service.unblockUser(blockerId, targetUserId);
     expect(unblockRes.isBlocked).toBe(false);
   });
 });

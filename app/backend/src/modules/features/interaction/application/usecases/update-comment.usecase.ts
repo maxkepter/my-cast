@@ -10,7 +10,7 @@ export interface UpdateCommentUseCase {
    * @param dto - Nội dung mới.
    * @returns CommentItemResDto sau khi cập nhật.
    */
-  execute(
+  updateComment(
     commentId: string,
     authorId: string,
     dto: UpdateCommentReqDto,

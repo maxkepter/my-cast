@@ -9,14 +9,10 @@ import { CommentDeletedEvent } from '../../domain/events/comment-deleted.event';
 import { CreateCommentReqDto, UpdateCommentReqDto } from '../../dtos/req.dto';
 import { EventStreamServiceContract } from '../../../../core/messaging';
 import { Role } from '../../../auth/contracts/auth.contract';
-import {
-  MockUserQueryContract,
-  UserQueryContract,
-} from '../../../user/contracts/user-query.contract';
-import {
-  ChannelQueryContract,
-  MockChannelQueryContract,
-} from '../../../channel/contracts/channel-query.contract';
+import { UserQueryContract } from '../../../user/contracts/user-query.contract';
+import { MockUserQueryContract } from '../../../user/contracts/mock/user-query.contract.mock';
+import { ChannelQueryContract } from '../../../channel/contracts/channel-query.contract';
+import { MockChannelQueryContract } from '../../../channel/contracts/mock/channel-query.contract.mock';
 
 describe('CommentService', () => {
   let service: CommentService;
@@ -471,33 +467,33 @@ describe('CommentService', () => {
     });
   });
 
-  describe('execute overload', () => {
-    it('delegates to viewComments', async () => {
-      const res = await service.execute(videoId, null, 1, 10);
+  describe('domain verb methods', () => {
+    it('calls viewComments', async () => {
+      const res = await service.viewComments(videoId, null, 1, 10);
       expect(commentRepo.find).toHaveBeenCalled();
       expect(res).toEqual([]);
     });
 
-    it('delegates to createComment', async () => {
+    it('calls createComment', async () => {
       const dto: CreateCommentReqDto = { videoId, content: 'Created' };
-      const res = await service.execute(authorId, dto);
+      const res = await service.createComment(authorId, dto);
       expect(res.content).toBe('Created');
     });
 
-    it('delegates to updateComment', async () => {
+    it('calls updateComment', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Old');
       commentRepo.findOne.mockResolvedValue(existing);
       const dto: UpdateCommentReqDto = { content: 'New' };
 
-      const res = await service.execute(commentId, authorId, dto);
+      const res = await service.updateComment(commentId, authorId, dto);
       expect(res.content).toBe('New');
     });
 
-    it('delegates to deleteComment', async () => {
+    it('calls deleteComment', async () => {
       const existing = Comment.create(commentId, videoId, authorId, 'Old');
       commentRepo.findOne.mockResolvedValue(existing);
 
-      const res = await service.execute(commentId, authorId);
+      const res = await service.deleteComment(commentId, authorId);
       expect(res).toBe(true);
     });
   });

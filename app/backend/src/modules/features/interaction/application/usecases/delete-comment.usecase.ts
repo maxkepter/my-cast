@@ -7,7 +7,7 @@ export interface DeleteCommentUseCase {
    * @param currentUserRole - Vai trò của người yêu cầu xóa (tùy chọn).
    * @returns boolean - true nếu xóa thành công.
    */
-  execute(
+  deleteComment(
     commentId: string,
     currentUserId: string,
     currentUserRole?: string,

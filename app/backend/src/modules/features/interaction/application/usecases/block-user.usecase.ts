@@ -9,7 +9,7 @@ export interface BlockUserUseCase {
    * @param dto - Thông tin người bị chặn.
    * @returns BlockStatusResDto.
    */
-  execute(
+  blockUser(
     blockerId: string,
     dto: BlockUserReqDto,
   ): Promise<BlockStatusResDto> | BlockStatusResDto;

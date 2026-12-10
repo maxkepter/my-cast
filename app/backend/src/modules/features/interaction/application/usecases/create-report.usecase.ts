@@ -9,7 +9,7 @@ export interface CreateReportUseCase {
    * @param dto - Nội dung báo cáo.
    * @returns ReportSubmissionResDto.
    */
-  execute(
+  createReport(
     reporterId: string | null,
     dto: CreateReportReqDto,
     reporterIp?: string | null,

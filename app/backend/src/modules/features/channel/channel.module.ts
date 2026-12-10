@@ -1,27 +1,44 @@
 ﻿import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MessagingModule } from '../../core/messaging';
 import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
-import { ChannelEventsHandler } from './application/handlers/channel-events.handler';
+import { CreateDefaultChannelHandler } from './application/handlers/create-default-channel.handler';
+import { DecrementChannelVideoCountHandler } from './application/handlers/decrement-channel-video-count.handler';
+import { IncrementChannelVideoCountHandler } from './application/handlers/increment-channel-video-count.handler';
+import { SyncChannelAvatarHandler } from './application/handlers/sync-channel-avatar.handler';
 import { ChannelService } from './application/services/channel.service';
 import { CHANNEL_QUERY_CONTRACT } from './contracts/channel-query.contract';
 import { CHANNEL_SEARCH_CONTRACT } from './contracts/channel-search.contract';
 import { ChannelFollower } from './domain/entities/channel-follower.entity';
 import { Channel } from './domain/entities/channel.entity';
 import { ChannelController } from './infra/controllers/channel.controller';
-import { OptionalJwtGuard } from './infra/guards/optional-jwt.guard';
+import {
+  ChannelEventsConsumer,
+  ChannelUserUpdatedConsumer,
+  ChannelVideoDeletedConsumer,
+  ChannelVideoProcessCompletedConsumer,
+} from './infra/listeners/channel-events.consumer';
+import { CHANNEL_MESSAGING_TOPOLOGY } from './infra/messaging/channel-messaging.topology';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Channel, ChannelFollower]),
     AuthModule,
     UserModule,
+    MessagingModule.forFeature(CHANNEL_MESSAGING_TOPOLOGY),
   ],
   controllers: [ChannelController],
   providers: [
     ChannelService,
-    ChannelEventsHandler,
-    OptionalJwtGuard,
+    CreateDefaultChannelHandler,
+    SyncChannelAvatarHandler,
+    IncrementChannelVideoCountHandler,
+    DecrementChannelVideoCountHandler,
+    ChannelEventsConsumer,
+    ChannelUserUpdatedConsumer,
+    ChannelVideoProcessCompletedConsumer,
+    ChannelVideoDeletedConsumer,
     {
       provide: CHANNEL_QUERY_CONTRACT,
       useExisting: ChannelService,
