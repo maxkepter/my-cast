@@ -1,107 +1,233 @@
 # MyCast
 
-> Nền tảng chia sẻ video, podcast và nội dung đa phương tiện — **Dự án cá nhân (Solo Project)** tập trung vào kiến trúc hệ thống phân tán, xử lý bất đồng bộ tin cậy và khả năng chịu lỗi.
-
 **MyCast** là nền tảng chia sẻ video, podcast và nội dung đa phương tiện. Trọng tâm kỹ thuật của dự án là **xử lý bất đồng bộ trong hệ thống phân tán**: tiếp nhận video nhanh, chuyển công việc nặng sang dịch vụ riêng và trao đổi kết quả qua các kênh thông điệp.
 
 Hệ thống được thiết kế để đối mặt với các lỗi như mất kết nối mạng, broker tạm thời không khả dụng hoặc tiến trình/pod dừng đột ngột. Các cơ chế phục hồi trong mã nguồn giảm rủi ro mất công việc, nhưng **không đảm bảo exactly-once hay tự phục hồi mọi trường hợp**. Những giới hạn hiện tại được nêu bên dưới.
 
 ---
 
-## Tổng quan nhanh (Dành cho Nhà tuyển dụng)
+## Tổng quan hệ thống
 
 | Hạng mục | Chi tiết |
 | --- | --- |
-| **Vai trò & Quy mô** | Solo Full-stack & System Engineer (Thiết kế kiến trúc, Backend, Transcoder Worker, Frontend, Docker & CI) |
 | **Kiến trúc cốt lõi** | Modular Monolith (DDD) + Decoupled Producer–Consumer Workers, Transactional Outbox & Lease-Fenced Inbox, Hierarchical `JobWatcher` |
 | **Stack chính** | TypeScript, NestJS 11, Next.js 16 (React 19, Tailwind CSS, HLS.js), PostgreSQL 16 (TypeORM), RabbitMQ 3, Redis 7 (Streams / BullMQ), FFmpeg/FFprobe, S3 / MinIO / Cloudflare R2 |
 | **Chất lượng & CI/CD** | Vitest, `oxlint`, `next build` / `nest build`, path-filtered GitHub Actions CI & Docker Compose |
-| **Danh mục Tài liệu** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) |
+| **Tài liệu kỹ thuật** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) |
 
 ---
 
-## Hướng dẫn Nhà tuyển dụng Tự kiểm chứng theo từng mục trong CV (CV Verification Matrix)
+## Kiến trúc & Điểm nhấn kỹ thuật
 
-Mỗi mục trong CV cho dự án **MyCast (Solo)** đều được ánh xạ trực tiếp tới tài liệu kiến trúc, mã nguồn thực thi, unit/integration test và lệnh `vitest` chạy độc lập tại máy cục bộ.
+Mỗi thành phần cốt lõi trong hệ thống được tổ chức tách biệt qua hợp đồng (DI contracts / message schemas), đi kèm sơ đồ kiến trúc, mã nguồn và bộ test độc lập:
 
-### 1. Modular Monolith (DDD), Decoupled Producer–Consumer Workers & Broker–SSE
-- **Giải thích kỹ thuật:** Backend ([`app/backend/`](app/backend/)) tổ chức theo Domain-Driven Design (`core/`, `features/`, `infra/`), tách biệt ranh giới giữa các module bằng DI contracts thay vì import nội bộ chéo. Khi client hoàn tất upload, API Producer chỉ ghi trạng thái vào PostgreSQL và trả về ngay; công việc FFmpeg nặng được đẩy qua **RabbitMQ** (4 tầng retry TTL `2m → 5m → 10m → 30m` và DLQ `video.transcode.dlq`) sang microservice consumer độc lập ([`app/video-transcoder/`](app/video-transcoder/)). Kết quả xử lý quay lại backend qua **Redis Streams** (`XREADGROUP`, `XAUTOCLAIM`, `XACK`) để phát trạng thái real-time qua **SSE** (`@Sse(':videoId/status/events')` kèm snapshot ban đầu và heartbeat 20s).
-- **Tài liệu & Sơ đồ:**
-  - [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md) | [RabbitMQ Retry Topology](docs/modules/core/messaging/queue/rabbitmq-retry-topology.mmd) | [Redis Streams & SSE](docs/modules/core/messaging/event-stream/redis-stream-sse.mmd)
-  - [Upload Video Flow](docs/modules/features/video/upload-video.mmd) | [Process Video Flow](docs/modules/features/video/process-video.mmd) | [Bounded Contexts](docs/domain/context.mmd)
-- **Mã nguồn thực thi (`.ts`):**
-  - [`video-upload.service.ts`](app/backend/src/modules/features/video/application/services/video-upload.service.ts), [`video.controller.ts`](app/backend/src/modules/features/video/infra/controllers/video.controller.ts), [`video-status-stream.service.ts`](app/backend/src/modules/features/video/application/services/video-status-stream.service.ts)
-  - [`redis-stream-runner.ts`](app/backend/src/modules/core/event/infrastructure/redis-stream/redis-stream-runner.ts), [`video-process-completed.consumer.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-completed.consumer.ts), [`video-process-failed.consumer.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-failed.consumer.ts)
-  - [`video-process.topology.ts`](app/video-transcoder/src/modules/core/video-process/infra/messaging/video-process.topology.ts), [`video-process.service.ts`](app/video-transcoder/src/modules/core/video-process/application/services/video-process.service.ts)
-- **Kiểm thử (`.spec.ts`):**
-  - [`video-upload.service.spec.ts`](app/backend/src/modules/features/video/application/services/video-upload.service.spec.ts), [`video-process-completed.consumer.spec.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts), [`video-process-failed.consumer.spec.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts)
-  - [`video-process.topology.spec.ts`](app/video-transcoder/src/modules/core/video-process/infra/messaging/video-process.topology.spec.ts), [`video-process.service.spec.ts`](app/video-transcoder/src/modules/core/video-process/application/services/video-process.service.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+### 1. Modular Monolith (DDD) & Ranh giới Module qua DI Contracts
+```mermaid
+flowchart LR
+    subgraph Backend["app/backend (Modular Monolith - DDD)"]
+        Features["features/ (video, auth, user, channel, interaction, search, recommendation)"]
+        Contracts["DI Contracts & Domain Events"]
+        Core["core/ (storage, messaging, event, internal-com, cache)"]
+        Infra["infra/ (database, rabbitmq, redis, bullmq, mailer)"]
+        Features --> Contracts
+        Contracts --> Core
+        Core --> Infra
+    end
+    subgraph Transcoder["app/video-transcoder (Standalone Worker)"]
+        VP["core/video-process & core/job-watcher"]
+        TCore["core/storage, core/messaging, core/internal-com"]
+        VP --> TCore
+    end
+    Backend -- "RabbitMQ / Internal HTTP / Redis Streams" --- Transcoder
+```
+- **Thiết kế:** Backend ([`app/backend/`](app/backend/)) chia lớp theo Domain-Driven Design (`core/`, `features/`, `infra/`). Các module chỉ giao tiếp qua **DI contracts** công khai và sự kiện miền, không import nội bộ chéo. Dịch vụ xử lý media nặng ([`app/video-transcoder/`](app/video-transcoder/)) chạy tiến trình độc lập.
+- **Tài liệu & Sơ đồ:** [Bounded Contexts](docs/domain/context.mmd) | [Domain Model](docs/domain/domain.mmd) | [Kiến trúc Storage](docs/modules/core/storage/architecture.md)
+- **Mã nguồn & Test:** [`video-upload.service.ts`](app/backend/src/modules/features/video/application/services/video-upload.service.ts), [`video.controller.ts`](app/backend/src/modules/features/video/infra/controllers/video.controller.ts), [`video-upload.service.spec.ts`](app/backend/src/modules/features/video/application/services/video-upload.service.spec.ts)
+- **Chạy test thành phần:**
 ```bash
-cd app/backend && npx vitest run src/modules/features/video/application/services/video-upload.service.spec.ts src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts
-cd app/video-transcoder && npx vitest run src/modules/core/video-process/infra/messaging/video-process.topology.spec.ts src/modules/core/video-process/application/services/video-process.service.spec.ts
+cd app/backend && npx vitest run src/modules/features/video/application/services/video-upload.service.spec.ts
 ```
 
-### 2. Transactional Outbox & Lease-Fenced Inbox (`attemptId`, `lockedUntil`, atomic Inbox-to-Outbox commit)
-- **Giải thích kỹ thuật:** Loại bỏ lỗi dual-write giữa database và message broker bằng bảng `outbox_messages` ghi chung transaction với thay đổi nghiệp vụ, sau đó cron relay đọc và publish bất đồng bộ. Ở chiều consumer, `inbox_messages` áp dụng cơ chế Lease-Fenced Inbox: mỗi lần nhận việc sinh `attemptId` (fencing token) và `lockedUntil` TTL (mặc định `120s` trong `VideoUploadConsumer`). Khi hoàn tất hoặc thất bại vĩnh viễn, `completeWithOutbox` / `failTerminalWithOutbox` cập nhật trạng thái inbox và chèn sự kiện kết quả vào outbox trong cùng một PostgreSQL transaction — chỉ thành công nếu `attemptId` và `lockedUntil > now()` vẫn khớp, ngăn zombie worker ghi đè.
-- **Tài liệu & Sơ đồ:**
-  - [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md) | [Outbox Relay](docs/modules/core/messaging/outbox/outbox-relay.mmd) | [Claim for Execution](docs/modules/core/messaging/inbox/seq-digram/claim-for-execution.mmd) | [Lease-Fenced Inbox](docs/modules/core/messaging/inbox/seq-digram/lease-fenced-inbox.mmd)
-- **Mã nguồn thực thi (`.ts`):**
-  - [`outbox-processor.service.ts`](app/backend/src/modules/core/messaging/application/services/outbox-processor.service.ts), [`outbox-processor.cron.ts`](app/backend/src/modules/core/messaging/infra/jobs/outbox-processor.cron.ts)
-  - [`inbox.service.ts`](app/video-transcoder/src/modules/core/messaging/contracts/inbox/inbox.service.ts), [`video-upload.consumer.ts`](app/video-transcoder/src/modules/core/video-process/infra/consumers/video-upload.consumer.ts), [`1763000000000-AddInboxLeaseColumns.ts`](app/video-transcoder/src/modules/core/database/migrations/1763000000000-AddInboxLeaseColumns.ts)
-- **Kiểm thử (`.spec.ts`):**
-  - [`outbox-processor.service.spec.ts`](app/backend/src/modules/core/messaging/application/services/outbox-processor.service.spec.ts)
-  - [`inbox.service.spec.ts`](app/video-transcoder/src/modules/core/messaging/contracts/inbox/inbox.service.spec.ts), [`video-upload.consumer.spec.ts`](app/video-transcoder/src/modules/core/video-process/infra/consumers/video-upload.consumer.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+### 2. Giao tiếp Bất đồng bộ Producer–Consumer & Real-time SSE
+```mermaid
+flowchart LR
+    API["Backend Producer"] -->|"video.upload"| RMQ["RabbitMQ (video.events)"]
+    RMQ -->|"Consume"| Worker["Video Transcoder"]
+    RMQ -.->|"NACK / Retry"| Retry["4-Tier TTL (2m → 5m → 10m → 30m)"]
+    Retry -.->|"Requeue"| RMQ
+    Retry -.->|"Vượt ngưỡng"| DLQ["DLQ (video.transcode.dlq)"]
+    Worker -->|"completed / failed"| RS["Redis Streams"]
+    RS -->|"XREADGROUP / XAUTOCLAIM"| Runner["RedisStreamRunner"]
+    Runner -->|"Snapshot + 20s Heartbeat"| SSE["@Sse(':videoId/status/events')"]
+    DLQ -->|"VideoTranscodeDlqConsumer"| SSE
+```
+- **Thiết kế:** API trả phản hồi ngay sau khi nhận upload; tác vụ FFmpeg đi qua **RabbitMQ** (4 tầng TTL retry `2m → 5m → 10m → 30m` và `video.transcode.dlq`). Kết quả từ worker quay về qua **Redis Streams** (`XREADGROUP`, `XAUTOCLAIM`, `XACK`) để đẩy trạng thái real-time tới client qua **SSE** (`@Sse(':videoId/status/events')` kèm snapshot ban đầu và heartbeat 20s).
+- **Tài liệu & Sơ đồ:** [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md) | [RabbitMQ Retry Topology](docs/modules/core/messaging/queue/rabbitmq-retry-topology.mmd) | [Redis Streams & SSE](docs/modules/core/messaging/event-stream/redis-stream-sse.mmd) | [Process Video](docs/modules/features/video/process-video.mmd)
+- **Mã nguồn & Test:** [`video-status-stream.service.ts`](app/backend/src/modules/features/video/application/services/video-status-stream.service.ts), [`redis-stream-runner.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/redis-stream-runner.ts), [`video-process-completed.consumer.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-completed.consumer.ts), [`video-process-failed.consumer.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-failed.consumer.ts), [`video-process.topology.ts`](app/video-transcoder/src/modules/core/video-process/infra/messaging/video-process.topology.ts)
+- **Chạy test thành phần:**
+```bash
+cd app/backend && npx vitest run src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts
+cd app/video-transcoder && npx vitest run src/modules/core/video-process/infra/messaging/video-process.topology.spec.ts
+```
+
+### 3. Transactional Outbox
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Svc as Application Service
+    participant DB as PostgreSQL (TX)
+    participant Relay as OutboxProcessorCron (SKIP LOCKED)
+    participant Broker as RabbitMQ / Redis Streams
+
+    Svc->>DB: BEGIN TX: Lưu nghiệp vụ + INSERT outbox_messages (PENDING)
+    DB-->>Svc: COMMIT
+    Relay->>DB: SELECT ... FOR UPDATE SKIP LOCKED
+    Relay-)Broker: Publish sự kiện (at-least-once)
+    Relay->>DB: UPDATE outbox_messages SET status = PROCESSED
+```
+- **Thiết kế:** Loại bỏ lỗi dual-write giữa database và broker bằng cách ghi bảng `outbox_messages` trong cùng transaction với dữ liệu nghiệp vụ, sau đó cron relay đọc theo batch (`SKIP LOCKED`) và publish bất đồng bộ.
+- **Tài liệu & Sơ đồ:** [Outbox Relay](docs/modules/core/messaging/outbox/outbox-relay.mmd) | [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md)
+- **Mã nguồn & Test:** [`outbox-processor.service.ts`](app/backend/src/modules/core/messaging/application/services/outbox-processor.service.ts), [`outbox-processor.cron.ts`](app/backend/src/modules/core/messaging/infra/jobs/outbox-processor.cron.ts), [`outbox-processor.service.spec.ts`](app/backend/src/modules/core/messaging/application/services/outbox-processor.service.spec.ts)
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/core/messaging/application/services/outbox-processor.service.spec.ts
+```
+
+### 4. Lease-Fenced Inbox & Atomic Inbox-to-Outbox Commit
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Consumer as VideoUploadConsumer
+    participant Inbox as InboxService
+    participant DB as PostgreSQL (inbox & outbox)
+
+    Consumer->>Inbox: claimWithLease(eventId, ttl=120s)
+    Inbox->>DB: Cấp attemptId (fencing token) + lockedUntil = now() + 120s
+    DB-->>Consumer: Lease token (attemptId)
+    Note over Consumer: Chạy FFmpeg (gia hạn lease định kỳ qua JobWatcher)
+    Consumer->>Inbox: completeWithOutbox(inboxId, attemptId, outEvent)
+    Inbox->>DB: TX: UPDATE inbox WHERE attemptId=:id AND lockedUntil > now() + INSERT outbox
+    alt Zombie worker (hết lease hoặc sai attemptId)
+        DB-->>Inbox: 0 rows affected -> Từ chối ghi đè
+    else Lease hợp lệ
+        DB-->>Consumer: Commit thành công cả Inbox & Outbox
+    end
+```
+- **Thiết kế:** Mỗi lần consumer nhận job sẽ cấp `attemptId` (fencing token) và `lockedUntil` TTL (`120s` mặc định). Khi hoàn tất hoặc thất bại vĩnh viễn, `completeWithOutbox` / `failTerminalWithOutbox` cập nhật `inbox_messages` và ghi sự kiện kết quả vào `outbox_messages` trong cùng transaction, chỉ thành công nếu `attemptId` và `lockedUntil > now()` vẫn hợp lệ.
+- **Tài liệu & Sơ đồ:** [Lease-Fenced Inbox](docs/modules/core/messaging/inbox/seq-digram/lease-fenced-inbox.mmd) | [Claim for Execution](docs/modules/core/messaging/inbox/seq-digram/claim-for-execution.mmd)
+- **Mã nguồn & Test:** [`inbox.service.ts`](app/video-transcoder/src/modules/core/messaging/contracts/inbox/inbox.service.ts), [`video-upload.consumer.ts`](app/video-transcoder/src/modules/core/video-process/infra/consumers/video-upload.consumer.ts), [`1763000000000-AddInboxLeaseColumns.ts`](app/video-transcoder/src/modules/core/database/migrations/1763000000000-AddInboxLeaseColumns.ts), [`inbox.service.spec.ts`](app/video-transcoder/src/modules/core/messaging/contracts/inbox/inbox.service.spec.ts), [`video-upload.consumer.spec.ts`](app/video-transcoder/src/modules/core/video-process/infra/consumers/video-upload.consumer.spec.ts)
+- **Chạy test thành phần:**
+```bash
 cd app/video-transcoder && npx vitest run src/modules/core/messaging/contracts/inbox/inbox.service.spec.ts src/modules/core/video-process/infra/consumers/video-upload.consumer.spec.ts
 ```
 
-### 3. Hierarchical `JobWatcher` & Child Isolation (2-stage budgets, progress-gated lease renewal, `isolateFailure`, `AbortSignal`)
-- **Giải thích kỹ thuật:** Giám sát vòng đời job FFmpeg bằng ngân sách thời gian 2 pha: pha khảo sát (`surveyBudgetMs`) chuyển tiếp sang pha thực thi (`enterExecutionStage(executionBudgetMs)`). Các điều kiện ngoại vi (`JobWatchCondition`) chạy theo chu kỳ nhưng chỉ gia hạn lease khi `hasProgressSinceLastCheck` là `true` (progress-gated lease renewal). Nhiều `ChildJobWatcher` được ghép kênh (multiplexed) trên một master timer duy nhất: với `isolateFailure: true`, lỗi ở tác vụ con chỉ hủy `AbortSignal` của riêng con đó (bulkhead isolation); mặc định `isolateFailure: false` sẽ lan truyền hủy toàn bộ session cha qua `AbortSignal`.
-- **Tài liệu & Sơ đồ:**
-  - [Kiến trúc JobWatcher](docs/modules/core/job-watcher/architecture.md) | [Vòng đời JobWatcher](docs/modules/core/job-watcher/job-watcher-lifecycle.mmd)
-- **Mã nguồn thực thi (`.ts`):**
-  - [`job-watcher.contract.ts`](app/video-transcoder/src/modules/core/job-watcher/contracts/job-watcher.contract.ts), [`job-watcher-factory.service.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/job-watcher-factory.service.ts)
-  - [`root-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/root-job-watcher.session.ts), [`child-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/child-job-watcher.session.ts)
-- **Kiểm thử (`.spec.ts`):**
-  - [`job-watcher.service.spec.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/job-watcher.service.spec.ts), [`job-watcher.module.spec.ts`](app/video-transcoder/src/modules/core/job-watcher/job-watcher.module.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+### 5. Hierarchical `JobWatcher` & Cô lập lỗi (`isolateFailure`)
+```mermaid
+flowchart TD
+    Root["RootJobWatcherSession (1 Master Timer)"] -->|"Pha 1"| Survey["SURVEY Budget (surveyBudgetMs)"]
+    Survey -->|"enterExecutionStage()"| Exec["EXECUTION Budget (executionBudgetMs)"]
+    Root -->|"hasProgressSinceLastCheck == true"| Renew["Gia hạn Lease (renewLease)"]
+    Root -->|"Multiplexed"| Child1["Child Watcher: HLS (isolateFailure: false)"]
+    Root -->|"Multiplexed"| Child2["Child Watcher: Storyboard / Preview (isolateFailure: true)"]
+    Child1 -->|"Lỗi / Timeout"| Cascade["Hủy toàn bộ Root AbortSignal"]
+    Child2 -->|"Lỗi / Timeout"| Bulkhead["Bulkhead: Chỉ hủy Child AbortSignal, job chính tiếp tục"]
+```
+- **Thiết kế:** Giám sát tiến trình FFmpeg theo ngân sách 2 pha (`SURVEY` -> `EXECUTION`), chỉ gia hạn lease khi có tiến độ thực tế (`hasProgressSinceLastCheck`). Nhiều `ChildJobWatcher` dùng chung một master timer: tác vụ phụ cấu hình `isolateFailure: true` bị cô lập lỗi (chỉ hủy `AbortSignal` của con), còn tác vụ chính (`isolateFailure: false`) sẽ hủy dây chuyền qua `AbortSignal`.
+- **Tài liệu & Sơ đồ:** [Kiến trúc JobWatcher](docs/modules/core/job-watcher/architecture.md) | [Vòng đời JobWatcher](docs/modules/core/job-watcher/job-watcher-lifecycle.mmd)
+- **Mã nguồn & Test:** [`job-watcher.contract.ts`](app/video-transcoder/src/modules/core/job-watcher/contracts/job-watcher.contract.ts), [`job-watcher-factory.service.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/job-watcher-factory.service.ts), [`root-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/root-job-watcher.session.ts), [`child-job-watcher.session.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/child-job-watcher.session.ts), [`job-watcher.service.spec.ts`](app/video-transcoder/src/modules/core/job-watcher/application/services/job-watcher.service.spec.ts)
+- **Chạy test thành phần:**
 ```bash
 cd app/video-transcoder && npx vitest run src/modules/core/job-watcher/application/services/job-watcher.service.spec.ts src/modules/core/job-watcher/job-watcher.module.spec.ts
 ```
 
-### 4. Multi-Node Storage Pool & Bounded HLS Worker Pool (`StoragePoolManager`, `HeadBucket` probe, quota-aware Round-Robin, `publicClient` 2-tier HLS rewrite, 32-worker bounded upload pool with `.m3u8` barrier & recovery)
-- **Giải thích kỹ thuật:** `StoragePoolManager` quản lý đa node S3-compatible (Cloudflare R2 / MinIO / AWS S3), kiểm tra kết nối qua `S3BucketProbeAdapter` (`HeadBucketCommand` với timeout 10s), chọn node theo Round-Robin có xét quota (`selectNodeForSize`). Khi phát video, `VideoPlaybackService` dùng `publicClient` (`getPublicClientForNode`) kết hợp `HlsManifestRewriter` để ký URL 2 tầng (master `.m3u8` -> media `.m3u8` -> các segment `.ts`). Ở chiều worker, `HttpCloudStorageService` batch presign và tải artifact HLS lên qua bounded worker pool tối đa 32 worker (`MAX_POOL_CONCURRENCY = 32`), đảm bảo `.m3u8` barrier (chỉ publish playlist sau khi toàn bộ segment hoàn tất) và cơ chế refresh URL/retry khi gần hết hạn.
-- **Tài liệu & Sơ đồ:**
-  - [Kiến trúc Storage Pool](docs/modules/core/storage/architecture.md) | [Batch Presign & 32-Worker Pool](docs/modules/core/storage/batch-presign-worker-pool.mmd) | [Internal HTTP Auth](docs/modules/core/internal-com/internal-http-auth.mmd) | [Watch Video HLS Flow](docs/modules/features/video/watch-video-hls.mmd)
-- **Mã nguồn thực thi (`.ts`):**
-  - [`storage-pool-manager.ts`](app/backend/src/modules/core/storage/application/services/storage-pool-manager.ts), [`s3-bucket-probe.adapter.ts`](app/backend/src/modules/core/storage/infrastructure/adapters/s3-bucket-probe.adapter.ts), [`s3-storage.service.ts`](app/backend/src/modules/core/storage/infrastructure/s3-storage.service.ts)
-  - [`video-playback.service.ts`](app/backend/src/modules/features/video/application/services/video-playback.service.ts), [`hls-manifest-rewriter.ts`](app/backend/src/modules/features/video/domain/services/hls-manifest-rewriter.ts)
-  - [`http-cloud-storage.service.ts`](app/video-transcoder/src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.ts)
-- **Kiểm thử (`.spec.ts`):**
-  - [`storage-pool-manager.spec.ts`](app/backend/src/modules/core/storage/application/services/storage-pool-manager.spec.ts), [`s3-storage.service.spec.ts`](app/backend/src/modules/core/storage/infrastructure/s3-storage.service.spec.ts)
-  - [`video-playback.service.spec.ts`](app/backend/src/modules/features/video/application/services/video-playback.service.spec.ts), [`hls-manifest-rewriter.spec.ts`](app/backend/src/modules/features/video/domain/services/hls-manifest-rewriter.spec.ts)
-  - [`http-cloud-storage.service.spec.ts`](app/video-transcoder/src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+### 6. Multi-Node Storage Pool & 2-Tier HLS Manifest Rewrite
+```mermaid
+flowchart LR
+    Pool["StoragePoolManager"] -->|"HeadBucket Probe (10s)"| Nodes["StorageNodes (R2 / MinIO / S3)"]
+    Pool -->|"selectNodeForSize (Quota-aware Round-Robin)"| Upload["Presigned PUT URL"]
+    Client["Trình duyệt (HLS.js)"] -->|"WatchVideo"| Playback["VideoPlaybackService"]
+    Playback -->|"readObjectText + HlsManifestRewriter"| Rewrite["Ký 2 tầng: master.m3u8 → variant .m3u8 → .ts"]
+    Pool -->|"getPublicClientForNode (StorageNode.publicUrl)"| Rewrite
+    Rewrite -->|"1 DB Query + Batch Signed URLs"| Client
+```
+- **Thiết kế:** `StoragePoolManager` quản lý cụm node S3-compatible (Cloudflare R2 / MinIO / AWS S3), thăm dò sức khỏe bằng `S3BucketProbeAdapter` (`HeadBucketCommand`, timeout 10s) và điều phối theo Round-Robin có kiểm tra quota (`selectNodeForSize`). Khi phát video, `VideoPlaybackService` dùng `publicClient` (`StorageNode.publicUrl`) và `HlsManifestRewriter` để viết lại playlist HLS 2 tầng (`master.m3u8` -> media `.m3u8` -> `.ts`) chỉ với 1 lần truy vấn DB.
+- **Tài liệu & Sơ đồ:** [Kiến trúc Storage Pool](docs/modules/core/storage/architecture.md) | [Watch Video HLS Flow](docs/modules/features/video/watch-video-hls.mmd)
+- **Mã nguồn & Test:** [`storage-pool-manager.ts`](app/backend/src/modules/core/storage/application/services/storage-pool-manager.ts), [`s3-bucket-probe.adapter.ts`](app/backend/src/modules/core/storage/infrastructure/adapters/s3-bucket-probe.adapter.ts), [`s3-storage.service.ts`](app/backend/src/modules/core/storage/infrastructure/s3-storage.service.ts), [`video-playback.service.ts`](app/backend/src/modules/features/video/application/services/video-playback.service.ts), [`hls-manifest-rewriter.ts`](app/backend/src/modules/features/video/domain/services/hls-manifest-rewriter.ts)
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/core/storage/application/services/storage-pool-manager.spec.ts src/modules/core/storage/infrastructure/s3-storage.service.spec.ts src/modules/features/video/application/services/video-playback.service.spec.ts src/modules/features/video/domain/services/hls-manifest-rewriter.spec.ts
+```
+
+### 7. Bounded 32-Worker Upload Pool & `.m3u8` Barrier
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Transcoder as HttpCloudStorageService
+    participant Internal as Backend (/api/v1/storage/*)
+    participant Pool as 32-Worker Upload Pool
+    participant S3 as Object Storage (S3/R2/MinIO)
+
+    Transcoder->>Internal: POST batch-presign-upload (x-internal-service-key)
+    Internal-->>Transcoder: Danh sách presigned PUT URLs
+    Transcoder->>Pool: Đẩy .ts segments & assets (MAX_POOL_CONCURRENCY = 32)
+    Pool->>S3: Upload song song (auto refresh URL khi gần hết hạn)
+    Note over Pool,S3: .m3u8 Barrier: Chờ toàn bộ segment xong
+    Pool->>S3: Upload tuần tự variant .m3u8 → master.m3u8 (cuối cùng)
+    Transcoder->>Internal: POST batch-confirm (kiểm tra missingKeys & dọn subprefixes khi retry)
+```
+- **Thiết kế:** `HttpCloudStorageService` giao tiếp nội bộ qua `core/internal-com` (`InternalHttpClientService` + `InternalTokenGuard`) để xin presigned URL theo lô, tải hàng nghìn segment `.ts` qua bounded pool tối đa 32 worker (`MAX_POOL_CONCURRENCY = 32`), áp đặt `.m3u8` barrier (chỉ ghi `master.m3u8` sau cùng) và xác nhận `batch-confirm` / dọn `delete-subprefixes` khi retry.
+- **Tài liệu & Sơ đồ:** [Batch Presign & Worker Pool](docs/modules/core/storage/batch-presign-worker-pool.mmd) | [Internal HTTP Auth](docs/modules/core/internal-com/internal-http-auth.mmd)
+- **Mã nguồn & Test:** [`http-cloud-storage.service.ts`](app/video-transcoder/src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.ts), [`http-cloud-storage.service.spec.ts`](app/video-transcoder/src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.spec.ts), [`storage-internal.controller.ts`](app/backend/src/modules/core/storage/infrastructure/controllers/storage-internal.controller.ts)
+- **Chạy test thành phần:**
+```bash
 cd app/video-transcoder && npx vitest run src/modules/core/storage/cloud-storage/services/http-cloud-storage.service.spec.ts
 ```
 
-### 5. OAuth2/JWT Auth, RBAC & Path-Filtered Monorepo CI (Google OAuth 2.0 + JWT refresh-token rotation, `RoleGuard`, GitHub Actions)
-- **Giải thích kỹ thuật:** Xác thực người dùng bằng Google OAuth 2.0 (`google-auth-library`) kết hợp cấp phát JWT access token và refresh-token rotation lưu DB (`RefreshTokenService`), bảo vệ route theo vai trò qua `JwtGuard` và `RoleGuard`. Pipeline CI trên GitHub Actions tách biệt theo `paths` cho từng service (`app/backend/**`, `app/video-transcoder/**`, `app/frontend/**`) chạy `lint`, `Vitest` và `build` độc lập (CD deploy hiện được comment tạm trong workflow).
-- **Tài liệu & Sơ đồ:**
-  - [OAuth2, JWT & RBAC Flow](docs/modules/features/auth/oauth2-jwt-rbac.mmd) | [Frontend Auth & Landing](docs/architecture/frontend-auth-and-landing.mmd)
-- **Mã nguồn & Workflow:**
-  - [`auth.service.ts`](app/backend/src/modules/features/auth/application/services/auth.service.ts), [`refresh-token.service.ts`](app/backend/src/modules/features/auth/application/services/refresh-token.service.ts), [`jwt.guard.ts`](app/backend/src/modules/features/auth/infra/guards/jwt.guard.ts), [`role.guard.ts`](app/backend/src/modules/features/auth/infra/guards/role.guard.ts), [`auth.controller.ts`](app/backend/src/modules/features/auth/infra/controllers/auth.controller.ts)
-  - [`.github/workflows/backend.yml`](.github/workflows/backend.yml), [`.github/workflows/video-transcoder.yml`](.github/workflows/video-transcoder.yml), [`.github/workflows/frontend.yml`](.github/workflows/frontend.yml)
-- **Kiểm thử (`.spec.ts`):**
-  - [`auth.service.spec.ts`](app/backend/src/modules/features/auth/application/services/auth.service.spec.ts), [`role.guard.spec.ts`](app/backend/src/modules/features/auth/infra/guards/role.guard.spec.ts), [`auth.controller.spec.ts`](app/backend/src/modules/features/auth/infra/controllers/auth.controller.spec.ts)
-- **Lệnh chạy kiểm chứng:**
+### 8. Xác thực OAuth2/JWT, Phân quyền RBAC & Monorepo CI
+```mermaid
+flowchart LR
+    User["Client"] -->|"Google OAuth 2.0 / Credentials"| Auth["AuthController & AuthService"]
+    Auth -->|"Cấp Access JWT + Refresh Token (DB Rotation)"| Guard["JwtGuard + RoleGuard (RBAC)"]
+    Guard -->|"Cho phép theo Role"| Protected["Protected Routes (/videos, /admin/storage-nodes)"]
+    Repo["GitHub Push / PR"] -->|"Path Filter"| CI["GitHub Actions (backend.yml / video-transcoder.yml / frontend.yml)"]
+    CI -->|"oxlint / eslint + Vitest + build"| Docker["Docker Build / GHCR"]
+```
+- **Thiết kế:** Xác thực bằng Google OAuth 2.0 (`google-auth-library`) và JWT refresh-token rotation (`RefreshTokenService`), bảo vệ endpoint bằng `JwtGuard` + `RoleGuard` RBAC. CI trên GitHub Actions tách trigger theo đường dẫn cho từng package (`app/backend/**`, `app/video-transcoder/**`, `app/frontend/**`).
+- **Tài liệu & Sơ đồ:** [OAuth2, JWT & RBAC Flow](docs/modules/features/auth/oauth2-jwt-rbac.mmd) | [Frontend Auth & Landing](docs/architecture/frontend-auth-and-landing.mmd)
+- **Mã nguồn & Workflow:** [`auth.service.ts`](app/backend/src/modules/features/auth/application/services/auth.service.ts), [`refresh-token.service.ts`](app/backend/src/modules/features/auth/application/services/refresh-token.service.ts), [`jwt.guard.ts`](app/backend/src/modules/features/auth/infra/guards/jwt.guard.ts), [`role.guard.ts`](app/backend/src/modules/features/auth/infra/guards/role.guard.ts), [`.github/workflows/backend.yml`](.github/workflows/backend.yml), [`.github/workflows/video-transcoder.yml`](.github/workflows/video-transcoder.yml), [`.github/workflows/frontend.yml`](.github/workflows/frontend.yml)
+- **Chạy test thành phần:**
 ```bash
 cd app/backend && npx vitest run src/modules/features/auth/application/services/auth.service.spec.ts src/modules/features/auth/infra/guards/role.guard.spec.ts src/modules/features/auth/infra/controllers/auth.controller.spec.ts
+```
+
+### 9. Khái quát hóa Redis Streams bằng Decorators (`@RedisStreamConsume`, `@RedisStreamHandle`)
+```mermaid
+flowchart LR
+    Consumer["Feature Consumer (@RedisStreamConsume)"] -->|"Method (@RedisStreamHandle('event'))"| Explorer["RedisStreamExplorer (OnModuleInit)"]
+    Explorer -->|"DiscoveryService + MetadataScanner + Reflector"| Map["Build handlerMap<eventName, handler>"]
+    Map -->|"Spawn & Lifecycle"| Runner["RedisStreamRunner (XREADGROUP / XAUTOCLAIM / XACK / :dlq)"]
+```
+- **Thiết kế:** Thay vì tự viết vòng lặp polling Redis ở từng module nghiệp vụ, `core/messaging` cung cấp class decorator `@RedisStreamConsume` (cấu hình `stream`, `group`, `batchSize`, `maxRetryAttempts`, `claimIntervalMs`, `minIdleTimeMs`) và method decorator `@RedisStreamHandle(eventName)`. Khi khởi động (`OnModuleInit`), `RedisStreamExplorer` dùng `DiscoveryService`, `MetadataScanner` và `Reflector` của NestJS để tự động quét metadata, ánh xạ `handlerMap` và quản lý vòng đời `RedisStreamRunner`.
+- **Tài liệu & Sơ đồ:** [Redis Streams & SSE](docs/modules/core/messaging/event-stream/redis-stream-sse.mmd) | [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md)
+- **Mã nguồn & Test:** [`redis-stream-consume.decorator.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/decorators/redis-stream-consume.decorator.ts), [`redis-stream-handle.decorator.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/decorators/redis-stream-handle.decorator.ts), [`redis-stream-explorer.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/redis-stream-explorer.ts), [`redis-stream-runner.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/redis-stream-runner.ts), [`video-process-completed.consumer.ts`](app/backend/src/modules/features/video/infra/listeners/video-process-completed.consumer.ts)
+- **Chạy test thành phần:**
+```bash
+cd app/backend && npx vitest run src/modules/features/video/infra/listeners/video-process-completed.consumer.spec.ts src/modules/features/video/infra/listeners/video-process-failed.consumer.spec.ts
+```
+
+### 10. Khai báo Topology tập trung (`TopologyRegistryService` & `RabbitMQTopologyBootstrap`)
+```mermaid
+flowchart LR
+    Modules["Core & Feature Modules"] -->|"register(ModuleTopology)"| Registry["TopologyRegistryService (exchanges, queues, routes)"]
+    Registry -->|"OnApplicationBootstrap"| Bootstrap["RabbitMQTopologyBootstrap (assertExchange / assertQueue / bindQueue)"]
+    Registry -->|"resolve(eventName)"| Outbox["OutboxProcessorService (Định tuyến RabbitMQ / Redis Streams)"]
+```
+- **Thiết kế:** Các module tự khai báo `ModuleTopology` (gồm `exchanges`, `queues` kèm `queueBindings`, và `routes` ánh xạ `eventType` tới `transport` / `destination`) vào `TopologyRegistryService` thay vì hardcode cấu hình broker rải rác trong `core/messaging`. Khi ứng dụng bootstrap, `RabbitMQTopologyBootstrap` tự động assert toàn bộ exchange/queue/binding lên `AmqpConnection`, còn `OutboxProcessorService` dùng `resolve(eventName)` để định tuyến sự kiện đúng đích.
+- **Tài liệu & Sơ đồ:** [Kiến trúc Messaging](docs/modules/core/messaging/architecture.md) | [RabbitMQ Retry Topology](docs/modules/core/messaging/queue/rabbitmq-retry-topology.mmd)
+- **Mã nguồn & Test:** [`topology-registry.ts`](app/backend/src/modules/core/messaging/contracts/topology-registry/topology-registry.ts), [`topology-registry.service.ts`](app/backend/src/modules/core/messaging/contracts/topology-registry/topology-registry.service.ts), [`rabbitmq-topology-bootstrap.ts`](app/backend/src/modules/core/messaging/infra/messaging/rabbitmq-topology-bootstrap.ts), [`topology-registry.service.spec.ts`](app/backend/src/modules/core/messaging/contracts/topology-registry/topology-registry.service.spec.ts)
+- **Chạy test thành phần:**
+```bash
+cd app/backend && npx vitest run src/modules/core/messaging/contracts/topology-registry/topology-registry.service.spec.ts src/modules/core/messaging/messaging.module.spec.ts
 ```
 
 ---
@@ -176,7 +302,7 @@ Topology khai báo durable exchange/queue kèm 4 hàng đợi retry theo bậc t
 ### 4. Redis Streams: Pending & `XAUTOCLAIM`
 Runner sử dụng consumer group (`XREADGROUP`, `XAUTOCLAIM`, `XACK`). Message xử lý lỗi hoặc bị worker bỏ dở sẽ ở trạng thái pending để consumer khác claim lại sau khoảng thời gian idle; khi vượt ngưỡng thử lại, runner chuyển message sang DLQ và ACK bản gốc.
 - **Giới hạn:** Khả năng giữ dữ liệu qua sự cố Redis phụ thuộc vào cấu hình persistence (AOF/RDB) và replication ở tầng hạ tầng.
-- **Tham chiếu:** [`redis-stream-runner.ts`](app/backend/src/modules/core/event/infrastructure/redis-stream/redis-stream-runner.ts).
+- **Tham chiếu:** [`redis-stream-runner.ts`](app/backend/src/modules/core/messaging/infra/redis-stream/redis-stream-runner.ts).
 
 ### 5. Ranh giới Transaction giữa Object Storage & Database
 Transcoder tải artifact HLS lên Object Storage trước khi commit sự kiện hoàn tất vào PostgreSQL.
