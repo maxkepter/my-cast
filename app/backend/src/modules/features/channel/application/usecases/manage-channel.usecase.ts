@@ -1,5 +1,5 @@
-import { UpdateChannelReqDto } from '../../dtos/req.dto';
-import { ChannelDetailResDto } from '../../dtos/res.dto';
+import { UpdateChannelReq } from '../../dtos/req.dto';
+import { ChannelDetailRes } from '../../dtos/res.dto';
 
 export interface ManageChannelUseCase {
   /**
@@ -13,6 +13,6 @@ export interface ManageChannelUseCase {
   updateChannel(
     channelId: string,
     ownerId: string,
-    dto: UpdateChannelReqDto,
-  ): Promise<ChannelDetailResDto> | ChannelDetailResDto;
+    dto: UpdateChannelReq,
+  ): Promise<ChannelDetailRes> | ChannelDetailRes;
 }

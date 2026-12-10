@@ -1,13 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { EventHandler } from '../../../../../common/application/event/event-handler.interface';
+import { Injectable } from '@nestjs/common';
+import { EventHandler } from '../../../../../common/application/event/event-handler';
 import { UserCreatedEvent } from '../../../user/domain/events/user-created.event';
 import { ChannelService } from '../services/channel.service';
 
 @Injectable()
-export class CreateDefaultChannelHandler implements EventHandler<UserCreatedEvent> {
-  private readonly logger = new Logger(CreateDefaultChannelHandler.name);
-
-  constructor(private readonly channelService: ChannelService) {}
+export class CreateDefaultChannelHandler extends EventHandler<UserCreatedEvent> {
+  constructor(private readonly channelService: ChannelService) {
+    super(CreateDefaultChannelHandler.name);
+  }
 
   async handle(event: UserCreatedEvent): Promise<void> {
     try {

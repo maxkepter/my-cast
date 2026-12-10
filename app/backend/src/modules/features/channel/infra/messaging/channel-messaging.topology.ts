@@ -9,21 +9,29 @@ import { ChannelCreatedEvent } from '../../domain/events/channel-created.event';
 import { CreatorFollowedEvent } from '../../domain/events/creator-followed.event';
 import { CreatorUnfollowedEvent } from '../../domain/events/creator-unfollowed.event';
 
+export const USER_EVENTS_EXCHANGE = 'user.events';
+export const CHANNEL_SERVICE_GROUP = 'channel-service-group';
+export const CHANNEL_USER_CREATED_QUEUE = 'channel.user-created.queue';
+export const CHANNEL_USER_UPDATED_CONSUMER = 'channel-user-updated-consumer';
+export const CHANNEL_VIDEO_COMPLETED_CONSUMER =
+  'channel-video-completed-consumer';
+export const CHANNEL_VIDEO_DELETED_CONSUMER = 'channel-video-deleted-consumer';
+
 export const CHANNEL_MESSAGING_TOPOLOGY: ModuleTopology = {
   exchanges: [
     {
-      name: 'user.events',
+      name: USER_EVENTS_EXCHANGE,
       type: ExchangeType.TOPIC,
       options: { durable: true },
     },
   ],
   queues: [
     {
-      queueName: 'channel.user-created.queue',
+      queueName: CHANNEL_USER_CREATED_QUEUE,
       options: { durable: true },
       queueBindings: [
         {
-          exchange: 'user.events',
+          exchange: USER_EVENTS_EXCHANGE,
           routingKey: UserCreatedEvent.EVENT_NAME,
         },
       ],

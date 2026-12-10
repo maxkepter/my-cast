@@ -1,5 +1,5 @@
 import { Page } from '../../../../../common/dtos/page.dto';
-import { UserRes } from '../../dtos/dto.res';
+import { UserRes } from '../../dtos/res.dto';
 import { UserFilterReq } from '../../dtos/req.dto';
 
 export interface GetUserUsecase {

@@ -12,8 +12,7 @@ import {
 } from '../../../../core/messaging';
 import { ChannelAvatarUpdatedEvent } from '../../../channel/contracts/channel-events.contract';
 import { SyncUserAvatarHandler } from '../../application/handlers/sync-user-avatar.handler';
-
-const USER_SERVICE_GROUP = 'user-service-group';
+import { USER_SERVICE_GROUP } from '../messaging/user-messaging.topology';
 
 @Injectable()
 @RedisStreamConsume({

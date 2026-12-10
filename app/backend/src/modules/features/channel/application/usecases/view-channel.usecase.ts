@@ -1,4 +1,4 @@
-import { ChannelDetailResDto } from '../../dtos/res.dto';
+import { ChannelDetailRes } from '../../dtos/res.dto';
 
 export interface ViewChannelUseCase {
   /**
@@ -11,5 +11,5 @@ export interface ViewChannelUseCase {
   viewChannel(
     identifier: string,
     viewerId?: string | null,
-  ): Promise<ChannelDetailResDto> | ChannelDetailResDto;
+  ): Promise<ChannelDetailRes> | ChannelDetailRes;
 }

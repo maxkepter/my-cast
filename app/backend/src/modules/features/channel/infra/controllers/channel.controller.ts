@@ -16,11 +16,11 @@ import {
   OptionalJwtGuard,
 } from '../../../auth/contracts/auth.contract';
 import { ChannelService } from '../../application/services/channel.service';
-import { UpdateChannelReqDto } from '../../dtos/req.dto';
+import { UpdateChannelReq } from '../../dtos/req.dto';
 import {
-  ChannelDetailResDto,
-  FollowStatusResDto,
-  SubscribedChannelResDto,
+  ChannelDetailRes,
+  FollowStatusRes,
+  SubscribedChannelRes,
 } from '../../dtos/res.dto';
 
 @Controller(['channels', 'api/channels'])
@@ -31,7 +31,7 @@ export class ChannelController {
   @UseGuards(JwtGuard)
   async getMyChannel(
     @CurrentUser('userId') userId: string,
-  ): Promise<ChannelDetailResDto> {
+  ): Promise<ChannelDetailRes> {
     return this.channelService.getMyChannel(userId);
   }
 
@@ -39,7 +39,7 @@ export class ChannelController {
   @UseGuards(JwtGuard)
   async getSubscriptions(
     @CurrentUser('userId') userId: string,
-  ): Promise<SubscribedChannelResDto[]> {
+  ): Promise<SubscribedChannelRes[]> {
     return this.channelService.getSubscriptions(userId);
   }
 
@@ -48,7 +48,7 @@ export class ChannelController {
   async viewChannel(
     @Param('identifier') identifier: string,
     @CurrentUser('userId') viewerId?: string | null,
-  ): Promise<ChannelDetailResDto> {
+  ): Promise<ChannelDetailRes> {
     return this.channelService.viewChannel(identifier, viewerId ?? null);
   }
 
@@ -57,8 +57,8 @@ export class ChannelController {
   async updateChannel(
     @Param('channelId') channelId: string,
     @CurrentUser('userId') userId: string,
-    @Body() dto: UpdateChannelReqDto,
-  ): Promise<ChannelDetailResDto> {
+    @Body() dto: UpdateChannelReq,
+  ): Promise<ChannelDetailRes> {
     return this.channelService.updateChannel(channelId, userId, dto);
   }
 
@@ -68,7 +68,7 @@ export class ChannelController {
   async followChannel(
     @Param('channelId') channelId: string,
     @CurrentUser('userId') userId: string,
-  ): Promise<FollowStatusResDto> {
+  ): Promise<FollowStatusRes> {
     return this.channelService.followCreator(channelId, userId);
   }
 
@@ -78,7 +78,7 @@ export class ChannelController {
   async unfollowChannel(
     @Param('channelId') channelId: string,
     @CurrentUser('userId') userId: string,
-  ): Promise<FollowStatusResDto> {
+  ): Promise<FollowStatusRes> {
     return this.channelService.unfollowCreator(channelId, userId);
   }
 
@@ -88,7 +88,7 @@ export class ChannelController {
   async unfollowChannelPost(
     @Param('channelId') channelId: string,
     @CurrentUser('userId') userId: string,
-  ): Promise<FollowStatusResDto> {
+  ): Promise<FollowStatusRes> {
     return this.channelService.unfollowCreator(channelId, userId);
   }
 }

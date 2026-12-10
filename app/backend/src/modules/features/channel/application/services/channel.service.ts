@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, Repository } from 'typeorm';
+import { escapeLikePattern } from '../../../../../common/utils/search.util';
 import { isUuid } from '../../../../../common/utils/uuid.util';
 import {
   EVENT_STREAM_SERVICE,
@@ -18,15 +19,15 @@ import {
   UserQueryContract,
 } from '../../../user/contracts/user-query.contract';
 import {
-  ChannelBasicInfo,
+  ChannelBasicInfoRes,
   ChannelQueryContract,
-  ChannelSummary,
-  ChannelWatchSummary,
+  ChannelSummaryRes,
+  ChannelWatchSummaryRes,
 } from '../../contracts/channel-query.contract';
 import {
   ChannelSearchContract,
-  ChannelSearchParams,
-  SearchChannelCandidate,
+  ChannelSearchReq,
+  SearchChannelCandidateRes,
 } from '../../contracts/channel-search.contract';
 import { Channel } from '../../domain/entities/channel.entity';
 import { ChannelFollower } from '../../domain/entities/channel-follower.entity';
@@ -37,12 +38,11 @@ import { CreatorFollowedEvent } from '../../domain/events/creator-followed.event
 import { CreatorUnfollowedEvent } from '../../domain/events/creator-unfollowed.event';
 import { ChannelHandle } from '../../domain/value-objects/channel-handle.vo';
 import { SocialLinks } from '../../domain/value-objects/social-links.vo';
-import { UpdateChannelReqDto } from '../../dtos/req.dto';
+import { UpdateChannelReq } from '../../dtos/req.dto';
 import {
-  ChannelDetailResDto,
-  ChannelStatsResDto,
-  FollowStatusResDto,
-  SubscribedChannelResDto,
+  ChannelDetailRes,
+  FollowStatusRes,
+  SubscribedChannelRes,
 } from '../../dtos/res.dto';
 import { FollowCreatorUseCase } from '../usecases/follow-creator.usecase';
 import { ManageChannelUseCase } from '../usecases/manage-channel.usecase';
@@ -72,21 +72,21 @@ export class ChannelService
     private readonly userQuery?: UserQueryContract,
   ) {}
 
-  async getMyChannel(ownerId: string): Promise<ChannelDetailResDto> {
+  async getMyChannel(ownerId: string): Promise<ChannelDetailRes> {
     const channel = await this.channelRepo.findOne({ where: { ownerId } });
     if (!channel) {
       const provisioned = await this.createDefaultChannelForUser({
         userId: ownerId,
       });
-      return this.toDetailDto(provisioned, false);
+      return ChannelDetailRes.of(provisioned, false);
     }
-    return this.toDetailDto(channel, false);
+    return ChannelDetailRes.of(channel, false);
   }
 
   async viewChannel(
     identifier: string,
     viewerId?: string | null,
-  ): Promise<ChannelDetailResDto> {
+  ): Promise<ChannelDetailRes> {
     const trimmed = identifier.trim();
     const isIdentifierUuid = isUuid(trimmed);
 
@@ -125,14 +125,14 @@ export class ChannelService
       isFollowedByViewer = Boolean(follow);
     }
 
-    return this.toDetailDto(channel, isFollowedByViewer);
+    return ChannelDetailRes.of(channel, isFollowedByViewer);
   }
 
   async updateChannel(
     channelId: string,
     ownerId: string,
-    dto: UpdateChannelReqDto,
-  ): Promise<ChannelDetailResDto> {
+    dto: UpdateChannelReq,
+  ): Promise<ChannelDetailRes> {
     const channel = await this.channelRepo.findOne({ where: { channelId } });
     if (!channel) {
       throw new NotFoundException('Channel not found');
@@ -165,13 +165,13 @@ export class ChannelService
         ),
       );
     }
-    return this.toDetailDto(saved, false);
+    return ChannelDetailRes.of(saved, false);
   }
 
   async followCreator(
     channelId: string,
     followerId: string,
-  ): Promise<FollowStatusResDto> {
+  ): Promise<FollowStatusRes> {
     const result = await this.dataSource.transaction(async (manager) => {
       const channel = await manager.findOne(Channel, {
         where: { channelId },
@@ -218,13 +218,13 @@ export class ChannelService
       );
     }
 
-    return FollowStatusResDto.of(channelId, true, result.followersCount);
+    return FollowStatusRes.of(channelId, true, result.followersCount);
   }
 
   async unfollowCreator(
     channelId: string,
     followerId: string,
-  ): Promise<FollowStatusResDto> {
+  ): Promise<FollowStatusRes> {
     const result = await this.dataSource.transaction(async (manager) => {
       const channel = await manager.findOne(Channel, {
         where: { channelId },
@@ -264,12 +264,10 @@ export class ChannelService
       );
     }
 
-    return FollowStatusResDto.of(channelId, false, result.followersCount);
+    return FollowStatusRes.of(channelId, false, result.followersCount);
   }
 
-  async getSubscriptions(
-    followerId: string,
-  ): Promise<SubscribedChannelResDto[]> {
+  async getSubscriptions(followerId: string): Promise<SubscribedChannelRes[]> {
     const follows = await this.followerRepo.find({
       where: { followerId },
       order: { createdAt: 'DESC' },
@@ -288,13 +286,13 @@ export class ChannelService
     });
 
     const channelMap = new Map(channels.map((c) => [c.channelId, c]));
-    const subscriptions: SubscribedChannelResDto[] = [];
+    const subscriptions: SubscribedChannelRes[] = [];
 
     for (const follow of follows) {
       const ch = channelMap.get(follow.channelId);
       if (!ch) continue;
       subscriptions.push(
-        SubscribedChannelResDto.of({
+        SubscribedChannelRes.of({
           channelId: ch.channelId,
           ownerId: ch.ownerId,
           name: ch.name,
@@ -385,18 +383,12 @@ export class ChannelService
 
   async getChannelBasicInfo(
     channelId: string,
-  ): Promise<ChannelBasicInfo | null> {
+  ): Promise<ChannelBasicInfoRes | null> {
     const channel = await this.channelRepo.findOne({ where: { channelId } });
     if (!channel) {
       return null;
     }
-    return {
-      channelId: channel.channelId,
-      ownerId: channel.ownerId,
-      name: channel.name,
-      handle: channel.handle,
-      isActive: channel.status === ChannelStatus.ACTIVE,
-    };
+    return ChannelBasicInfoRes.of(channel);
   }
 
   async isOwnerOfChannel(channelId: string, userId: string): Promise<boolean> {
@@ -434,7 +426,9 @@ export class ChannelService
     );
   }
 
-  async getChannelsByOwnerIds(ownerIds: string[]): Promise<ChannelSummary[]> {
+  async getChannelsByOwnerIds(
+    ownerIds: string[],
+  ): Promise<ChannelSummaryRes[]> {
     const uniqueOwnerIds = Array.from(new Set(ownerIds.filter(Boolean)));
     if (uniqueOwnerIds.length === 0) {
       return [];
@@ -449,10 +443,12 @@ export class ChannelService
 
     return channels
       .filter((c) => c.status === ChannelStatus.ACTIVE)
-      .map((c) => this.toChannelSummary(c));
+      .map((c) => ChannelSummaryRes.of(c));
   }
 
-  async getChannelByOwnerId(ownerId: string): Promise<ChannelSummary | null> {
+  async getChannelByOwnerId(
+    ownerId: string,
+  ): Promise<ChannelSummaryRes | null> {
     if (!ownerId) {
       return null;
     }
@@ -468,7 +464,7 @@ export class ChannelService
       return null;
     }
 
-    return this.toChannelSummary(channel);
+    return ChannelSummaryRes.of(channel);
   }
 
   async syncAvatarFromUser(ownerId: string, avatarUrl: string): Promise<void> {
@@ -481,7 +477,7 @@ export class ChannelService
   async getChannelDetailByOwnerId(
     ownerId: string,
     viewerId?: string | null,
-  ): Promise<ChannelWatchSummary | null> {
+  ): Promise<ChannelWatchSummaryRes | null> {
     if (!ownerId) {
       return null;
     }
@@ -505,16 +501,12 @@ export class ChannelService
       isFollowedByViewer = Boolean(follow);
     }
 
-    return {
-      ...this.toChannelSummary(channel),
-      followersCount: channel.followersCount ?? 0,
-      isFollowedByViewer,
-    };
+    return ChannelWatchSummaryRes.of(channel, isFollowedByViewer);
   }
 
   async searchActiveChannels(
-    params: ChannelSearchParams,
-  ): Promise<SearchChannelCandidate[]> {
+    params: ChannelSearchReq,
+  ): Promise<SearchChannelCandidateRes[]> {
     const trimmed = params.query?.trim() ?? '';
     const tokens = Array.from(
       new Set((params.tokens ?? []).map((t) => t.trim()).filter(Boolean)),
@@ -526,9 +518,9 @@ export class ChannelService
     }
 
     const cleanQuery = trimmed.replace(/^@+/, '');
-    const pattern = `%${this.escapeLikePattern(trimmed)}%`;
+    const pattern = `%${escapeLikePattern(trimmed)}%`;
     const handleTarget = cleanQuery.length > 0 ? `@${cleanQuery}` : trimmed;
-    const handlePattern = `%${this.escapeLikePattern(handleTarget)}%`;
+    const handlePattern = `%${escapeLikePattern(handleTarget)}%`;
 
     const qb = this.channelRepo
       .createQueryBuilder('c')
@@ -553,8 +545,8 @@ export class ChannelService
                 const tokenParam = `token_${idx}`;
                 const handleParam = `tokenHandle_${idx}`;
                 const tokenClean = token.replace(/^@+/, '');
-                const tokenPattern = `%${this.escapeLikePattern(token)}%`;
-                const tokenHandlePattern = `%${this.escapeLikePattern(
+                const tokenPattern = `%${escapeLikePattern(token)}%`;
+                const tokenHandlePattern = `%${escapeLikePattern(
                   tokenClean.length > 0 ? `@${tokenClean}` : token,
                 )}%`;
                 const clause = `(c.name ILIKE :${tokenParam} ESCAPE '\\' OR c.handle ILIKE :${handleParam} ESCAPE '\\' OR c.handle ILIKE :${tokenParam} ESCAPE '\\')`;
@@ -602,36 +594,12 @@ export class ChannelService
       followedChannelIds = new Set(follows.map((f) => f.channelId));
     }
 
-    return channels.map((channel) => ({
-      channelId: channel.channelId,
-      ownerId: channel.ownerId,
-      name: channel.name,
-      handle: channel.handle,
-      bio: channel.bio ?? '',
-      avatarUrl: channel.avatarUrl ?? '',
-      followersCount: channel.followersCount ?? 0,
-      totalVideos: channel.totalVideos ?? 0,
-      totalViews: channel.totalViews ?? 0,
-      createdAt: channel.createdAt,
-      isFollowedByViewer: params.viewerId
-        ? followedChannelIds.has(channel.channelId)
-        : false,
-    }));
-  }
-
-  private escapeLikePattern(value: string): string {
-    return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-  }
-
-  private toChannelSummary(channel: Channel): ChannelSummary {
-    return {
-      channelId: channel.channelId,
-      ownerId: channel.ownerId,
-      name: channel.name,
-      handle: channel.handle,
-      avatarUrl: channel.avatarUrl ?? '',
-      isActive: channel.status === ChannelStatus.ACTIVE,
-    };
+    return channels.map((channel) =>
+      SearchChannelCandidateRes.of(
+        channel,
+        params.viewerId ? followedChannelIds.has(channel.channelId) : false,
+      ),
+    );
   }
 
   private async generateUniqueHandle(
@@ -670,48 +638,5 @@ export class ChannelService
       website,
       others,
     });
-  }
-
-  private toDetailDto(
-    channel: Channel,
-    isFollowedByViewer: boolean,
-  ): ChannelDetailResDto {
-    const stats = ChannelStatsResDto.of(
-      channel.followersCount ?? channel.stats?.followersCount ?? 0,
-      channel.totalVideos ?? channel.stats?.totalVideos ?? 0,
-      channel.totalViews ?? channel.stats?.totalViews ?? 0,
-    );
-
-    const socialLinks = this.flattenSocialLinks(channel.socialLinks);
-
-    return ChannelDetailResDto.of({
-      channelId: channel.channelId,
-      ownerId: channel.ownerId,
-      name: channel.name,
-      handle: channel.handle,
-      bio: channel.bio ?? '',
-      avatarUrl: channel.avatarUrl ?? '',
-      bannerUrl: channel.bannerUrl ?? '',
-      stats,
-      socialLinks,
-      isFollowedByViewer,
-    });
-  }
-
-  private flattenSocialLinks(
-    links?: SocialLinks,
-  ): Record<string, string> | undefined {
-    if (!links) return undefined;
-    const record: Record<string, string> = {};
-    if (links.youtube) record.youtube = links.youtube;
-    if (links.twitter) record.twitter = links.twitter;
-    if (links.facebook) record.facebook = links.facebook;
-    if (links.website) record.website = links.website;
-    if (links.others) {
-      for (const [key, val] of Object.entries(links.others)) {
-        if (val) record[key] = val;
-      }
-    }
-    return Object.keys(record).length > 0 ? record : undefined;
   }
 }

@@ -1,4 +1,4 @@
-import { FollowStatusResDto } from '../../dtos/res.dto';
+import { FollowStatusRes } from '../../dtos/res.dto';
 
 export interface FollowCreatorUseCase {
   /**
@@ -11,5 +11,5 @@ export interface FollowCreatorUseCase {
   followCreator(
     channelId: string,
     followerId: string,
-  ): Promise<FollowStatusResDto> | FollowStatusResDto;
+  ): Promise<FollowStatusRes> | FollowStatusRes;
 }
