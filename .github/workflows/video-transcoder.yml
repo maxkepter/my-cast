@@ -4,17 +4,17 @@ on:
   push:
     branches: [main]
     paths:
-      - "video-transcoder/**"
+      - "app/video-transcoder/**"
       - ".github/workflows/video-transcoder.yml"
   pull_request:
     branches: [main]
     paths:
-      - "video-transcoder/**"
+      - "app/video-transcoder/**"
       - ".github/workflows/video-transcoder.yml"
 
 defaults:
   run:
-    working-directory: video-transcoder
+    working-directory: app/video-transcoder
 
 jobs:
   ci:
