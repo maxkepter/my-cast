@@ -13,7 +13,7 @@ Hệ thống được thiết kế để đối mặt với các lỗi như mấ
 | **Kiến trúc cốt lõi** | Modular Monolith (DDD) + Decoupled Producer–Consumer Workers, Transactional Outbox & Lease-Fenced Inbox, Hierarchical `JobWatcher` |
 | **Stack chính** | TypeScript, NestJS 11, Next.js 16 (React 19, Tailwind CSS, HLS.js), PostgreSQL 16 (TypeORM), RabbitMQ 3, Redis 7 (Streams / BullMQ), FFmpeg/FFprobe, S3 / MinIO / Cloudflare R2 |
 | **Chất lượng & CI/CD** | Vitest, `oxlint`, `next build` / `nest build`, path-filtered GitHub Actions CI & Docker Compose |
-| **Tài liệu kỹ thuật** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) |
+| **Tài liệu kỹ thuật** | [Chỉ mục tài liệu đầy đủ (`docs/README.md`)](docs/README.md) \| [Sơ đồ luồng màn hình (`screen-flow.mmd`)](docs/screens/screen-flow.mmd) |
 
 ---
 
@@ -229,6 +229,67 @@ flowchart LR
 ```bash
 cd app/backend && npx vitest run src/modules/core/messaging/contracts/topology-registry/topology-registry.service.spec.ts src/modules/core/messaging/messaging.module.spec.ts
 ```
+
+---
+
+## Giao diện hệ thống
+
+Ảnh chụp thực tế từ phiên chạy cục bộ (`http://localhost:3000`) minh họa đầy đủ 3 phân hệ: **Người xem (Viewer)**, **Nhà sáng tạo & Upload SSE (Creator)** và **Quản trị hạ tầng (Admin)**.
+
+### 1. Khám phá, Phát HLS & Đăng ký kênh
+
+| Trang chủ & Feed (`/`) | Trình phát Video HLS (`/watch/:id`) |
+| :---: | :---: |
+| ![Trang chủ MyCast](docs/screens/images/home-feed.png) | ![Trình phát HLS](docs/screens/images/watch-hls-player.png) |
+| *Hiển thị danh sách đã xem gần đây, feed thịnh hành 7 ngày và thanh điều hướng nhanh.* | *Trình phát HLS adaptive (`Auto (1080p)`), điều chỉnh tốc độ, tương tác Like/Chia sẻ/Lưu/Báo cáo, bình luận và gợi ý video tiếp theo.* |
+
+| Đăng ký kênh tại trang xem (`/watch/:id`) | Danh sách Kênh Đã Đăng Ký (`/subscriptions`) |
+| :---: | :---: |
+| ![Đăng ký kênh](docs/screens/images/channel-subscribe.png) | ![Kênh đã đăng ký](docs/screens/images/subscriptions-list.png) |
+| *Nhấn **Đăng ký** để theo dõi kênh (`Đã đăng ký`, cập nhật ngay số lượng người đăng ký).* | *Quản lý toàn bộ kênh đã theo dõi tại `/subscriptions` và truy cập nhanh từ mục `KÊNH ĐĂNG KÝ` ở sidebar.* |
+
+<details>
+<summary>Xem thêm ảnh Tìm kiếm & Thư viện cá nhân (`/results`, `/library`)</summary>
+
+| Tìm kiếm đa thực thể (`/results`) | Thư viện & Hồ sơ cá nhân (`/library`) |
+| :---: | :---: |
+| ![Tìm kiếm video](docs/screens/images/search-results.png) | ![Thư viện cá nhân](docs/screens/images/personal-library.png) |
+| *Bộ lọc theo Video / Danh sách phát / Kênh và sắp xếp kết quả theo độ liên quan.* | *Thông tin tài khoản Google OAuth 2.0, role badge (`Admin`), lịch sử xem gần đây và quản lý danh sách phát.* |
+
+</details>
+
+### 2. Creator Studio, Upload Video Thực Tế & Tiến Trình SSE (`/upload`)
+
+| Điền thông tin & Chọn tệp video (`/upload`) | Theo dõi Upload S3 & Chuyển mã Real-time (SSE) |
+| :---: | :---: |
+| ![Upload Form](docs/screens/images/upload-form.png) | ![Upload SSE Progress](docs/screens/images/upload-sse-progress.png) |
+| *Chọn tệp nguồn (`MP4`, `MKV`, `MOV`, `AVI`, `WEBM`, `M4V`), xem trước video, nhập tiêu đề, mô tả và chế độ hiển thị trước khi xuất bản.* | *Pipeline 4 bước trực quan: **1. Khởi tạo phiên tải** → **2. Tải tệp lên S3** (`100%` qua Presigned PUT URL) → **3. Đưa vào hàng đợi** (`Outbox`/`RabbitMQ`) → **4. Chuyển mã (SSE)** (`UPLOADED` → `PROCESSING` → `PROCESSED`).* |
+
+<details>
+<summary>Xem thêm ảnh Màn hình chờ Studio, Trang kênh & Tùy chỉnh kênh (`/upload`, `/channel/:handle`)</summary>
+
+| Studio tải lên mặc định (`/upload`) | Trang Kênh (`/channel/:handle`) |
+| :---: | :---: |
+| ![Studio Upload](docs/screens/images/upload-studio.png) | ![Trang kênh](docs/screens/images/channel-page.png) |
+| *Vùng kéo-thả tệp nguồn tối đa 100 MB trước khi chọn video.* | *Hiển thị thông tin kênh, số người đăng ký, các tab trang chủ/video/danh sách phát và giới thiệu kênh.* |
+
+![Tùy chỉnh kênh](docs/screens/images/channel-customization.png)
+*Chỉnh sửa tên kênh, mô tả, avatar URL và các liên kết mạng xã hội (YouTube, X/Twitter, Facebook, Website).*
+
+</details>
+
+### 3. Quản trị Hệ thống & Cách Thêm Storage Node (`/admin`)
+
+| Trung tâm Điều hành (`/admin`) | Quản lý Storage Nodes (`/admin/storage-nodes`) |
+| :---: | :---: |
+| ![Admin Dashboard](docs/screens/images/admin-dashboard.png) | ![Storage Nodes Management](docs/screens/images/admin-storage-nodes.png) |
+| *Tổng quan trạng thái cụm (`Cluster: Operational`) và điều hướng tới các phân hệ quản trị (`Storage Nodes`, `Video Transcoder`, `Access & Roles`).* | *Theo dõi KPI dung lượng, tỷ lệ node khỏe mạnh, bucket/webhook và bật/tắt định tuyến động cho từng node **S3 / MinIO / Cloudflare R2**.* |
+
+**Cách thêm Storage Node mới (`/admin/storage-nodes` → `+ Thêm Storage Node`):**
+
+| Modal Thêm Storage Node Mới | Các trường cấu hình bắt buộc & kiểm tra |
+| :---: | :--- |
+| ![Thêm Storage Node](docs/screens/images/add-storage-node-modal.png) | 1. **Định danh & Hạn mức:** Nhập `Mã Node ID`, `Tên Mô Tả` và `Hạn mức Quota` (GB) để `StoragePoolManager` cân đối tải (`selectNodeForSize`).<br>2. **Kết nối S3-Compatible:** Điền `S3 Endpoint URL` (MinIO / AWS S3 / Cloudflare R2), `Tên Bucket`, `Region Mã Vùng`, `Access Key ID` và `Secret Access Key`.<br>3. **Tùy chọn & Kích hoạt:** Bật `Force Path Style` (với MinIO/self-hosted S3) và `Kích hoạt ngay khi tạo` — hệ thống sẽ chạy `S3BucketProbe` (`HeadBucketCommand`) trước khi đưa node vào pool. |
 
 ---
 
