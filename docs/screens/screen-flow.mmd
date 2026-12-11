@@ -12,6 +12,7 @@ flowchart TD
     History["Lịch sử xem<br/>/history"]
     Upload["Tải video lên<br/>/upload"]
 
+     subgraph User
     Home -->|Chọn video| Watch
     Home -->|Chọn kênh| Channel
     Home --> Subs
@@ -37,6 +38,7 @@ flowchart TD
     Channel --> Playlist
     Watch --> Channel
     Watch -->|Video liên quan| Watch
+    end
 
     subgraph Administration["Quản trị"]
         AdminLogin["Đăng nhập quản trị<br/>/admin/login"]
