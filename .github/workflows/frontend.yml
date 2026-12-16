@@ -53,22 +53,13 @@ jobs:
           docker build -t ghcr.io/maxkepter/my-cast-frontend:latest .
           docker push ghcr.io/maxkepter/my-cast-frontend:latest
 
-      - name: Prepare SSH key
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        working-directory: ${{ github.workspace }}
-        env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-        run: |
-          printf "%s\n" "$VPS_SSH_KEY" | sed 's/\\n/\n/g' | tr -d '\r' > .deploy_key
-          chmod 600 .deploy_key
-
       - name: Sync docker-compose.yml to VPS
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER || 'root' }}
-          key_path: .deploy_key
+          key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
           source: "docker-compose.yml"
           target: ${{ secrets.VPS_TARGET_DIR }}
@@ -83,7 +74,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER || 'root' }}
-          key_path: .deploy_key
+          key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
           envs: FE_ENV,CR_PAT
           command_timeout: 30m
@@ -106,9 +97,4 @@ jobs:
               exit 1
             fi
             docker image prune -f
-
-      - name: Cleanup SSH key
-        if: always()
-        working-directory: ${{ github.workspace }}
-        run: rm -f .deploy_key
       # shortcut: Zero-downtime rolling update skipped, add blue-green/reverse-proxy healthcheck when high traffic.

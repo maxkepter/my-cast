@@ -1,20 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isValidSecret } from '../../../../../common/utils/secret.util';
 import {
   INTERNAL_SERVICE_KEY_ENV,
   InternalTokenContract,
 } from '../../contracts/internal-com.contract';
 import { InternalComConfigurationException } from '../../domain/exceptions/internal-com.exception';
-
-function isValidSecret(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    value === value.trim() &&
-    !/[^\x21-\x7e]/.test(value)
-  );
-}
 
 @Injectable()
 export class InternalTokenService implements InternalTokenContract {

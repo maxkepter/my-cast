@@ -164,9 +164,9 @@ describe('InboxService', () => {
   it('executeOnce runs handler, marks processed, and returns true on first insert', async () => {
     const tx = { id: 'tx-exec' };
     const data = { videoId: 'v1' };
-    const handler: Handler<typeof data> = {
+    const handler = {
       handle: vi.fn().mockResolvedValue(undefined),
-    };
+    } as unknown as Handler<typeof data>;
 
     vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
       status: 'CLAIMED',
@@ -195,9 +195,9 @@ describe('InboxService', () => {
   });
 
   it('executeOnce returns false immediately on duplicate without running handler', async () => {
-    const handler: Handler<{ videoId: string }> = {
+    const handler = {
       handle: vi.fn(),
-    };
+    } as unknown as Handler<{ videoId: string }>;
 
     vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
       status: 'PROCESSED',
@@ -214,7 +214,7 @@ describe('InboxService', () => {
   });
 
   it('handles exhausted transports and busy claims without invoking handler', async () => {
-    const handler = { handle: vi.fn() };
+    const handler = { handle: vi.fn() } as unknown as Handler<unknown>;
     vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
       status: 'EXHAUSTED',
       record: { ...record, retryCount: 3 },
@@ -249,25 +249,25 @@ describe('InboxService', () => {
       });
       vi.mocked(inboxRepository.markAsProcessed).mockResolvedValue(false);
       await expect(
-        service.executeOnce(oldReq, {}, { handle: vi.fn() }),
+        service.executeOnce(oldReq, {}, {
+          handle: vi.fn(),
+        } as unknown as Handler<unknown>),
       ).rejects.toMatchObject({ code: 'INBOX_OWNERSHIP_LOST' });
       const cause = new Error('handler failure');
       vi.mocked(inboxRepository.markAsFailed).mockResolvedValue(false);
       await expect(
-        service.executeOnce(
-          oldReq,
-          {},
-          { handle: vi.fn().mockRejectedValue(cause) },
-        ),
+        service.executeOnce(oldReq, {}, {
+          handle: vi.fn().mockRejectedValue(cause),
+        } as unknown as Handler<unknown>),
       ).rejects.toMatchObject({ code: 'INBOX_OWNERSHIP_LOST', cause });
     },
   );
 
   it('executeOnce marks failed and rethrows when handler throws', async () => {
     const boom = new Error('transcode failed');
-    const handler: Handler<{ videoId: string }> = {
+    const handler = {
       handle: vi.fn().mockRejectedValue(boom),
-    };
+    } as unknown as Handler<{ videoId: string }>;
 
     vi.mocked(inboxRepository.claimForExecution).mockResolvedValue({
       status: 'CLAIMED',
