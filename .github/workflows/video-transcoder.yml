@@ -33,64 +33,63 @@ jobs:
       - run: npm test
       - run: npm run build
 
-      - name: Log in to GitHub Container Registry
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      # shortcut: CD tạm tắt. Bỏ comment khi hoàn tất cấu hình SSH/VPS.
+      # - name: Log in to GitHub Container Registry
+      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ghcr.io
+      #     username: ${{ github.actor }}
+      #     password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        run: |
-          docker build -t ghcr.io/maxkepter/my-cast-transcoder:latest .
-          docker push ghcr.io/maxkepter/my-cast-transcoder:latest
+      # - name: Build and push Docker image
+      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      #   run: |
+      #     docker build -t ghcr.io/maxkepter/my-cast-transcoder:latest .
+      #     docker push ghcr.io/maxkepter/my-cast-transcoder:latest
 
-      - name: Sync docker-compose.yml to VPS
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER || 'root' }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          source: "docker-compose.yml"
-          target: ${{ secrets.VPS_TARGET_DIR }}
-          strip_components: 0
+      # - name: Sync docker-compose.yml to VPS
+      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      #   uses: appleboy/scp-action@v0.1.7
+      #   with:
+      #     host: ${{ secrets.VPS_HOST }}
+      #     username: ${{ secrets.VPS_USER || 'root' }}
+      #     key: ${{ secrets.VPS_SSH_KEY }}
+      #     port: ${{ secrets.VPS_PORT || 22 }}
+      #     source: "docker-compose.yml"
+      #     target: ${{ secrets.VPS_TARGET_DIR }}
+      #     strip_components: 0
 
-      - name: Deploy to VPS
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: appleboy/ssh-action@v1.2.0
-        env:
-          TRANSCODER_ENV: ${{ secrets.TRANSCODER_ENV }}
-          CR_PAT: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER || 'root' }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          envs: TRANSCODER_ENV,CR_PAT
-          command_timeout: 30m
-          script: |
-            set -e
-            cd ${{ secrets.VPS_TARGET_DIR }}
-            mkdir -p app/video-transcoder
-            printf "%s\n" "$TRANSCODER_ENV" > app/video-transcoder/.env
+      # - name: Deploy to VPS
+      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      #   uses: appleboy/ssh-action@v1.2.0
+      #   env:
+      #     TRANSCODER_ENV: ${{ secrets.TRANSCODER_ENV }}
+      #     CR_PAT: ${{ secrets.GITHUB_TOKEN }}
+      #   with:
+      #     host: ${{ secrets.VPS_HOST }}
+      #     username: ${{ secrets.VPS_USER || 'root' }}
+      #     key: ${{ secrets.VPS_SSH_KEY }}
+      #     port: ${{ secrets.VPS_PORT || 22 }}
+      #     envs: TRANSCODER_ENV,CR_PAT
+      #     command_timeout: 30m
+      #     script: |
+      #       set -e
+      #       cd ${{ secrets.VPS_TARGET_DIR }}
+      #       mkdir -p app/video-transcoder
+      #       printf "%s\n" "$TRANSCODER_ENV" > app/video-transcoder/.env
 
-            echo "$CR_PAT" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            docker image prune -f
-            docker compose pull -q transcoder
-            docker compose up -d --no-build transcoder
-            docker logout ghcr.io
+      #       echo "$CR_PAT" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      #       docker image prune -f
+      #       docker compose pull -q transcoder
+      #       docker compose up -d --no-build transcoder
+      #       docker logout ghcr.io
 
-            sleep 5
-            if [ "$(docker inspect -f '{{.State.Running}}' mycast_transcoder 2>/dev/null)" != "true" ]; then
-              echo "Transcoder failed to start!"
-              docker logs --tail 50 mycast_transcoder
-              exit 1
-            fi
-            docker image prune -f
+      #       sleep 5
+      #       if [ "$(docker inspect -f '{{.State.Running}}' mycast_transcoder 2>/dev/null)" != "true" ]; then
+      #         echo "Transcoder failed to start!"
+      #         docker logs --tail 50 mycast_transcoder
+      #         exit 1
+      #       fi
+      #       docker image prune -f
       # shortcut: Zero-downtime rolling update skipped, add worker healthcheck/graceful shutdown when scaling.
