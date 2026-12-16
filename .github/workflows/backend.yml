@@ -34,27 +34,76 @@ jobs:
       - run: npm test -- --exclude src/modules/core/storage/storage.integration.spec.ts
       - run: npm run build
 
-      # ponytail: CD tạm tắt. Bỏ comment khi kích hoạt lại deployment.
-      # - name: Build and push Docker image
-      #   run: |
-      #     docker build -t ghcr.io/maxkepter/my-cast-backend:latest .
-      #     if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
-      #       echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      #       docker push ghcr.io/maxkepter/my-cast-backend:latest
-      #     fi
+      - name: Log in to GitHub Container Registry
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      # - name: Deploy to VPS
-      #   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-      #   uses: appleboy/ssh-action@v1.0.3
-      #   with:
-      #     host: ${{ secrets.VPS_HOST }}
-      #     username: ${{ secrets.VPS_USER }}
-      #     key: ${{ secrets.VPS_SSH_KEY }}
-      #     script: |
-      #       cd ~/my-cast || cd /root/my-cast
-      #       git pull origin main
-      #       echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      #       docker compose pull backend
-      #       docker compose up -d backend
-      #       docker image prune -f
-      # ponytail: Zero-downtime rolling update skipped. Add blue-green/reverse-proxy healthcheck when high traffic.
+      - name: Build and push Docker image
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          docker build -t ghcr.io/maxkepter/my-cast-backend:latest .
+          docker push ghcr.io/maxkepter/my-cast-backend:latest
+
+      - name: Prepare SSH key
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        working-directory: ${{ github.workspace }}
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          printf "%s\n" "$VPS_SSH_KEY" | sed 's/\\n/\n/g' | tr -d '\r' > .deploy_key
+          chmod 600 .deploy_key
+
+      - name: Sync docker-compose.yml to VPS
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER || 'root' }}
+          key_path: .deploy_key
+          port: ${{ secrets.VPS_PORT || 22 }}
+          source: "docker-compose.yml"
+          target: ${{ secrets.VPS_TARGET_DIR }}
+          strip_components: 0
+
+      - name: Deploy to VPS
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          BE_ENV: ${{ secrets.BE_ENV }}
+          CR_PAT: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER || 'root' }}
+          key_path: .deploy_key
+          port: ${{ secrets.VPS_PORT || 22 }}
+          envs: BE_ENV,CR_PAT
+          command_timeout: 30m
+          script: |
+            set -e
+            cd ${{ secrets.VPS_TARGET_DIR }}
+            mkdir -p app/backend
+            printf "%s\n" "$BE_ENV" > app/backend/.env
+
+            echo "$CR_PAT" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker image prune -f
+            docker compose pull -q backend
+            docker compose up -d --no-build backend
+            docker logout ghcr.io
+
+            sleep 5
+            if [ "$(docker inspect -f '{{.State.Running}}' mycast_backend 2>/dev/null)" != "true" ]; then
+              echo "Backend failed to start!"
+              docker logs --tail 50 mycast_backend
+              exit 1
+            fi
+            docker image prune -f
+
+      - name: Cleanup SSH key
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -f .deploy_key
+      # shortcut: Zero-downtime rolling update skipped, add blue-green/reverse-proxy healthcheck when high traffic.
